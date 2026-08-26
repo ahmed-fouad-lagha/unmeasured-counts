@@ -67,14 +67,6 @@ venv.bak/
 *.swp
 *.swo
 
-# Project specific
-results/*
-!results/.gitkeep
-!results/m*
-!results/m*/**
-figures/*
-!figures/.gitkeep
-
 # Latex
 *.aux
 *.log

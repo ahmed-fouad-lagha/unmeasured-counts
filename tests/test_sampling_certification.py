@@ -105,7 +105,7 @@ def test_population_structural_certificate_theorem():
         assert cert.population_structural_covered
 
 
-def test_m3_benchmark_reproducibility():
+def test_sampling_privacy_certification_reproducibility():
     """Verify that M3 benchmark runs on a fast mini-grid and satisfies all coverage criteria."""
     import sys
     from pathlib import Path

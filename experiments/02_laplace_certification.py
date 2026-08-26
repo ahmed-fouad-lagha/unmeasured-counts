@@ -261,7 +261,7 @@ def main() -> None:
         seed=20260825,
     )
 
-    out_dir = Path(__file__).resolve().parent.parent / "results" / "m2"
+    out_dir = Path(__file__).resolve().parent.parent / "results" / "laplace_certification"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     full_path = out_dir / "m2_laplace_certification.json"

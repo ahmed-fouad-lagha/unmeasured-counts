@@ -336,7 +336,7 @@ def main() -> None:
         seed=20260825,
     )
 
-    out_dir = Path(__file__).resolve().parent.parent / "results" / "m4"
+    out_dir = Path(__file__).resolve().parent.parent / "results" / "target_aware_certification"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Config JSON

@@ -179,7 +179,7 @@ def test_directional_laplace_empirical_tail_sanity():
         assert emp_viol <= alpha + 1e-3
 
 
-def test_m4_benchmark_reproducibility():
+def test_target_aware_benchmark_reproducibility():
     """Verify that Experiment 04 executes on a fast mini-grid and satisfies all coverage criteria."""
     import sys
     from pathlib import Path

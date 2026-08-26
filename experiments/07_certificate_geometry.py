@@ -337,7 +337,7 @@ def run_multifacet_witness_experiment(output_dir: Path) -> pd.DataFrame:
 
 
 def main():
-    output_dir = Path("results/m7")
+    output_dir = Path("results/certificate_geometry")
     output_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
 

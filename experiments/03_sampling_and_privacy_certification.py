@@ -278,7 +278,7 @@ def main() -> None:
         seed=20260825,
     )
 
-    out_dir = Path(__file__).resolve().parent.parent / "results" / "m3"
+    out_dir = Path(__file__).resolve().parent.parent / "results" / "sampling_privacy_certification"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Config JSON

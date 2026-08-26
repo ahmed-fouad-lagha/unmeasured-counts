@@ -562,7 +562,7 @@ def run_real_data_benchmark(
 
 
 def main():
-    output_dir = Path("results/m6")
+    output_dir = Path("results/private_adaptive_certification")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     config = {

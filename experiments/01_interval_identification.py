@@ -197,7 +197,7 @@ def run_benchmark() -> dict:
 
 def main() -> None:
     results = run_benchmark()
-    output_path = Path(__file__).resolve().parent.parent / "results" / "m1_interval_identification.json"
+    output_path = Path(__file__).resolve().parent.parent / "results" / "interval_identification" / "summary.json"
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     with open(output_path, "w", encoding="utf-8") as f:

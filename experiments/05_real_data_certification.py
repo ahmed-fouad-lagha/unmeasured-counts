@@ -395,7 +395,7 @@ def main() -> None:
         seed=20260826,
     )
 
-    out_dir = Path(__file__).resolve().parent.parent / "results" / "m5"
+    out_dir = Path(__file__).resolve().parent.parent / "results" / "real_data_benchmark"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. m5_config.json

@@ -1,5 +1,5 @@
 """
-Milestone M5.1 Mechanism Audit Script:
+Milestone REFERENCE GAP AUDIT Mechanism Audit Script:
 Diagnoses the Reference-Prior Gap (G_REF) and decomposes TA vs BOX certificate widths.
 """
 
@@ -128,10 +128,10 @@ def run_mechanism_audit():
             })
 
     df_out = pd.DataFrame(rows)
-    df_out.to_csv('results/m5_1_reference_gap.csv', index=False)
-    print("\n=== M5.1 REFERENCE GAP AUDIT RESULTS ===")
+    df_out.to_csv('results/real_data_benchmark/reference_gap_audit.csv', index=False)
+    print("\n=== REFERENCE GAP AUDIT REFERENCE GAP AUDIT RESULTS ===")
     print(df_out[['dataset', 'target', 'status', 'r_span', 'A_ID', 'A_REF_uniform', 'G_REF_uniform', 'G_REF_product_diagnostic', 'G_REF_oracle_diagnostic']].to_string())
-    print("\nSaved results/m5_1_reference_gap.csv successfully.")
+    print("\nSaved results/real_data_benchmark/reference_gap_audit.csv successfully.")
 
 
 if __name__ == "__main__":

@@ -171,7 +171,7 @@ def test_epsilon_infinity_numerical_recovery():
     assert cert.structural_result.ambiguity == pytest.approx(res_exact.width, abs=1e-5)
 
 
-def test_m2_benchmark_reproducibility():
+def test_laplace_certification_reproducibility():
     """Verify that M2 benchmark runs on a fast mini-grid and satisfies all coverage criteria."""
     import sys
     from pathlib import Path
