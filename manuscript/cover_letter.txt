@@ -1,0 +1,45 @@
+To: Editor-in-Chief
+Journal: Information Sciences (Elsevier)
+
+Dear Editor-in-Chief,
+
+We are pleased to submit the original research manuscript entitled:
+
+"Identifiability and Geometry in Private Structural Certification"
+by Ahmed Fouad Lagha and Imre Lendák
+
+for consideration for publication as a regular research article in Information Sciences.
+
+Overview and Contribution:
+In privacy-preserving data analysis, differentially private releases typically output noisy summary statistics, marginals, or counts. However, downstream analysts frequently require rigorous bounds on structural properties of the underlying population distribution rather than raw workload accuracy alone.
+
+This paper makes the fundamental conceptual distinction between identification ambiguity and measurement uncertainty. Even with exact population workloads, released statistics may fail to identify a downstream linear structural functional. Finite sampling and Laplace differential privacy then enlarge this feasible distribution set further.
+
+Key contributions of this work include:
+1. Formulation of structural certification from noisy workloads as exact linear programming optimization over interval workload polytopes.
+2. Construction of simultaneous workload-space (BOX) certificates combining finite-sample concentration with Laplace differential privacy under guaranteed structural coverage.
+3. Derivation of target-aware directional certificates using dual representations and weighted-Laplace tail bounds.
+4. An algebraic characterization of global point identification through row-span membership, an exact decomposition of directional certificate width, and a constructive proof that neither certification geometry universally dominates the other.
+5. Extensive empirical validation across 27,000 paired trials on three tabular benchmarks (Adult, Bank, Credit), demonstrating a pronounced identification-dependent empirical regime where point identification favors directional certification while partial identification favors retaining multi-facet workload geometry.
+
+Fit with Information Sciences:
+This manuscript directly aligns with the scope of Information Sciences in foundational statistical methods, uncertainty quantification, mathematical optimization, differential privacy, and data engineering.
+
+Declarations:
+- This manuscript is original, has not been published previously, and is not currently under consideration for publication elsewhere.
+- The authors have no competing interests to declare.
+- All code, experimental configurations, and benchmark artifacts are fully documented and available for reproducible verification.
+
+Thank you for your time and consideration of this work.
+
+Sincerely,
+
+Ahmed Fouad Lagha (Corresponding Author)
+Eötvös Loránd University
+Pázmány Péter sétány 1/C, 1117 Budapest, Hungary
+Email: ahmed.lagha@inf.elte.hu
+
+Imre Lendák
+Eötvös Loránd University
+Pázmány Péter sétány 1/C, 1117 Budapest, Hungary
+Email: lendak@inf.elte.hu

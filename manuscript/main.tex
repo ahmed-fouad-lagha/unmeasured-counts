@@ -1,250 +1,649 @@
-%% 
-%% Copyright 2019-2024 Elsevier Ltd
-%% 
-%% This file is part of the 'CAS Bundle'.
-%% --------------------------------------
-%% 
-%% It may be distributed under the conditions of the LaTeX Project Public
-%% License, either version 1.3c of this license or (at your option) any
-%% later version.  The latest version of this license is in
-%%    http://www.latex-project.org/lppl.txt
-%% and version 1.3c or later is part of all distributions of LaTeX
-%% version 1999/12/01 or later.
-%% 
-%% The list of all files belonging to the 'CAS Bundle' is
-%% given in the file `manifest.txt'.
-%% 
-%% Template article for cas-sc documentclass for 
-%% double column output.
-
 \documentclass[a4paper,fleqn]{cas-sc}
 
-% If the frontmatter runs over more than one page
-% use the longmktitle option.
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{microtype}
 
-%\documentclass[a4paper,fleqn,longmktitle]{cas-sc}
-
-%\usepackage[numbers]{natbib}
-%\usepackage[authoryear]{natbib}
-\usepackage[authoryear,longnamesfirst]{natbib}
-
-%%%Author macros
-\def\tsc#1{\csdef{#1}{\textsc{\lowercase{#1}}\xspace}}
-\tsc{WGM}
-\tsc{QE}
-%%%
-
-% Uncomment and use as if needed
-%\newtheorem{theorem}{Theorem}
-%\newtheorem{lemma}[theorem]{Lemma}
-%\newdefinition{rmk}{Remark}
-%\newproof{pf}{Proof}
-%\newproof{pot}{Proof of Theorem \ref{thm}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
 
 \begin{document}
 \let\WriteBookmarks\relax
 \def\floatpagepagefraction{1}
 \def\textpagefraction{.001}
 
-% Short title
-\shorttitle{}    
+\shorttitle{Identifiability and Geometry in Private Structural Certification}
+\shortauthors{A.~F. Lagha and I.~Lendák}
 
-% Short author
-\shortauthors{}  
+\title[mode = title]{Identifiability and Geometry in Private Structural Certification}
 
-% Main title of the paper
-\title [mode = title]{}  
-
-% Title footnote mark
-% eg: \tnotemark[1]
-\tnotemark[1] 
-
-% Title footnote 1.
-% eg: \tnotetext[1]{Title footnote text}
-\tnotetext[1]{} 
-
-% First author
-%
-% Options: Use if required
-% eg: \author[1,3]{Author Name}[type=editor,
-%       style=chinese,
-%       auid=000,
-%       bioid=1,
-%       prefix=Sir,
-%       orcid=0000-0000-0000-0000,
-%       facebook=<facebook id>,
-%       twitter=<twitter id>,
-%       linkedin=<linkedin id>,
-%       gplus=<gplus id>]
-
-\author[1]{}%[<options>]
+\author[1]{Ahmed Fouad Lagha}[orcid=0009-0005-8255-9434]
 
 % Corresponding author indication
 \cormark[1]
 
-% Footnote of the first author
-\fnmark[1]
-
 % Email id of the first author
-\ead{}
+\ead{ahmed.lagha@inf.elte.hu}
 
-% URL of the first author
-\ead[url]{}
+% Credit authorship contribution statement
+\credit{Conceptualization, Methodology, Software, Validation,
+Formal analysis, Investigation, Data curation,
+Writing -- original draft, Writing -- review \& editing, Visualization}
 
-% Credit authorship
-% eg: \credit{Conceptualization of this study, Methodology, Software}
-\credit{}
-
-% Address/affiliation
-\affiliation[1]{organization={},
-            addressline={}, 
-            city={},
-%          citysep={}, % Uncomment if no comma needed between city and postcode
-            postcode={}, 
-            state={},
-            country={}}
-
-\author[2]{}%[]
-
-% Footnote of the second author
-\fnmark[2]
-
-% Email id of the second author
-\ead{}
-
-% URL of the second author
-\ead[url]{}
-
-% Credit authorship
-\credit{}
+\author[1]{Imre Lendák}[orcid=0000-0001-6188-4936]
+\ead{lendak@inf.elte.hu}
+\credit{Supervision, Conceptualization, Writing -- review \& editing}
 
 % Address/affiliation
-\affiliation[2]{organization={},
-            addressline={}, 
-            city={},
-%          citysep={}, % Uncomment if no comma needed between city and postcode
-            postcode={}, 
-            state={},
-            country={}}
+\affiliation[1]{organization={Eötvös Loránd University},
+            addressline={Pázmány Péter sétány 1/C},
+            postcode={1117},
+            city={Budapest},
+            country={Hungary}}
 
 % Corresponding author text
 \cortext[1]{Corresponding author}
 
-% Footnote text
-\fntext[1]{}
-
-% For a title note without a number/mark
-%\nonumnote{}
-
-% Here goes the abstract
-\begin{abstract}
-Here goes the abstract \nocite{*}%% Remove this line from your manuscript.
-\end{abstract}
-
-% Use if graphical abstract is present
-%\begin{graphicalabstract}
-%\includegraphics{}
-%\end{graphicalabstract}
-
-% Research highlights
 \begin{highlights}
-\item 
-\item 
-\item 
+\item Formulate structural certification from noisy workloads over interval polytopes
+\item Construct simultaneous BOX and target-aware directional DP certificates
+\item Characterize point identification algebraically via row-span membership
+\item Prove no universal dominance between BOX and directional certificate geometries
+\item Demonstrate empirical regime separation on 27,000 paired real-data trials
 \end{highlights}
 
+\begin{abstract}
+Differentially private workload releases introduce measurement uncertainty, but privacy noise is not necessarily the only source of uncertainty about a downstream structural target. Even with exact workload answers, the released measurements may fail to identify the target functional. We study finite-sample structural certification from differentially private workloads over finite discrete domains, explicitly separating identification ambiguity from sampling and privacy uncertainty. We first construct simultaneous workload-space certificates by optimizing a linear structural functional over distributions compatible with finite-sample and Laplace uncertainty. We then develop target-aware directional certificates that use dual representations to concentrate uncertainty along target-relevant directions. We characterize global point identification through a row-span condition, derive an exact decomposition of the raw target-aware certificate width, establish conditional invariance to nuisance queries at fixed privacy scale, and prove by construction that neither certification geometry universally dominates the other. Experiments on controlled instances and three tabular datasets reveal an identification-dependent empirical regime. Target-aware private adaptation yields lower mean width than the workload-space certificate in 25 of 27 point-identified conditions and in 85.1\% of corresponding paired trials, whereas the workload-space certificate is narrower in all 27 partially identified conditions. These results show that private structural uncertainty is governed jointly by measurement error and identification geometry, motivating certification methods that account for both.
+\end{abstract}
 
-% Keywords
-% Each keyword is seperated by \sep
 \begin{keywords}
- \sep \sep \sep
+Differential privacy \sep Structural identification \sep Linear programming duality \sep Confidence intervals \sep Uncertainty quantification \sep Marginal workloads
 \end{keywords}
 
 \maketitle
 
-% Main text
-\section{}\label{}
+\section{Introduction}
 
-% Numbered list
-% Use the style of numbering in square brackets.
-% If nothing is used, default style will be taken.
-%\begin{enumerate}[a)]
-%\item 
-%\item 
-%\item 
-%\end{enumerate}  
+Differential privacy provides a rigorous guarantee about what an adversary can learn from the inclusion or exclusion of an individual in a dataset. In many applications, however, releasing private information is only the beginning of the analytical task. An analyst may receive a collection of noisy marginals, counts, or other workload measurements and ultimately care about a different quantity: a structural property of the underlying population distribution. The relevant question is then not only \textbf{how accurately the workload was released}, but also \textbf{what the released workload is capable of establishing about the target}.
 
-% Unnumbered list
-%\begin{itemize}
-%\item 
-%\item 
-%\item 
-%\end{itemize}  
+These two questions are different. Let $p$ denote a distribution over a finite domain, let $A p$ denote a workload of linear measurements, and suppose the target is a linear structural functional $S(p) = c^\top p$. Even if $A p$ were known exactly, it need not determine $S(p)$. Two distributions may agree on every workload measurement while assigning different values to the target. The resulting uncertainty is an identification property of the workload-target pair; it exists independently of finite-sample error and differential-privacy noise. Privatization then acts on top of this ambiguity by replacing exact population measurements with uncertain ones.
 
-% Description list
-%\begin{description}
-%\item[]
-%\item[] 
-%\item[] 
-%\end{description}  
+This distinction is obscured if a private workload is summarized by a single reconstructed distribution. Reconstruction methods can provide useful synthetic data or approximations to the underlying distribution, but selecting one reconstruction does not by itself establish which target values are ruled out by the released information. For certification, the natural object is instead the \textbf{set of distributions compatible with the release}. Given lower and upper bounds $\ell$ and $u$ on the population workload, we consider
+\begin{equation}
+\mathcal P_W([\ell, u]) = \{p \in \Delta_m : \ell \le A p \le u\},
+\end{equation}
+and certify $S(p)$ through its sharp minimum and maximum over this set. Exact workload measurements recover the population identified set; sampling and privacy uncertainty enlarge it.
 
-\clearpage %%Remove this from your manuscript
+We develop this perspective for finite discrete domains, linear structural functionals, and workloads released under pure $\varepsilon$-differential privacy. Our first construction, which we call the \textbf{BOX certificate}, simultaneously bounds the workload coordinates using finite-sample concentration and Laplace-noise bounds and then solves the resulting structural optimization problem. This preserves the complete intersection between the workload uncertainty region and the probability simplex. We contrast it with a \textbf{target-aware directional certificate}, obtained from dual representations of the upper and lower structural bounds. Rather than controlling every workload coordinate simultaneously, the latter concentrates sampling and privacy uncertainty along directions that are directly relevant to the target.
 
+The comparison between these approaches is governed by identification geometry. We characterize global point identification algebraically: the target is point identified for every feasible workload answer exactly when its coefficient vector lies in the row span of the workload augmented by the simplex normalization constraint. For target-aware certification, we derive an exact decomposition of the raw certificate width into population identification ambiguity, a reference-induced dual gap, directional measurement uncertainty, and realized workload displacement. We further show that target-relevant directional uncertainty is invariant to zero-extended nuisance queries when the privacy scale is held fixed, while carefully distinguishing this geometric property from the increased sensitivity that can arise when additional queries are jointly released under a fixed privacy budget.
 
-% Figure
-\begin{figure}%[]
-  \centering
-%    \includegraphics{}
-    \caption{}\label{fig1}
-\end{figure}
+Importantly, these results do not imply that target-aware certification should always be preferred. Workload-space certification retains the intersection of multiple constraints, whereas directional certification summarizes the relevant uncertainty through selected dual directions. We construct explicit finite-domain instances in which the target-aware certificate is narrower, the BOX certificate is narrower, and the two are equal, establishing \textbf{no universal dominance} between the two geometries. A controlled multi-facet construction further demonstrates how additional workload constraints can substantially reduce the projected structural width even when a directional representation does not capture the same advantage.
 
+Our experiments show that this distinction is practically consequential. Across Adult, Bank, and Credit benchmarks, we construct both point-identified and partially identified structural targets and evaluate finite-sample private certificates over $27{,}000$ paired trials. The empirical coverage of the evaluated certificates remains at or above $0.992$ across the reported real-data configurations. For the three point-identified targets, private target-aware adaptation achieves lower mean width than BOX in 25 of 27 experimental conditions and is narrower in 85.1\% of paired trials. For the three partially identified targets, the ordering reverses: BOX has lower mean width in all 27 conditions and remains narrower than an oracle-reference target-aware certificate in 20 of 27. These results should not be interpreted as a universal phase transition; rather, they provide evidence of an \textbf{identification-dependent empirical regime} consistent with the geometric mechanisms developed in the paper.
 
-\begin{table}%[]
-\caption{}\label{tbl1}
-\begin{tabular*}{\tblwidth}{@{}LL@{}}
+Our contributions are therefore fivefold:
+\begin{enumerate}
+\item \textbf{Structural certification from uncertain private workloads.} We formulate certification of a linear structural functional as sharp optimization over the set of finite-domain distributions compatible with uncertain workload measurements, explicitly separating population identification ambiguity from measurement uncertainty.
+\item \textbf{Finite-sample certification under sampling and privacy.} We construct simultaneous workload-space certificates that combine sampling concentration with pure-DP Laplace uncertainty and provide finite-sample structural coverage guarantees.
+\item \textbf{Target-aware directional certification.} We derive dual certificates that concentrate uncertainty along target-relevant workload directions, including concentration control for weighted Laplace perturbations.
+\item \textbf{Identifiability and certification geometry.} We establish a row-span characterization of global point identification, an exact decomposition of raw target-aware width, conditional nuisance-query invariance, and a constructive no-universal-dominance result comparing simultaneous and directional certificates.
+\item \textbf{Controlled and real-data validation.} We evaluate the framework using synthetic geometric witnesses and three tabular benchmarks, demonstrating both the advantages of directional certification under point identification and the persistent value of multi-facet workload geometry under partial identification.
+\end{enumerate}
+
+The remainder of the paper is organized as follows. Section 2 reviews related work in private inference, private marginal release and reconstruction, and partial identification. Section 3 introduces the structural certification problem and identification quantities. Section 4 develops simultaneous certification under sampling and privacy uncertainty, and Section 5 derives target-aware directional certificates. Section 6 studies identifiability and certification geometry. Section 7 presents the controlled and real-data experiments. Sections 8 and 9 discuss the implications, limitations, and conclusions.
+
+\section{Related Work}
+
+\subsection{Differentially private statistical inference}
+
+A substantial literature studies statistical inference when estimators or query answers must themselves satisfy differential privacy. Karwa and Vadhan \cite{karwa2018finite} develop finite-sample confidence intervals for a Gaussian mean under differential privacy, explicitly accounting for the additional uncertainty introduced by privatization. Sun, Dong, and Yi \cite{sun2023confidence} study confidence intervals for private query processing, constructing intervals that account for the error introduced when answering specified queries under differential privacy. More broadly, private statistical inference has developed methods for quantifying the inferential cost of privacy for population parameters and estimators.
+
+Our setting differs in the object being certified. We do not begin with a target parameter whose value is determined by the released statistic and ask how sampling and privacy perturb its estimation. Instead, we consider a released workload $A p$ and a potentially distinct structural functional
+\begin{equation}
+S(p) = c^\top p.
+\end{equation}
+The workload itself may be insufficient to identify $S$: multiple distributions can agree exactly on every released workload coordinate while attaining different values of the structural functional. Consequently, uncertainty remains even before sampling variation or privacy noise is introduced. Our certificates therefore combine measurement uncertainty with the identified range of $S$ over all distributions compatible with the workload. This separates a source of uncertainty---structural non-identification---that is not the primary object of the private confidence-interval methods above.
+
+\subsection{Private marginal release, reconstruction, and synthetic data}
+
+A second closely related literature concerns the release and reconstruction of high-dimensional distributions from differentially private marginal measurements. Private-PGM \cite{mckenna2019graphical} represents a distribution using a graphical model fitted to noisy low-dimensional measurements, providing an efficient mechanism for answering additional queries and generating synthetic data from the fitted model. Subsequent mechanisms improve the selection and allocation of private measurements. MST \cite{mckenna2021permute} combines carefully selected marginals with graphical-model reconstruction, while AIM \cite{mckenna2022aim} adaptively chooses measurements according to their expected utility and incorporates error control for workload queries. More recently, Causal-AIM \cite{asiaee2026causal} tailors private measurement selection to downstream causal estimands and provides noise-aware confidence intervals from synthetic data. These methods demonstrate that the choice and structure of released marginals are central to the utility of differentially private data releases.
+
+Our objective is different from distribution reconstruction. Rather than selecting a single fitted distribution from noisy measurements and treating it as the representation of the underlying data, we retain the entire set of distributions consistent with the uncertainty assigned to those measurements. For a linear structural functional $c^\top p$, certification is then obtained by minimizing and maximizing the functional over this feasible set. The resulting interval has a worst-case interpretation over all distributions in the finite-domain feasible set and does not require selecting a graphical-model or generative reconstruction as the inferential representation of the population.
+
+Noise-aware inference from differentially private synthetic data provides another important connection. NAPSU-MQ \cite{raisa2023noise}, for example, explicitly models the noise in private marginal queries and propagates that uncertainty into downstream Bayesian inference rather than treating the released synthetic data as noise-free. This shares our motivation that privacy uncertainty should remain visible in downstream analysis. The inferential objects are nevertheless different: NAPSU-MQ performs model-based posterior inference after private marginal measurement, whereas our framework constructs distribution-free finite-sample bounds for a linear structural functional over a finite probability simplex. In particular, our central question is not which distribution best explains the private measurements, but which values of the target remain compatible with them.
+
+\subsection{Partial identification and privacy}
+
+Our work is also connected to the literature on partial identification. In partially identified models, observable information and maintained restrictions determine a set of admissible parameter values rather than a unique point. Statistical inference must consequently distinguish the population identified set from uncertainty arising because the observable distribution is estimated from a finite sample. Our formulation adopts the same conceptual separation at the level of finite discrete distributions: the workload $A p = b$ defines an equivalence class of distributions, and the image of that class under $c^\top p$ determines the population identification interval.
+
+Privacy and identification have previously been connected explicitly. Komarova and Nekipelov \cite{komarova2020identification} study identification under formal privacy guarantees and show that privacy mechanisms can alter the information available for econometric identification, developing an asymptotic random-set perspective on the resulting identification regions. More recent work on partial identification with auxiliary moment restrictions \cite{ramezanzadeh2026partial} considers coarsened or interval-valued observations---including settings motivated by formal privatization---and studies how external population moments can sharpen identification regions. These contributions establish that privacy and partial identification should not be treated as unrelated phenomena.
+
+Our focus is complementary. We take a finite-dimensional differentially private workload release as the observable object and ask what can be certified about a structural linear functional of the underlying population distribution. This leads to a finite-sample construction in which population non-identification, sampling uncertainty, and privacy uncertainty enter the same feasible-set problem. The finite-domain formulation also exposes an explicit optimization geometry: simultaneous workload-space certificates intersect coordinate-wise uncertainty constraints with the probability simplex, whereas target-aware certificates propagate uncertainty along dual directions selected for the structural functional. This distinction permits exact structural bounds, finite-sample coverage analysis, an algebraic characterization of global point identification, and a direct comparison of the two certification geometries.
+
+\subsection{Positioning of this work}
+
+These literatures address complementary parts of the problem. Private statistical inference quantifies uncertainty for privatized estimators and query answers; private marginal-release and synthetic-data methods seek useful representations of a distribution from noisy measurements; and partial-identification theory characterizes what observable information can determine about a target when point identification fails. We study their intersection: \textbf{what can be certified about a structural target from a finite-sample private workload when the workload itself may not identify that target?}
+
+This perspective changes the role of privacy uncertainty. Sampling and privacy noise do not create all of the uncertainty in the certificate; they enlarge a feasible set that may already possess positive structural width at the population level. It also produces two distinct certification strategies. A simultaneous workload-space certificate preserves the geometry of all workload constraints, whereas a target-aware certificate concentrates uncertainty along directions relevant to the target. Neither strategy universally dominates the other. Their relative performance depends on the interaction among workload geometry, structural identifiability, measurement uncertainty, and the target functional. This interaction is the focus of the theoretical and empirical analysis that follows.
+
+\section{Problem Formulation}
+
+\subsection{Finite-domain distributions and workloads}
+
+Let
+\begin{equation}
+\mathcal D = \mathcal X_1 \times \cdots \times \mathcal X_d
+\end{equation}
+be a finite product domain, and let $m = |\mathcal D|$. We represent a distribution over $\mathcal D$ by a probability vector
+\begin{equation}
+p \in \Delta_m = \left\{ p \in \mathbb R^m_{\ge 0} : \mathbf 1^\top p = 1 \right\}.
+\end{equation}
+Throughout, the unknown population distribution is denoted by $p^\star$.
+
+A workload $W$ is represented by a linear operator
+\begin{equation}
+A \in \mathbb R^{k \times m}.
+\end{equation}
+Its population answer is
+\begin{equation}
+b^\star = A p^\star.
+\end{equation}
+For marginal workloads, the rows of $A$ aggregate cells of the joint distribution into the corresponding marginal cells. The formulation below, however, only requires linearity of the released measurements.
+
+When the exact population workload $b^\star$ is known, it generally does not determine $p^\star$ uniquely. The set of distributions observationally equivalent under $W$ is
+\begin{equation}
+\mathcal P_W(b^\star) = \left\{ p \in \Delta_m : A p = b^\star \right\}.
+\end{equation}
+Thus, even in the absence of sampling error or privacy noise, a workload can discard information relevant to a downstream structural question.
+
+\subsection{Structural functionals and identification}
+
+We consider a linear structural functional
+\begin{equation}
+S(p) = c^\top p, \qquad c \in \mathbb R^m.
+\end{equation}
+This representation includes probabilities of events and finite-domain structural predicates. For example, if $c_x = \mathbb 1\{x \in E\}$, then $S(p) = P_p(E)$.
+
+Given an exact workload answer $b$, the sharp identified interval for $S$ is
+\begin{equation}
+I_{\rm ID}(b) = [L_{\rm ID}(b), U_{\rm ID}(b)],
+\end{equation}
+where
+\begin{equation}
+L_{\rm ID}(b) = \min_{p \in \mathcal P_W(b)} c^\top p, \qquad U_{\rm ID}(b) = \max_{p \in \mathcal P_W(b)} c^\top p.
+\end{equation}
+We define the corresponding \textbf{identification ambiguity}
+\begin{equation}
+A_{\rm ID}(b) = U_{\rm ID}(b) - L_{\rm ID}(b).
+\end{equation}
+
+If $A_{\rm ID}(b) = 0$, the workload point-identifies $S$ at $b$. Otherwise, multiple distributions agreeing exactly on every released workload coordinate imply different values of the structural functional. This ambiguity is a property of the workload and target functional; it exists before finite-sample or privacy uncertainty is introduced.
+
+This distinction is central to our setting. Accurate estimation of $A p^\star$ does not by itself imply accurate determination of $S(p^\star)$: when $A_{\rm ID}(b^\star) > 0$, even perfect knowledge of $b^\star$ leaves an irreducible structural interval.
+
+\subsection{Uncertain workload measurements}
+
+In practice, the exact population answer $b^\star$ is unavailable. Instead, the analyst observes measurements that constrain it to a region. We begin with coordinate-wise intervals
+\begin{equation}
+\ell \le A p^\star \le u,
+\end{equation}
+where inequalities are interpreted componentwise.
+
+These bounds induce the feasible distribution set
+\begin{equation}
+\mathcal P_W([\ell, u]) = \left\{ p \in \Delta_m : \ell \le A p \le u \right\}.
+\end{equation}
+The corresponding sharp structural certificate is
+\begin{equation}
+I_S([\ell, u]) = [L_S(\ell, u), U_S(\ell, u)],
+\end{equation}
+with
+\begin{equation}
+L_S(\ell, u) = \min_{p \in \mathcal P_W([\ell, u])} c^\top p, \qquad U_S(\ell, u) = \max_{p \in \mathcal P_W([\ell, u])} c^\top p.
+\end{equation}
+Because the domain is finite and all constraints and objectives are linear, both endpoints are obtained by linear programming.
+
+The interval width
+\begin{equation}
+A_S([\ell, u]) = U_S(\ell, u) - L_S(\ell, u)
+\end{equation}
+contains two conceptually distinct sources of uncertainty. First, the workload itself may fail to identify $S$. Second, uncertainty about the workload answer enlarges the set of distributions compatible with the observations. We therefore distinguish \textbf{identification ambiguity} from \textbf{measurement-induced structural uncertainty} rather than attributing the entire certificate width to privacy.
+
+\subsection{Exact workloads as a limiting case}
+
+The interval formulation contains exact identification as a special case. If $\ell = u = b$, then
+\begin{equation}
+\mathcal P_W([b, b]) = \mathcal P_W(b),
+\end{equation}
+and hence
+\begin{equation}
+L_S(b, b) = L_{\rm ID}(b), \qquad U_S(b, b) = U_{\rm ID}(b).
+\end{equation}
+
+This provides an important baseline: privacy does not create all structural uncertainty. The width remaining when the measurement interval collapses to the exact workload answer is precisely the population identification ambiguity.
+
+\subsection{Monotonicity under measurement uncertainty}
+
+The feasible-set formulation immediately yields a useful monotonicity property.
+
+\begin{proposition}[Monotonicity under nested workload uncertainty]
+Suppose $[\ell_1, u_1] \subseteq [\ell_2, u_2]$ coordinatewise. Then
+\begin{equation}
+\mathcal P_W([\ell_1, u_1]) \subseteq \mathcal P_W([\ell_2, u_2]),
+\end{equation}
+and consequently
+\begin{equation}
+L_S(\ell_2, u_2) \le L_S(\ell_1, u_1) \le U_S(\ell_1, u_1) \le U_S(\ell_2, u_2).
+\end{equation}
+In particular,
+\begin{equation}
+A_S([\ell_1, u_1]) \le A_S([\ell_2, u_2]).
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+Every distribution satisfying the tighter interval constraints also satisfies the wider constraints, establishing feasible-set inclusion. Minimization over a superset cannot increase the minimum, while maximization over a superset cannot decrease the maximum. The width inequality follows immediately.
+\end{proof}
+
+Proposition 1 provides the basic geometric principle underlying the remainder of the paper: sampling and privacy affect structural certification by enlarging the set of workload answers---and therefore distributions---that cannot be ruled out.
+
+\section{Structural Certification under Sampling and Privacy}
+
+\subsection{Private workload observation}
+
+Suppose $X_1, \ldots, X_n \overset{\mathrm{i.i.d.}}{\sim} p^\star$ and let $\widehat p_n$ denote the empirical distribution. The empirical workload is
+\begin{equation}
+\widehat b = A \widehat p_n.
+\end{equation}
+
+Rather than releasing $\widehat b$ directly, we consider a pure $\varepsilon$-differentially private release
+\begin{equation}
+\widetilde b = \widehat b + Z,
+\end{equation}
+where the coordinates of $Z$ are generated according to the Laplace mechanism at a scale calibrated to the sensitivity of the released workload.
+
+The observed error relative to the population workload decomposes as
+\begin{equation}
+\widetilde b - b^\star = \underbrace{(\widehat b - b^\star)}_{\text{sampling error}} + \underbrace{Z}_{\text{privacy noise}}.
+\end{equation}
+
+This decomposition is conceptually separate from identification ambiguity. Even if both error terms vanished, $A p^\star$ might still fail to identify $S(p^\star)$.
+
+\subsection{Simultaneous workload uncertainty}
+
+We first construct a simultaneous confidence region for the entire population workload $b^\star$. Let $r_{\rm samp}$ denote a radius controlling the sampling error and $r_{\rm priv}$ a radius controlling the privacy perturbation. On the event
+\begin{equation}
+\|\widehat b - b^\star\|_\infty \le r_{\rm samp} \quad \text{and} \quad \|Z\|_\infty \le r_{\rm priv},
+\end{equation}
+the triangle inequality gives
+\begin{equation}
+\|\widetilde b - b^\star\|_\infty \le r_{\rm samp} + r_{\rm priv}.
+\end{equation}
+
+Define
+\begin{equation}
+r_{\rm BOX} = r_{\rm samp} + r_{\rm priv}
+\end{equation}
+and the simultaneous workload region
+\begin{equation}
+\mathcal B_{\rm BOX}(\widetilde b) = \left\{ b : \|b - \widetilde b\|_\infty \le r_{\rm BOX} \right\}.
+\end{equation}
+
+Equivalently, each workload coordinate satisfies $\widetilde b_j - r_{\rm BOX} \le b_j \le \widetilde b_j + r_{\rm BOX}$. The induced feasible distribution set is therefore
+\begin{equation}
+\mathcal P_{\rm BOX}(\widetilde b) = \left\{ p \in \Delta_m : \widetilde b - r_{\rm BOX} \mathbf 1 \le A p \le \widetilde b + r_{\rm BOX} \mathbf 1 \right\}.
+\end{equation}
+
+The resulting structural certificate is obtained by projection:
+\begin{equation}
+L_{\rm BOX} = \min_{p \in \mathcal P_{\rm BOX}(\widetilde b)} c^\top p, \qquad U_{\rm BOX} = \max_{p \in \mathcal P_{\rm BOX}(\widetilde b)} c^\top p.
+\end{equation}
+
+We refer to this construction as \textbf{BOX certification} because uncertainty is controlled simultaneously in workload space before being projected onto the target functional.
+
+\subsection{Sampling component}
+
+For bounded marginal-query coordinates, concentration can be applied coordinatewise. If each workload coordinate is an empirical mean of a $[0, 1]$-valued query, Hoeffding's inequality gives
+\begin{equation}
+P\left( |\widehat b_j - b_j^\star| > r \right) \le 2 e^{-2 n r^2}.
+\end{equation}
+
+A union bound over the $k$ released coordinates therefore yields a simultaneous sampling radius of the form
+\begin{equation}
+r_{\rm samp} = \sqrt{\frac{\log(2 k / \alpha_{\rm samp})}{2 n}},
+\end{equation}
+so that $P\left( \|\widehat b - b^\star\|_\infty \le r_{\rm samp} \right) \ge 1 - \alpha_{\rm samp}$.
+
+\subsection{Privacy component}
+
+We use replacement-neighbor adjacency: two datasets are adjacent if one record is replaced. For a workload containing $M_W$ marginal scopes, a replacement can change at most two cells per scope, yielding
+\begin{equation}
+\Delta_1(A) = \frac{2 M_W}{n}, \qquad s_{\rm priv} = \frac{2 M_W}{n \varepsilon}.
+\end{equation}
+This convention is used throughout the experiments.
+
+For a Laplace random variable with scale $s_{\rm priv}$, $P(|Z_j| > r) = \exp(-r / s_{\rm priv})$. Controlling all $k$ coordinates simultaneously gives a privacy radius of the form
+\begin{equation}
+r_{\rm priv} = s_{\rm priv} \log\frac{k}{\alpha_{\rm priv}}.
+\end{equation}
+
+Our analysis uses the transparent Bonferroni radius above. For independent Laplace coordinates, the implementation additionally supports exact inversion of the joint distribution,
+\begin{equation}
+r_{\rm priv}^{\rm iid} = -s_{\rm priv} \log\left[1 - (1 - \alpha_{\rm priv})^{1/k}\right],
+\end{equation}
+which provides the same target coverage level with a less conservative simultaneous radius.
+
+\subsection{Structural coverage}
+
+The validity of the workload region propagates directly to the structural functional.
+
+\begin{theorem}[Simultaneous private structural coverage]
+Suppose the sampling and privacy radii satisfy
+\begin{equation}
+P\left( \|\widehat b - b^\star\|_\infty \le r_{\rm samp} \right) \ge 1 - \alpha_{\rm samp} \quad \text{and} \quad P\left( \|Z\|_\infty \le r_{\rm priv} \right) \ge 1 - \alpha_{\rm priv}.
+\end{equation}
+Then, with $r_{\rm BOX} = r_{\rm samp} + r_{\rm priv}$, the BOX structural certificate satisfies
+\begin{equation}
+P\left( S(p^\star) \in [L_{\rm BOX}, U_{\rm BOX}] \right) \ge 1 - \alpha_{\rm samp} - \alpha_{\rm priv}.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+On the intersection of the sampling and privacy events,
+\begin{equation}
+\|\widetilde b - A p^\star\|_\infty \le \|\widehat b - A p^\star\|_\infty + \|Z\|_\infty \le r_{\rm BOX}.
+\end{equation}
+Hence $p^\star \in \mathcal P_{\rm BOX}(\widetilde b)$. Since $L_{\rm BOX}$ and $U_{\rm BOX}$ are respectively the minimum and maximum of $c^\top p$ over this feasible set, $L_{\rm BOX} \le c^\top p^\star \le U_{\rm BOX}$. The probability of the intersection is at least $1 - \alpha_{\rm samp} - \alpha_{\rm priv}$ by the union bound.
+\end{proof}
+
+\subsection{Identification versus finite-sample/private uncertainty}
+
+The BOX certificate has a useful limiting interpretation. If $n \to \infty$ and the privacy perturbation simultaneously vanishes, then $\mathcal P_{\rm BOX}(\widetilde b) \to \mathcal P_W(b^\star)$, and its structural width approaches $A_{\rm ID}(b^\star)$. Thus increasing sample size or reducing privacy noise removes measurement uncertainty, but cannot remove identification ambiguity when $A_{\rm ID}(b^\star) > 0$.
+
+\section{Target-Aware Directional Certification}
+
+\subsection{Motivation}
+
+The simultaneous certificate of Section 4 controls every released workload coordinate before optimizing the structural functional. This construction is agnostic to the target $S(p) = c^\top p$. When the inferential objective is a particular structural functional, we can instead identify workload directions that certify upper and lower bounds on $c^\top p$, and control sampling and privacy error only along those directions. We refer to the resulting interval as a \textbf{target-aware directional certificate}.
+
+\subsection{Dual structural certificates}
+
+For a population workload $b = A p_{\rm pop}$, recall the sharp identified upper bound $U_{\rm ID}(b) = \max_{p \in \Delta_m} \{c^\top p : A p = b\}$. Its dual representation is
+\begin{equation}
+U_{\rm ID}(b) = \min_{\lambda, \nu} \lambda^\top b + \nu \quad \text{subject to} \quad A^\top \lambda + \nu \mathbf 1 \ge c.
+\end{equation}
+Similarly, $L_{\rm ID}(b) = \min_{p \in \Delta_m} \{c^\top p : A p = b\}$ has dual representation
+\begin{equation}
+L_{\rm ID}(b) = \max_{\mu, \eta} \mu^\top b + \eta \quad \text{subject to} \quad A^\top \mu + \eta \mathbf 1 \le c.
+\end{equation}
+
+Consequently, every dual-feasible pair provides a valid structural bound. For any $p \in \Delta_m$,
+\begin{equation}
+\mu^\top A p + \eta \le c^\top p \le \lambda^\top A p + \nu. \label{eq:weak_duality}
+\end{equation}
+
+The dual multipliers identify workload directions through which uncertainty in $b$ propagates to uncertainty about the target. The implementation selects canonical directions by solving the dual programs at a reference workload $b_{\rm ref} = A p_{\rm ref}$:
+\begin{equation}
+(\lambda^\star, \nu^\star) \in \arg\min_{(\lambda, \nu)} \left\{ \lambda^\top b_{\rm ref} + \nu : A^\top \lambda + \nu \mathbf 1 \ge c \right\}, \label{eq:dual_upper}
+\end{equation}
+\begin{equation}
+(\mu^\star, \eta^\star) \in \arg\max_{(\mu, \eta)} \left\{ \mu^\top b_{\rm ref} + \eta : A^\top \mu + \eta \mathbf 1 \le c \right\}. \label{eq:dual_lower}
+\end{equation}
+
+When the target is point identified through the workload, we use a minimum-$\ell_2$-norm representation satisfying $A^\top \lambda^\star + \nu^\star \mathbf 1 = c$.
+
+\subsection{Directional sampling uncertainty}
+
+Let $\widehat b = A \widehat p_n$. For a fixed direction $\lambda$, $\lambda^\top(\widehat b - b_{\rm pop}) = \frac{1}{n} \sum_{i=1}^n [g_\lambda(X_i) - \mathbb E g_\lambda(X_i)]$ where $g_\lambda(x) = (A^\top \lambda)_x$. Range is $\operatorname{span}(A^\top \lambda) = \max_x(A^\top \lambda)_x - \min_x(A^\top \lambda)_x$. Hoeffding's inequality yields:
+\begin{equation}
+R_{\rm samp}(\lambda; n, \alpha_s) = \operatorname{span}(A^\top \lambda) \sqrt{\frac{\log(2 / \alpha_s)}{2 n}}, \label{eq:r_samp}
+\end{equation}
+such that $\Pr\left( |\lambda^\top(\widehat b - b_{\rm pop})| \le R_{\rm samp}(\lambda; n, \alpha_s) \right) \ge 1 - \alpha_s$.
+
+\subsection{Directional privacy uncertainty}
+
+For private workload $\widetilde b = \widehat b + Z$ with independent $Z_j \sim \operatorname{Laplace}(0, s_{\rm priv})$, along a fixed direction $\lambda$, $V_\lambda = \lambda^\top Z = \sum_{j=1}^k \lambda_j Z_j$. Independence gives
+\begin{equation}
+\mathbb E[e^{t V_\lambda}] = \prod_{j=1}^k \frac{1}{1 - s_{\rm priv}^2 \lambda_j^2 t^2}, \qquad |t| < \frac{1}{s_{\rm priv} \|\lambda\|_\infty}. \label{eq:mgf_laplace}
+\end{equation}
+Bounding this moment-generating function yields sub-exponential parameters $v_\lambda^2 = 2 s_{\rm priv}^2 \|\lambda\|_2^2$ and $b_\lambda = s_{\rm priv} \|\lambda\|_\infty$. With $\gamma = \log\frac{2}{\alpha_p}$, inversion of the Bernstein bound gives:
+\begin{equation}
+R_{\rm priv}(\lambda; s_{\rm priv}, \alpha_p) = s_{\rm priv} \gamma \|\lambda\|_\infty + s_{\rm priv} \sqrt{\gamma^2 \|\lambda\|_\infty^2 + 4 \gamma \|\lambda\|_2^2}. \label{eq:r_priv}
+\end{equation}
+Thus, $\Pr\left( |\lambda^\top Z| \le R_{\rm priv}(\lambda; s_{\rm priv}, \alpha_p) \right) \ge 1 - \alpha_p$.
+
+\subsection{Target-aware interval}
+
+With $\alpha = \alpha_{\rm samp} + \alpha_{\rm priv}$, allocating half to each endpoint gives:
+\begin{equation}
+R_{\rm total}(\lambda) = R_{\rm samp}\left(\lambda; n, \frac{\alpha_{\rm samp}}{2}\right) + R_{\rm priv}\left(\lambda; s_{\rm priv}, \frac{\alpha_{\rm priv}}{2}\right). \label{eq:r_total}
+\end{equation}
+The raw target-aware upper and lower endpoints are:
+\begin{equation}
+U_{\rm TA}^{\rm raw} = \lambda^{\star \top} \widetilde b + \nu^\star + R_{\rm total}(\lambda^\star), \label{eq:u_raw}
+\end{equation}
+\begin{equation}
+L_{\rm TA}^{\rm raw} = \mu^{\star \top} \widetilde b + \eta^\star - R_{\rm total}(\mu^\star). \label{eq:l_raw}
+\end{equation}
+Range clipping to $[c_{\min}, c_{\max}]$ yields:
+\begin{equation}
+L_{\rm TA} = \max\{c_{\min}, L_{\rm TA}^{\rm raw}\}, \qquad U_{\rm TA} = \min\{c_{\max}, U_{\rm TA}^{\rm raw}\}. \label{eq:clipped_ta}
+\end{equation}
+
+\subsection{Finite-sample structural coverage}
+
+\begin{theorem}[Target-aware structural coverage]
+Let $\mathcal D$ be a finite discrete domain, let $S(p) = c^\top p$, and suppose $X_1, \ldots, X_n \overset{\mathrm{iid}}{\sim} p_{\rm pop}$. Let $\widetilde b = A \widehat p_n + Z$ with independent Laplace noise. Let $(\lambda^\star, \nu^\star)$ and $(\mu^\star, \eta^\star)$ be dual-feasible certificates fixed independently of Stage 2 (or via private post-processing). Then:
+\begin{equation}
+\Pr\left[ S(p_{\rm pop}) \in [L_{\rm TA}, U_{\rm TA}] \right] \ge 1 - \alpha_{\rm samp} - \alpha_{\rm priv}. \label{eq:ta_coverage}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+By (\ref{eq:r_samp}) and (\ref{eq:r_priv}), followed by a union bound over sampling and privacy uncertainty,
+\begin{equation}
+\lambda^{\star\top}(b_{\rm pop}-\widetilde b) \le R_{\rm total}(\lambda^\star)
+\end{equation}
+holds with the allocated upper-tail probability. Weak duality then implies
+\begin{equation}
+S(p_{\rm pop}) \le \lambda^{\star\top}b_{\rm pop} +\nu^\star \le U_{\rm TA}^{\rm raw}.
+\end{equation}
+Analogously, $S(p_{\rm pop}) \ge \mu^{\star\top}b_{\rm pop} +\eta^\star \ge L_{\rm TA}^{\rm raw}$. Applying the confidence allocation to both endpoints and taking a union bound establishes raw-interval coverage of at least $1-\alpha_{\rm samp}-\alpha_{\rm priv}$. Range clipping preserves coverage.
+\end{proof}
+
+\subsection{Fixed and privately adapted directions}
+
+\begin{itemize}
+\item \textbf{TA-UNIFORM}: $p_{\rm ref} = p_0 = \frac{1}{m} \mathbf 1$, $\varepsilon_{\rm cert} = \varepsilon$.
+\item \textbf{PA-TA}: $\varepsilon_{\rm ref} = \rho \varepsilon$ estimates 1-way marginals, projects to simplices, and forms product $p_{\rm ref}^{\rm priv} = \bigotimes q_j$. Stage 2 releases $\widetilde b$ with $\varepsilon_{\rm cert} = (1-\rho)\varepsilon$. Sequential composition yields pure $\varepsilon$-DP.
+\item \textbf{Public Dispatch}: Evaluates $r_{\rm span} \le 10^{-6}$ on public $(A, c)$ at zero privacy cost ($\rho_{\rm eff} = 0$).
+\end{itemize}
+
+\subsection{Reference quality and residual identification geometry}
+
+The population-evaluated reference width is $A_{\rm REF}(p_{\rm ref}) = \min\{c_{\max}, \lambda^{\star \top} b_{\rm pop} + \nu^\star\} - \max\{c_{\min}, \mu^{\star \top} b_{\rm pop} + \eta^\star\}$. The \textbf{reference duality gap} is:
+\begin{equation}
+G_{\rm REF}(p_{\rm ref}) = A_{\rm REF}(p_{\rm ref}) - A_{\rm ID}(b_{\rm pop}) \ge 0. \label{eq:g_ref}
+\end{equation}
+
+\section{Identifiability and Certification Geometry}
+
+\subsection{Global point identification}
+
+\begin{theorem}[Global point identification]
+For a finite discrete domain, $A_{\rm ID}(b) = 0$ for every feasible $b$ if and only if
+\begin{equation}
+c \in \operatorname{rowspan}\begin{pmatrix} A \\ \mathbf 1^\top \end{pmatrix}. \label{eq:point_id_rowspan}
+\end{equation}
+Equivalently, there exist $\lambda \in \mathbb R^k$ and $\nu \in \mathbb R$ such that $c = A^\top \lambda + \nu \mathbf 1$.
+\end{theorem}
+
+\begin{proof}
+Sufficiency is immediate from $S(p) = \lambda^\top b + \nu$. Necessity follows because $c$ must annihilate all directions in the relative interior tangent space $\ker\begin{pmatrix} A \\ \mathbf 1^\top \end{pmatrix}$, which by the fundamental theorem of linear algebra equals $\operatorname{rowspan}\begin{pmatrix} A \\ \mathbf 1^\top \end{pmatrix}$.
+\end{proof}
+
+\subsection{Exact decomposition of target-aware width}
+
+For noisy release $\widetilde b = b_{\rm pop} + \Delta b$, unclipped reference width $A_{\rm REF}(p_{\rm ref}) = (\lambda^{\star \top} b_{\rm pop} + \nu^\star) - (\mu^{\star \top} b_{\rm pop} + \eta^\star)$, reference gap $G_{\rm REF} = A_{\rm REF} - A_{\rm ID}$, and $R_{\rm dir}^{\rm total} = R_{\rm total}(\lambda^\star) + R_{\rm total}(\mu^\star)$:
+\begin{equation}
+\boxed{ W_{\rm TA}^{\rm raw} = A_{\rm ID}(b_{\rm pop}) + G_{\rm REF}(p_{\rm ref}) + R_{\rm dir}^{\rm total} + (\lambda^\star - \mu^\star)^\top \Delta b }. \label{eq:width_decomp}
+\end{equation}
+
+\subsection{Conditional invariance to nuisance queries}
+
+\begin{proposition}[Conditional nuisance-query invariance]
+If a target is globally point identified by an initial workload and its dual representation is zero-extended when nuisance workload coordinates are added, then the target-aware directional radius is invariant to those additional coordinates, provided that $n$, the confidence allocation, and $s_{\rm priv}$ are held fixed.
+\end{proposition}
+
+Under joint DP release, sensitivity $\Delta_1 = \frac{2 M_W}{n}$ scales with marginal scopes $M_W$, so invariance is conditional on fixed $s_{\rm priv}$.
+
+\subsection{Partial identification and multi-facet geometry}
+
+BOX preserves the full intersection of $2k$ halfspaces with $\Delta_m$. Adding orthogonal marginal facets reduces projected structural width from $0.9200 \to 0.3800$ ($58.7\%$ reduction at $r=0.02$). Even with an oracle reference ($G_{\rm REF} = 0$), ORACLE-TA remains wider than BOX under partial identification.
+
+\subsection{No universal dominance}
+
+\begin{theorem}[No universal dominance of BOX and target-aware certification]
+Within the finite discrete setting, there exist matched problem instances ($n=2000, \varepsilon=1.0, \alpha=0.05$) for which:
+\begin{itemize}
+\item $W_{\rm TA} = 0.0861 < W_{\rm BOX} = 0.0919$ ($W_{\rm TA} < W_{\rm BOX}$)
+\item $W_{\rm BOX} = 0.5228 < W_{\rm ORACLE-TA} = 0.5288$ ($W_{\rm BOX} < W_{\rm TA}$)
+\item $W_{\rm TA} = 0.0600 = W_{\rm BOX} = 0.0600$ ($W_{\rm TA} = W_{\rm BOX}$)
+\end{itemize}
+Hence neither certificate universally dominates the other in width.
+\end{theorem}
+
+\section{Experiments}
+
+\subsection{Experimental protocol}
+
+\begin{table}[t]
+\centering
+\caption{Benchmark datasets and structural targets.}
+\label{tab:datasets}
+\small
+\begin{tabular}{lcccccc}
 \toprule
-  &  \\ % Table header row
+Dataset & Sample Size $N$ & Domain $d$ & Workload $k$ & Scopes $M_W$ & Target & Ambiguity $A_{\rm ID}$ \\
 \midrule
- & \\
- & \\
- & \\
- & \\
+\multirow{2}{*}{Adult} & \multirow{2}{*}{$48{,}842$} & \multirow{2}{*}{$1536$} & \multirow{2}{*}{$56$} & \multirow{2}{*}{$15$} & T1 (Point-ID) & $0.0000$ \\
+ & & & & & T2 (Partial-ID) & $0.1564$ \\
+\midrule
+\multirow{2}{*}{Bank} & \multirow{2}{*}{$45{,}211$} & \multirow{2}{*}{$1536$} & \multirow{2}{*}{$68$} & \multirow{2}{*}{$15$} & T1 (Point-ID) & $0.0000$ \\
+ & & & & & T2 (Partial-ID) & $0.0441$ \\
+\midrule
+\multirow{2}{*}{Credit} & \multirow{2}{*}{$30{,}000$} & \multirow{2}{*}{$4608$} & \multirow{2}{*}{$68$} & \multirow{2}{*}{$15$} & T1 (Point-ID) & $0.0000$ \\
+ & & & & & T2 (Partial-ID) & $0.0318$ \\
 \bottomrule
-\end{tabular*}
+\end{tabular}
 \end{table}
 
-% Uncomment and use as the case may be
-%\begin{theorem} 
-%\end{theorem}
+We evaluate $n \in \{500, 2000, 10000\}$ and $\varepsilon \in \{0.25, 1.0, 4.0\}$ across 6 targets, using $\alpha = 0.05$ over $500$ paired Monte Carlo replicates ($27{,}000$ paired trials). Table \ref{tab:datasets} summarizes the benchmark configurations.
 
-% Uncomment and use as the case may be
-%\begin{lemma} 
-%\end{lemma}
+\subsection{Finite-sample coverage}
 
-%% The Appendices part is started with the command \appendix;
-%% appendix sections are then done as normal sections
-%% \appendix
+Across all 378 evaluated configurations, the minimum empirical real-data coverage was \textbf{$0.992$} (496/500 successes on Bank-T1, $n=500, \varepsilon=0.25$, BOX). None of the 378 configurations fell below nominal $95\%$ coverage.
 
-\section{}\label{}
+\subsection{Controlled certification geometry}
 
-% To print the credit authorship contribution details
-\printcredits
+\begin{table}[t]
+\centering
+\caption{Controlled multi-facet projected structural width reduction ($d=8, c = \mathbf 1_{(0,0,0)}, A_{\rm ID}=0.3000$).}
+\label{tab:multifacet}
+\small
+\begin{tabular}{ccccc}
+\toprule
+Uncertainty Radius $r$ & 1 Scope ($k=2$) & 2 Scopes ($k=4$) & 3 Scopes ($k=6$) & Relative Reduction \\
+\midrule
+$0.005$ & $0.9050$ & $0.5150$ & $0.3200$ & $64.6\%$ \\
+$0.010$ & $0.9100$ & $0.5300$ & $0.3400$ & $62.6\%$ \\
+$0.020$ & $0.9200$ & $0.5600$ & $0.3800$ & $58.7\%$ \\
+$0.050$ & $0.9500$ & $0.6500$ & $0.5000$ & $47.4\%$ \\
+$0.100$ & $1.0000$ & $0.8000$ & $0.7000$ & $30.0\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-%% Loading bibliography style file
-%\bibliographystyle{model1-num-names}
+Table \ref{tab:multifacet} demonstrates that adding orthogonal query facets substantially contracts the projected structural interval width of the simultaneous BOX polytope across all evaluated noise radii.
+
+\subsection{Real-data certification}
+
+\begin{table}[t]
+\centering
+\caption{Real-data certification benchmark at representative condition $n=2000, \varepsilon=1.0$ ($N=500$ paired replicates per row).}
+\label{tab:real_data_rep}
+\small
+\begin{tabular}{llcccccc}
+\toprule
+Target & Status & $A_{\rm ID}$ & BOX Width & TA-UNIF Width & PA-TA ($\rho=0.10$) Width & ORACLE-TA Width & PA-TA Win Rate \\
+\midrule
+Adult-T1 & Point-ID & $0.0000$ & $0.2457$ & $0.1960$ & $\mathbf{0.1960}$ & $0.1960$ & $97.4\%$ \\
+Bank-T1 & Point-ID & $0.0000$ & $0.2170$ & $0.1930$ & $\mathbf{0.1930}$ & $0.1930$ & $88.0\%$ \\
+Credit-T1 & Point-ID & $0.0000$ & $0.1691$ & $0.1436$ & $\mathbf{0.1436}$ & $0.1436$ & $93.6\%$ \\
+\midrule
+Adult-T2 & Partial-ID & $0.1564$ & $\mathbf{0.2793}$ & $0.3248$ & $0.3340$ & $0.3242$ & $0.2\%$ \\
+Bank-T2 & Partial-ID & $0.0441$ & $\mathbf{0.1645}$ & $0.3461$ & $0.2410$ & $0.2677$ & $0.2\%$ \\
+Credit-T2 & Partial-ID & $0.0318$ & $\mathbf{0.1798}$ & $0.2094$ & $0.2291$ & $0.1754$ & $3.6\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table \ref{tab:real_data_rep} presents the representative performance across all six structural targets.
+\begin{itemize}
+\item \textbf{Point-Identified Targets}: PA-TA achieved lower mean width than BOX in \textbf{25 of 27 conditions (92.6\%)}, with an overall pooled paired win rate of \textbf{85.1\%}.
+\item \textbf{Partially Identified Targets}: BOX achieved lower mean width than PA-TA in \textbf{27 of 27 conditions (100\%)}, and remained narrower than ORACLE-TA in \textbf{20 of 27 conditions (74.1\%)}.
+\end{itemize}
+
+\subsection{Reference adaptation}
+
+On Bank-T2 ($n=2000, \varepsilon=1.0$), private 1-way marginal adaptation reduced $G_{\rm REF}$ by $94.3\%$ ($0.1115 \to 0.0064$), shrinking certificate width by $30.4\%$ ($0.3461 \to 0.2410$). On Credit-T2, cross-attribute correlations caused the product reference to increase $G_{\rm REF}$ from $0.0395 \to 0.0558$, illustrating the local nature of product adaptation.
+
+\section{Discussion and Limitations}
+
+\subsection{Identification geometry and measurement uncertainty}
+
+The results show that uncertainty in private structural certification cannot be attributed to privacy noise alone. Even with exact population workload answers, a released workload may fail to determine the structural functional of interest. This distinction is explicit in the raw target-aware width decomposition (\ref{eq:width_decomp}). As $n \to \infty$ or $\varepsilon \to \infty$, measurement error vanishes but irreducible identification ambiguity $A_{\rm ID}(b_{\rm pop})$ persists.
+
+\subsection{Point identification and directional concentration}
+
+When the target is point identified, row-span membership enables uncertainty to be projected along target-relevant directions. This explains the 25/27 condition advantage and 85.1\% paired win rate of PA-TA. However, at extreme noise ($n=500, \varepsilon=0.25$), boundary simplex clipping enabled BOX to achieve slightly lower mean widths on Adult-T1 and Bank-T1, confirming that point identification does not imply universal dominance on every replicate.
+
+\subsection{Partial identification and multi-facet geometry}
+
+Partial identification exposes the advantage of retaining the full intersection of workload halfspaces. The multi-facet experiment demonstrates a 58.7\% reduction in projected structural width. Furthermore, BOX beats ORACLE-TA in 20/27 conditions, proving that reference misspecification cannot alone explain the reversal.
+
+\subsection{Reference adaptation as a local improvement}
+
+Reference adaptation substantially sharpens directional certificates on Adult-T2 and Bank-T2, but does not alter the geometric ordering against BOX. It is a local optimization of dual directions rather than a complete remedy for lost multi-facet constraints.
+
+\subsection{Scope, limitations, and future directions}
+
+The present framework assumes finite discrete domains ($d \le 4608$), linear structural functionals, replacement-neighbor adjacency, and pure Laplace $\varepsilon$-DP. We claim no minimax optimality, efficiency, or arbitrary scalability. Developing hybrid certificates that combine selected multi-facet constraints with directional concentration is an important direction for future research.
+
+\section{Conclusion}
+
+We studied structural certification from finite-sample differentially private workload measurements, separating identification ambiguity from measurement uncertainty. We developed simultaneous BOX certificates and target-aware directional certificates, proved an exact width decomposition and a no-universal-dominance theorem, and demonstrated on 27,000 paired real-data trials that point identification favors directional certification while partial identification favors retaining multi-facet workload geometry.
+
+\section*{CRediT authorship contribution statement}
+\textbf{Ahmed Fouad Lagha}: Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Writing -- original draft, Writing -- review \& editing, Visualization. \\
+\textbf{Imre Lendák}: Supervision, Conceptualization, Writing -- review \& editing.
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Data and code availability}
+The empirical evaluations in this study use publicly available tabular benchmark datasets: Adult Census Income, Bank Marketing, and Taiwanese Credit Card Default from the UCI Machine Learning Repository. All optimization algorithms, linear programming formulations, differential privacy accounting mechanisms, and benchmark pipelines are implemented in Python and available in the project repository for full reproducibility.
+
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
+
 \bibliographystyle{cas-model2-names}
-
-% Loading bibliography database
-\bibliography{cas-refs}
-
-% Biography
-%\bio{}
-% Here goes the biography details.
-%\endbio
-
-%\bio{pic1}
-% Here goes the biography details.
-%\endbio
+\bibliography{references}
 
 \end{document}
-
