@@ -68,14 +68,5 @@ venv.bak/
 *.swo
 
 # Latex
-*.aux
-*.log
-*.toc
-*.blg
-*.bbl
-*.out
-*.synctex.gz
-*.pdf
-*.fdb_latexmk
-*.fls
-*.spl
+manuscript/
+
