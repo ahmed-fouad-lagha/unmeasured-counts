@@ -1,0 +1,413 @@
+"""Target-aware private structural certification via dual directional concentration.
+
+Theoretical Framework
+---------------------
+Let D be a finite product domain with d = |D| states.
+Let P in Delta(D) be the true unknown population distribution.
+The linear operator A_W in R^{k x d} defines the true population workload b = A_W P.
+The target structural functional is S(P) = c^T P.
+
+Primal structural identified set:
+    P_W(b) = { p in Delta(D) : A_W p = b }
+
+Dual LP for upper bound:
+    U_S(b) = min_{lambda, nu} lambda^T b + nu   s.t.  A_W^T lambda + nu 1 >= c
+Dual LP for lower bound:
+    L_S(b) = max_{mu, eta} mu^T b + eta        s.t.  A_W^T mu + eta 1 <= c
+
+Directional Sampling Concentration:
+    For fixed lambda in R^k:
+        R_samp(lambda) = Span(A_W^T lambda) * sqrt( ln(2 / alpha_samp) / (2 * n) )
+    where Span(w) = max_x w_x - min_x w_x.
+
+Directional Laplace Privacy Concentration:
+    For fixed lambda in R^k and Z_j ~ Laplace(0, s):
+        gamma = ln(2 / alpha_priv)
+        R_priv(lambda) = s * gamma * ||lambda||_inf + s * sqrt( gamma^2 * ||lambda||_inf^2 + 4 * gamma * ||lambda||_2^2 )
+
+Combined Target-Aware Certificate:
+    R_total(lambda) = R_samp(lambda) + R_priv(lambda)
+    U_S^{TA} = lambda^T b_tilde + nu + R_total(lambda)
+    L_S^{TA} = mu^T b_tilde + eta - R_total(mu)
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Literal
+import numpy as np
+from scipy.optimize import linprog
+
+from private_structural_identification.domains import Domain
+from private_structural_identification.laplace import LaplacePrivacyAccounting
+from private_structural_identification.sampling import (
+    JointSamplingPrivacyBudget,
+    sample_empirical_distribution,
+)
+
+
+def directional_sampling_radius(
+    A: np.ndarray,
+    direction: np.ndarray,
+    sample_size: int,
+    alpha: float = 0.025,
+) -> float:
+    """Compute directional finite-sample Hoeffding concentration radius for lambda^T A_W P_hat.
+
+    Parameters
+    ----------
+    A:
+        Measurement matrix of shape (k, d).
+    direction:
+        Dual direction vector lambda of length k.
+    sample_size:
+        Dataset sample size n >= 1.
+    alpha:
+        Significance level alpha in (0, 1).
+
+    Returns
+    -------
+    float
+        R_samp = Span(A^T lambda) * sqrt( ln(2 / alpha) / (2 * n) ).
+    """
+    if sample_size < 1:
+        raise ValueError(f"sample_size must be >= 1, got {sample_size}.")
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
+
+    A_arr = np.asarray(A, dtype=np.float64)
+    lam = np.asarray(direction, dtype=np.float64).ravel()
+
+    if A_arr.shape[0] != len(lam):
+        raise ValueError(f"Dimension mismatch: A has {A_arr.shape[0]} rows, lambda has {len(lam)} entries.")
+
+    w = A_arr.T @ lam  # shape (d,)
+    span_w = float(np.max(w) - np.min(w))
+    if span_w < 1e-15:
+        return 0.0
+
+    factor = np.sqrt(np.log(2.0 / alpha) / (2.0 * float(sample_size)))
+    return float(span_w * factor)
+
+
+def directional_laplace_radius(
+    direction: np.ndarray,
+    scale: float,
+    alpha: float = 0.025,
+) -> float:
+    """Compute sub-exponential Bernstein concentration radius for sum_j lambda_j Z_j with Z_j ~ Laplace(0, scale).
+
+    Parameters
+    ----------
+    direction:
+        Dual direction vector lambda of length k.
+    scale:
+        Laplace noise scale s > 0.
+    alpha:
+        Significance level alpha in (0, 1).
+
+    Returns
+    -------
+    float
+        R_priv = s * gamma * ||lambda||_inf + s * sqrt( gamma^2 * ||lambda||_inf^2 + 4 * gamma * ||lambda||_2^2 ).
+    """
+    if scale <= 0:
+        raise ValueError(f"scale must be positive, got {scale}.")
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
+
+    lam = np.asarray(direction, dtype=np.float64).ravel()
+    l_inf = float(np.max(np.abs(lam)))
+    l_2_sq = float(np.sum(lam ** 2))
+
+    if l_inf < 1e-15:
+        return 0.0
+
+    gamma = float(np.log(2.0 / alpha))
+    term1 = scale * gamma * l_inf
+    term2 = scale * np.sqrt((gamma ** 2) * (l_inf ** 2) + 4.0 * gamma * l_2_sq)
+    return float(term1 + term2)
+
+
+@dataclass(frozen=True)
+class DualDirectionPair:
+    """Non-adaptive dual certificate directions for upper and lower structural bounds.
+
+    Attributes
+    ----------
+    lambda_upper:
+        Dual multiplier vector for upper bound.
+    nu_upper:
+        Scalar dual multiplier for upper bound normalization.
+    mu_lower:
+        Dual multiplier vector for lower bound.
+    eta_lower:
+        Scalar dual multiplier for lower bound normalization.
+    is_exact_identification:
+        True if A^T lambda + nu 1 == c (exact point identification).
+    """
+
+    lambda_upper: np.ndarray
+    nu_upper: float
+    mu_lower: np.ndarray
+    eta_lower: float
+    is_exact_identification: bool
+
+
+def find_canonical_dual_directions(
+    A: np.ndarray,
+    c: np.ndarray,
+    domain: Domain | None = None,
+    p_ref: np.ndarray | None = None,
+    regularization: float = 1e-6,
+) -> DualDirectionPair:
+    """Find deterministic, non-adaptive dual directions by solving the dual LP on a fixed reference center.
+
+    Solves for upper bound:
+        min_{lambda, nu} lambda^T (A p_ref) + nu
+        s.t.  A^T lambda + nu 1 >= c
+
+    Solves for lower bound:
+        max_{mu, eta} mu^T (A p_ref) + eta
+        s.t.  A^T mu + eta 1 <= c
+
+    Because p_ref is a fixed deterministic distribution (default: uniform distribution),
+    the resulting dual directions are strictly non-adaptive and data-independent.
+    """
+    A_arr = np.asarray(A, dtype=np.float64)
+    c_arr = np.asarray(c, dtype=np.float64).ravel()
+    k, d = A_arr.shape
+
+    if len(c_arr) != d:
+        raise ValueError(f"Functional dimension {len(c_arr)} does not match domain dimension {d}.")
+
+    if p_ref is None:
+        p_ref = np.full(d, 1.0 / float(d), dtype=np.float64)
+    else:
+        p_ref = np.asarray(p_ref, dtype=np.float64).ravel()
+
+    b_ref = A_arr @ p_ref
+
+    # Check for exact affine row span first: A^T lambda + nu 1 = c
+    # Augmented matrix: [A^T, 1] [lambda; nu] = c
+    M = np.column_stack([A_arr.T, np.ones(d)])
+    sol, residuals, rank, s = np.linalg.lstsq(M, c_arr, rcond=None)
+    recon = M @ sol
+    is_exact = bool(np.allclose(recon, c_arr, atol=1e-8))
+
+    if is_exact:
+        lam_exact = sol[:k]
+        nu_exact = float(sol[k])
+        return DualDirectionPair(
+            lambda_upper=lam_exact,
+            nu_upper=nu_exact,
+            mu_lower=lam_exact.copy(),
+            eta_lower=nu_exact,
+            is_exact_identification=True,
+        )
+
+    # Upper bound dual LP:
+    # Variables: y = [lambda; nu] of dimension k + 1
+    # Minimize: [b_ref; 1]^T y
+    # Subject to: - [A^T, 1] y <= -c
+    c_dual_upper = np.concatenate([b_ref, [1.0]])
+    A_ub_upper = -M
+    b_ub_upper = -c_arr
+
+    res_upper = linprog(
+        c=c_dual_upper,
+        A_ub=A_ub_upper,
+        b_ub=b_ub_upper,
+        bounds=[(None, None)] * (k + 1),
+        method="highs",
+    )
+
+    if not res_upper.success:
+        raise RuntimeError(f"Failed to find canonical upper dual direction: {res_upper.message}")
+
+    lam_upper = res_upper.x[:k]
+    nu_upper = float(res_upper.x[k])
+
+    # Lower bound dual LP:
+    # Maximize: [b_ref; 1]^T [mu; eta] => Minimize: - [b_ref; 1]^T [mu; eta]
+    # Subject to: [A^T, 1] [mu; eta] <= c
+    c_dual_lower = -c_dual_upper
+    A_ub_lower = M
+    b_ub_lower = c_arr
+
+    res_lower = linprog(
+        c=c_dual_lower,
+        A_ub=A_ub_lower,
+        b_ub=b_ub_lower,
+        bounds=[(None, None)] * (k + 1),
+        method="highs",
+    )
+
+    if not res_lower.success:
+        raise RuntimeError(f"Failed to find canonical lower dual direction: {res_lower.message}")
+
+    mu_lower = res_lower.x[:k]
+    eta_lower = float(res_lower.x[k])
+
+    return DualDirectionPair(
+        lambda_upper=lam_upper,
+        nu_upper=nu_upper,
+        mu_lower=mu_lower,
+        eta_lower=eta_lower,
+        is_exact_identification=False,
+    )
+
+
+@dataclass(frozen=True)
+class TargetAwareCertificationResult:
+    """Full outcome of target-aware structural certification.
+
+    Attributes
+    ----------
+    lower:
+        Certified population lower bound L_S^{TA}.
+    upper:
+        Certified population upper bound U_S^{TA}.
+    ambiguity:
+        Target-aware certificate width U_S^{TA} - L_S^{TA}.
+    r_samp_upper:
+        Directional sampling radius for upper direction.
+    r_priv_upper:
+        Directional privacy radius for upper direction.
+    r_total_upper:
+        Total directional radius for upper direction.
+    r_samp_lower:
+        Directional sampling radius for lower direction.
+    r_priv_lower:
+        Directional privacy radius for lower direction.
+    r_total_lower:
+        Total directional radius for lower direction.
+    dual_pair:
+        DualDirectionPair used for directional certification.
+    is_covered:
+        True if true population functional value S(P) in [L_S^{TA}, U_S^{TA}].
+    true_structural_value:
+        True population functional value S(P) = c^T P.
+    """
+
+    lower: float
+    upper: float
+    ambiguity: float
+    r_samp_upper: float
+    r_priv_upper: float
+    r_total_upper: float
+    r_samp_lower: float
+    r_priv_lower: float
+    r_total_lower: float
+    dual_pair: DualDirectionPair
+    is_covered: bool
+    true_structural_value: float
+
+
+def target_aware_structural_certificate(
+    A: np.ndarray,
+    P: np.ndarray,
+    c: np.ndarray,
+    sample_size: int,
+    privacy_accounting: LaplacePrivacyAccounting,
+    budget: JointSamplingPrivacyBudget | None = None,
+    dual_pair: DualDirectionPair | None = None,
+    domain: Domain | None = None,
+    rng: np.random.Generator | None = None,
+    tol: float = 1e-9,
+) -> TargetAwareCertificationResult:
+    """Compute rigorously valid target-aware structural certificate for S(P) = c^T P.
+
+    Parameters
+    ----------
+    A:
+        Linear measurement matrix of shape (k, d).
+    P:
+        True population distribution vector (d,).
+    c:
+        Linear functional coefficient vector (d,).
+    sample_size:
+        Dataset sample size n.
+    privacy_accounting:
+        LaplacePrivacyAccounting instance.
+    budget:
+        JointSamplingPrivacyBudget (default: equal split alpha=0.05).
+    dual_pair:
+        Optional pre-computed deterministic DualDirectionPair.
+    domain:
+        Optional Domain object.
+    rng:
+        Numpy random generator.
+    tol:
+        Numerical tolerance.
+    """
+    if budget is None:
+        budget = JointSamplingPrivacyBudget.equal_split(0.05)
+
+    P_arr = np.asarray(P, dtype=np.float64).ravel()
+    A_arr = np.asarray(A, dtype=np.float64)
+    c_arr = np.asarray(c, dtype=np.float64).ravel()
+    k, d = A_arr.shape
+
+    true_s = float(np.dot(c_arr, P_arr))
+
+    # 1. Obtain non-adaptive dual directions
+    if dual_pair is None:
+        dual_pair = find_canonical_dual_directions(A=A_arr, c=c_arr, domain=domain)
+
+    # 2. Draw sample and private release
+    generator = rng if rng is not None else np.random.default_rng()
+    P_hat = sample_empirical_distribution(P_arr, sample_size, rng=generator)
+    b_hat = A_arr @ P_hat
+
+    noise = generator.laplace(loc=0.0, scale=privacy_accounting.scale, size=k)
+    b_tilde = b_hat + noise
+
+    # 3. Compute directional radii for upper direction lambda
+    # Allocate alpha/2 to upper bound (or equal split)
+    alpha_s = budget.alpha_samp / 2.0
+    alpha_p = budget.alpha_priv / 2.0
+
+    r_s_up = directional_sampling_radius(A_arr, dual_pair.lambda_upper, sample_size, alpha=alpha_s)
+    r_p_up = directional_laplace_radius(dual_pair.lambda_upper, privacy_accounting.scale, alpha=alpha_p)
+    r_tot_up = r_s_up + r_p_up
+
+    # 4. Compute directional radii for lower direction mu
+    r_s_low = directional_sampling_radius(A_arr, dual_pair.mu_lower, sample_size, alpha=alpha_s)
+    r_p_low = directional_laplace_radius(dual_pair.mu_lower, privacy_accounting.scale, alpha=alpha_p)
+    r_tot_low = r_s_low + r_p_low
+
+    # 5. Evaluate target-aware bounds
+    # Upper bound: lambda^T b_tilde + nu + r_tot_up
+    # Lower bound: mu^T b_tilde + eta - r_tot_low
+    val_upper = float(np.dot(dual_pair.lambda_upper, b_tilde) + dual_pair.nu_upper + r_tot_up)
+    val_lower = float(np.dot(dual_pair.mu_lower, b_tilde) + dual_pair.eta_lower - r_tot_low)
+
+    # Clip to theoretical functional bounds on simplex [min_x c_x, max_x c_x]
+    c_min = float(np.min(c_arr))
+    c_max = float(np.max(c_arr))
+    upper_clipped = min(c_max, val_upper)
+    lower_clipped = max(c_min, val_lower)
+
+    # Ensure lower <= upper
+    if lower_clipped > upper_clipped:
+        mid = 0.5 * (lower_clipped + upper_clipped)
+        lower_clipped, upper_clipped = mid, mid
+
+    ambiguity = upper_clipped - lower_clipped
+    is_covered = bool(lower_clipped - tol <= true_s <= upper_clipped + tol)
+
+    return TargetAwareCertificationResult(
+        lower=lower_clipped,
+        upper=upper_clipped,
+        ambiguity=ambiguity,
+        r_samp_upper=r_s_up,
+        r_priv_upper=r_p_up,
+        r_total_upper=r_tot_up,
+        r_samp_lower=r_s_low,
+        r_priv_lower=r_p_low,
+        r_total_lower=r_tot_low,
+        dual_pair=dual_pair,
+        is_covered=is_covered,
+        true_structural_value=true_s,
+    )

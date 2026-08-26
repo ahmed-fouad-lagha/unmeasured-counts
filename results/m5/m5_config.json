@@ -1,0 +1,16 @@
+{
+  "alpha": 0.05,
+  "sample_sizes": [
+    500,
+    2000,
+    10000
+  ],
+  "epsilons": [
+    0.25,
+    1.0,
+    4.0
+  ],
+  "num_repetitions": 500,
+  "seed": 20260826,
+  "runtime_seconds": 462.38982677459717
+}

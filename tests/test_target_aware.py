@@ -1,0 +1,205 @@
+from __future__ import annotations
+
+import numpy as np
+import pytest
+from scipy.optimize import linprog
+
+from private_structural_identification.domains import Domain
+from private_structural_identification.workloads import (
+    evaluate_workload,
+    marginal_operator,
+)
+from private_structural_identification.laplace import LaplacePrivacyAccounting
+from private_structural_identification.target_aware import (
+    directional_laplace_radius,
+    directional_sampling_radius,
+    find_canonical_dual_directions,
+    target_aware_structural_certificate,
+)
+
+
+def test_primal_dual_equality_tiny_domain():
+    # 2x2 binary domain
+    domain = Domain([2, 2])
+    P = np.array([0.4, 0.1, 0.2, 0.3])
+    c = np.array([1.0, 0.0, 0.0, 1.0])  # S(P) = P(X = Y)
+
+    # 1-way marginals
+    A = marginal_operator(domain, [(0,), (1,)])
+    b = evaluate_workload(A, P)
+
+    # Primal max: max c^T p s.t. A p = b, 1^T p = 1, p >= 0
+    res_primal_max = linprog(
+        c=-c,
+        A_eq=np.vstack([A, np.ones((1, 4))]),
+        b_eq=np.concatenate([b, [1.0]]),
+        bounds=[(0, 1)] * 4,
+        method="highs",
+    )
+    primal_upper = -res_primal_max.fun
+
+    # Primal min: min c^T p s.t. A p = b, 1^T p = 1, p >= 0
+    res_primal_min = linprog(
+        c=c,
+        A_eq=np.vstack([A, np.ones((1, 4))]),
+        b_eq=np.concatenate([b, [1.0]]),
+        bounds=[(0, 1)] * 4,
+        method="highs",
+    )
+    primal_lower = res_primal_min.fun
+
+    # Dual directions via canonical solver at P
+    dual_pair = find_canonical_dual_directions(A=A, c=c, domain=domain, p_ref=P)
+
+    dual_upper = float(np.dot(dual_pair.lambda_upper, b) + dual_pair.nu_upper)
+    dual_lower = float(np.dot(dual_pair.mu_lower, b) + dual_pair.eta_lower)
+
+    # Strong duality holds: primal upper == dual upper, primal lower == dual lower
+    assert dual_upper == pytest.approx(primal_upper, abs=1e-7)
+    assert dual_lower == pytest.approx(primal_lower, abs=1e-7)
+
+
+def test_directional_sampling_radius():
+    A = np.array([
+        [1.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 1.0],
+    ])
+    direction = np.array([1.0, -1.0])
+    # A^T direction = [1, 1, -1, -1]
+    # Span is 1 - (-1) = 2.0
+    r = directional_sampling_radius(A, direction, sample_size=1000, alpha=0.025)
+    expected = 2.0 * np.sqrt(np.log(2.0 / 0.025) / 2000.0)
+    assert r == pytest.approx(expected)
+
+    # Zero direction has zero radius
+    assert directional_sampling_radius(A, np.zeros(2), sample_size=1000) == 0.0
+
+
+def test_directional_laplace_radius_subexponential():
+    direction = np.array([1.0, -0.5, 0.0])
+    scale = 0.05
+    alpha = 0.025
+
+    r = directional_laplace_radius(direction, scale=scale, alpha=alpha)
+    assert r > 0.0
+
+    # Sparsity check: Adding zero-weight coordinates does not change radius
+    direction_padded = np.array([1.0, -0.5, 0.0, 0.0, 0.0])
+    r_padded = directional_laplace_radius(direction_padded, scale=scale, alpha=alpha)
+    assert r == pytest.approx(r_padded)
+
+
+def test_target_aware_certificate_coverage_theorem():
+    domain = Domain([2, 2])
+    P = np.array([0.4, 0.1, 0.2, 0.3])
+    c = np.array([1.0, 0.0, 0.0, 1.0])
+
+    scopes = [(0, 1)]  # Exact joint marginal
+    A = marginal_operator(domain, scopes)
+
+    accounting = LaplacePrivacyAccounting(
+        epsilon=1.0, sample_size=1000, num_scopes=1, neighbor_definition="replacement"
+    )
+
+    rng = np.random.default_rng(123)
+    cert = target_aware_structural_certificate(
+        A=A,
+        P=P,
+        c=c,
+        sample_size=1000,
+        privacy_accounting=accounting,
+        domain=domain,
+        rng=rng,
+    )
+
+    assert cert.is_covered
+    assert cert.true_structural_value == pytest.approx(0.70)
+    assert cert.lower <= cert.true_structural_value <= cert.upper
+
+
+def test_dual_directions_release_independence():
+    """Verify that canonical dual directions depend strictly on (A, c, p_ref) and NOT on private release."""
+    domain = Domain([2, 2])
+    P = np.array([0.4, 0.1, 0.2, 0.3])
+    c = np.array([1.0, 0.0, 0.0, 1.0])
+    A = marginal_operator(domain, [(0,), (1,)])
+
+    dual_base = find_canonical_dual_directions(A=A, c=c, domain=domain)
+
+    # Change private noisy draw arbitrarily
+    rng1 = np.random.default_rng(111)
+    rng2 = np.random.default_rng(999)
+
+    accounting = LaplacePrivacyAccounting(epsilon=1.0, sample_size=1000, num_scopes=2)
+
+    cert1 = target_aware_structural_certificate(A, P, c, 1000, accounting, dual_pair=dual_base, rng=rng1)
+    cert2 = target_aware_structural_certificate(A, P, c, 1000, accounting, dual_pair=dual_base, rng=rng2)
+
+    np.testing.assert_array_equal(cert1.dual_pair.lambda_upper, dual_base.lambda_upper)
+    np.testing.assert_array_equal(cert2.dual_pair.lambda_upper, dual_base.lambda_upper)
+    np.testing.assert_array_equal(cert1.dual_pair.mu_lower, dual_base.mu_lower)
+    np.testing.assert_array_equal(cert2.dual_pair.mu_lower, dual_base.mu_lower)
+
+
+def test_directional_laplace_scale_equivariance():
+    """Verify R_priv(lambda; c * s) = c * R_priv(lambda; s)."""
+    lam = np.array([1.0, -2.0, 0.5])
+    s1 = 0.02
+    s2 = 0.08
+    r1 = directional_laplace_radius(lam, s1, alpha=0.025)
+    r2 = directional_laplace_radius(lam, s2, alpha=0.025)
+    assert r2 == pytest.approx(4.0 * r1)
+
+
+def test_directional_laplace_zero_vector():
+    lam_zero = np.zeros(5)
+    assert directional_laplace_radius(lam_zero, scale=0.1, alpha=0.025) == 0.0
+
+
+def test_directional_laplace_empirical_tail_sanity():
+    """Verify empirical tail probability is strictly <= nominal alpha for diverse vectors."""
+    scale = 0.05
+    alpha = 0.025
+    rng = np.random.default_rng(42)
+
+    test_vectors = [
+        np.array([1.0, 0.0, 0.0, 0.0]),
+        np.array([0.5, 0.5, 0.5, 0.5]),
+        np.array([1.0, -1.0, 0.0, 0.0]),
+        np.array([2.0, -1.5, 0.5, -3.0]),
+        np.array([10.0, 0.01, -0.05, 0.1]),
+    ]
+
+    N = 100_000
+    for lam in test_vectors:
+        r_priv = directional_laplace_radius(lam, scale, alpha)
+        noise = rng.laplace(loc=0.0, scale=scale, size=(N, len(lam)))
+        V = noise @ lam
+        emp_viol = np.mean(np.abs(V) > r_priv)
+        assert emp_viol <= alpha + 1e-3
+
+
+def test_m4_benchmark_reproducibility():
+    """Verify that Experiment 04 executes on a fast mini-grid and satisfies all coverage criteria."""
+    import sys
+    from pathlib import Path
+
+    exp_dir = Path(__file__).resolve().parent.parent / "experiments"
+    if str(exp_dir) not in sys.path:
+        sys.path.insert(0, str(exp_dir))
+
+    import importlib
+    exp04 = importlib.import_module("04_target_aware_certification")
+
+    res = exp04.run_m4_benchmark(
+        sample_sizes=[1000],
+        epsilons=[1.0],
+        num_repetitions=50,
+        seed=42,
+    )
+
+    for item in res["summary"]:
+        assert item["box_coverage"] >= 0.90
+        assert item["ta_coverage"] >= 0.90
+
+

@@ -1,0 +1,298 @@
+"""Population structural certification under finite-sample empirical sampling and differential privacy.
+
+Theoretical Framework
+---------------------
+Let D be a finite product domain with d = |D| states.
+Let P in Delta(D) be an unknown true population distribution.
+A normalized linear query operator A_W in R^{k x d} defines the true population workload:
+    b = A_W P
+
+1. Finite-Sample Empirical Sampling:
+   Let X_1, ..., X_n ~ iid P.
+   The empirical distribution is:
+       P_hat_n = (1 / n) * sum_{i=1}^n delta_{X_i}
+   The empirical workload is:
+       b_hat = A_W P_hat_n
+
+   For each query coordinate j in {1, ..., k} with indicator range [0, 1],
+   by Hoeffding's inequality:
+       Pr[ |b_hat_j - b_j| > t ] <= 2 * exp(-2 * n * t^2)
+   By union bound over all k queries:
+       Pr[ exists j : |b_hat_j - b_j| > t ] <= 2 * k * exp(-2 * n * t^2) = alpha_samp
+   Yielding simultaneous sampling radius:
+       r_samp = sqrt( ln(2 * k / alpha_samp) / (2 * n) )
+   Guaranteed distribution-free without coordinate independence:
+       Pr_{X_{1:n}}[ max_j |b_hat_j - b_j| <= r_samp ] >= 1 - alpha_samp
+
+2. Differential Privacy Mechanism:
+   For privacy budget epsilon > 0 and sample size n, the Laplace mechanism
+   adds independent noise Z_j ~ Laplace(0, s) with scale s = Delta_1 / epsilon:
+       b_tilde = b_hat + Z
+   With simultaneous privacy radius r_priv(alpha_priv):
+       Pr_Z[ max_j |b_tilde_j - b_hat_j| <= r_priv ] >= 1 - alpha_priv
+
+3. Joint Population Uncertainty Region:
+   By the triangle inequality on each coordinate j:
+       |b_tilde_j - b_j| <= |b_tilde_j - b_hat_j| + |b_hat_j - b_j| <= r_priv + r_samp
+   Setting alpha_samp + alpha_priv = alpha (default alpha_samp = alpha_priv = alpha / 2),
+   by union bound:
+       r_total = r_samp(alpha_samp) + r_priv(alpha_priv)
+       Pr_{X_{1:n}, Z}[ max_j |b_tilde_j - b_j| <= r_total ] >= 1 - alpha
+
+4. Population Structural-Coverage Theorem:
+   Let C_{1-alpha}(b_tilde) = [b_tilde - r_total, b_tilde + r_total].
+   Define the population identified set:
+       P(b_tilde) = { p in Delta(D) : b_tilde - r_total <= A_W p <= b_tilde + r_total }
+   and certified bounds:
+       L_S = inf_{p in P(b_tilde)} c^T p,   U_S = sup_{p in P(b_tilde)} c^T p
+   Then:
+       Pr_{X_{1:n}, Z}[ S(P) in [L_S, U_S] ] >= Pr_{X_{1:n}, Z}[ A_W P in C_{1-alpha}(b_tilde) ] >= 1 - alpha.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Literal
+import numpy as np
+
+from private_structural_identification.domains import Domain
+from private_structural_identification.uncertainty import IntervalWorkload
+from private_structural_identification.bounds import (
+    IntervalStructuralResult,
+    interval_structural_bounds,
+)
+from private_structural_identification.laplace import (
+    LaplacePrivacyAccounting,
+    laplace_simultaneous_radius,
+)
+
+
+def hoeffding_simultaneous_radius(
+    num_queries: int,
+    sample_size: int,
+    alpha: float = 0.025,
+) -> float:
+    """Compute distribution-free simultaneous sampling radius via Hoeffding + union bound.
+
+    Parameters
+    ----------
+    num_queries:
+        Number of workload queries k >= 1.
+    sample_size:
+        Sample size n >= 1.
+    alpha:
+        Significance level alpha in (0, 1).
+
+    Returns
+    -------
+    float
+        r_samp = sqrt( ln(2 * k / alpha) / (2 * n) ).
+    """
+    if num_queries < 1:
+        raise ValueError(f"num_queries must be >= 1, got {num_queries}.")
+    if sample_size < 1:
+        raise ValueError(f"sample_size must be >= 1, got {sample_size}.")
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
+
+    numerator = np.log(2.0 * float(num_queries) / float(alpha))
+    return float(np.sqrt(numerator / (2.0 * float(sample_size))))
+
+
+@dataclass(frozen=True)
+class JointSamplingPrivacyBudget:
+    """Alpha allocation and radius decomposition for sampling + privacy uncertainty.
+
+    Attributes
+    ----------
+    total_alpha:
+        Total nominal miscoverage level alpha in (0, 1).
+    alpha_samp:
+        Miscoverage allocated to finite-sample empirical estimation.
+    alpha_priv:
+        Miscoverage allocated to differential privacy mechanism noise.
+    """
+
+    total_alpha: float = 0.05
+    alpha_samp: float = 0.025
+    alpha_priv: float = 0.025
+
+    def __post_init__(self) -> None:
+        if not (0.0 < self.total_alpha < 1.0):
+            raise ValueError(f"total_alpha must be in (0, 1), got {self.total_alpha}.")
+        if self.alpha_samp <= 0 or self.alpha_priv <= 0:
+            raise ValueError("alpha_samp and alpha_priv must be strictly positive.")
+        if self.alpha_samp + self.alpha_priv > self.total_alpha + 1e-12:
+            raise ValueError(
+                f"Sum of alpha_samp ({self.alpha_samp}) and alpha_priv ({self.alpha_priv}) "
+                f"exceeds total_alpha ({self.total_alpha})."
+            )
+
+    @classmethod
+    def equal_split(cls, total_alpha: float = 0.05) -> JointSamplingPrivacyBudget:
+        """Create equal split alpha_samp = alpha_priv = total_alpha / 2."""
+        half = total_alpha / 2.0
+        return cls(total_alpha=total_alpha, alpha_samp=half, alpha_priv=half)
+
+
+def sample_empirical_distribution(
+    P: np.ndarray,
+    n: int,
+    rng: np.random.Generator | None = None,
+) -> np.ndarray:
+    """Draw an empirical distribution P_hat_n from population PMF P with sample size n."""
+    P_arr = np.asarray(P, dtype=np.float64).ravel()
+    generator = rng if rng is not None else np.random.default_rng()
+    # Draw multinomial counts
+    counts = generator.multinomial(n, P_arr)
+    return counts.astype(np.float64) / float(n)
+
+
+@dataclass(frozen=True)
+class PopulationCertificationResult:
+    """Full outcome of population structural certification under sampling and privacy.
+
+    Attributes
+    ----------
+    structural_result:
+        IntervalStructuralResult from solving exact LP over combined uncertainty region.
+    empirical_workload:
+        Observed sample workload b_hat = A_W P_hat_n.
+    private_workload:
+        Observed noisy workload b_tilde = b_hat + Z.
+    true_population_workload:
+        Exact population workload b = A_W P.
+    r_samp:
+        Sampling uncertainty radius.
+    r_priv:
+        Privacy uncertainty radius.
+    r_total:
+        Combined total uncertainty radius = r_samp + r_priv.
+    sampling_covered:
+        True if max_j |b_hat_j - b_j| <= r_samp.
+    privacy_covered:
+        True if max_j |b_tilde_j - b_hat_j| <= r_priv.
+    population_workload_covered:
+        True if max_j |b_tilde_j - b_j| <= r_total.
+    population_structural_covered:
+        True if true S(P) in [L_S, U_S].
+    true_structural_value:
+        Exact population functional value S(P) = c^T P.
+    """
+
+    structural_result: IntervalStructuralResult
+    empirical_workload: np.ndarray
+    private_workload: np.ndarray
+    true_population_workload: np.ndarray
+    r_samp: float
+    r_priv: float
+    r_total: float
+    sampling_covered: bool
+    privacy_covered: bool
+    population_workload_covered: bool
+    population_structural_covered: bool
+    true_structural_value: float
+
+
+def population_structural_certificate(
+    A: np.ndarray,
+    P: np.ndarray,
+    c: np.ndarray,
+    sample_size: int,
+    privacy_accounting: LaplacePrivacyAccounting,
+    budget: JointSamplingPrivacyBudget | None = None,
+    domain: Domain | None = None,
+    rng: np.random.Generator | None = None,
+    tol: float = 1e-9,
+) -> PopulationCertificationResult:
+    """Run end-to-end population structural certification under sampling + Laplace DP.
+
+    Parameters
+    ----------
+    A:
+        Linear measurement operator matrix (k, d).
+    P:
+        True population distribution vector (d,).
+    c:
+        Linear functional coefficient vector (d,).
+    sample_size:
+        Finite dataset sample size n.
+    privacy_accounting:
+        LaplacePrivacyAccounting instance.
+    budget:
+        JointSamplingPrivacyBudget instance (defaults to equal split alpha=0.05).
+    domain:
+        Optional Domain object.
+    rng:
+        Numpy random generator.
+    tol:
+        LP feasibility tolerance.
+    """
+    if budget is None:
+        budget = JointSamplingPrivacyBudget.equal_split(0.05)
+
+    P_arr = np.asarray(P, dtype=np.float64).ravel()
+    A_arr = np.asarray(A, dtype=np.float64)
+    c_arr = np.asarray(c, dtype=np.float64).ravel()
+    num_queries = A_arr.shape[0]
+
+    # 1. Exact population workload and functional
+    b_pop = A_arr @ P_arr
+    true_s = float(np.dot(c_arr, P_arr))
+
+    # 2. Finite sample empirical draw
+    generator = rng if rng is not None else np.random.default_rng()
+    P_hat = sample_empirical_distribution(P_arr, sample_size, rng=generator)
+    b_hat = A_arr @ P_hat
+
+    # 3. Privacy noise draw
+    scale = privacy_accounting.scale
+    noise = generator.laplace(loc=0.0, scale=scale, size=num_queries)
+    b_tilde = b_hat + noise
+
+    # 4. Radii computation
+    r_samp = hoeffding_simultaneous_radius(
+        num_queries=num_queries,
+        sample_size=sample_size,
+        alpha=budget.alpha_samp,
+    )
+    r_priv = laplace_simultaneous_radius(
+        scale=scale,
+        num_queries=num_queries,
+        alpha=budget.alpha_priv,
+        method="exact_iid",
+    )
+    r_total = r_samp + r_priv
+
+    # 5. Coverage flags
+    samp_cov = bool(np.all(np.abs(b_hat - b_pop) <= r_samp + 1e-14))
+    priv_cov = bool(np.all(np.abs(b_tilde - b_hat) <= r_priv + 1e-14))
+    pop_w_cov = bool(np.all(np.abs(b_tilde - b_pop) <= r_total + 1e-14))
+
+    # 6. Structural bounding over combined uncertainty region
+    interval_workload = IntervalWorkload(
+        A=A_arr,
+        lower=b_tilde - r_total,
+        upper=b_tilde + r_total,
+        domain=domain,
+    )
+    struct_res = interval_structural_bounds(interval_workload, c_arr, tol=tol)
+
+    struct_cov = False
+    if struct_res.success:
+        struct_cov = bool(struct_res.lower - tol <= true_s <= struct_res.upper + tol)
+
+    return PopulationCertificationResult(
+        structural_result=struct_res,
+        empirical_workload=b_hat,
+        private_workload=b_tilde,
+        true_population_workload=b_pop,
+        r_samp=r_samp,
+        r_priv=r_priv,
+        r_total=r_total,
+        sampling_covered=samp_cov,
+        privacy_covered=priv_cov,
+        population_workload_covered=pop_w_cov,
+        population_structural_covered=struct_cov,
+        true_structural_value=true_s,
+    )

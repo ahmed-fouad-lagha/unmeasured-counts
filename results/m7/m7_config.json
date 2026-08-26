@@ -1,0 +1,7 @@
+{
+  "milestone": "M7",
+  "description": "Geometric Characterization of Directional vs Simultaneous BOX Certification",
+  "sample_size_default": 2000,
+  "epsilon_default": 1.0,
+  "alpha_default": 0.05
+}

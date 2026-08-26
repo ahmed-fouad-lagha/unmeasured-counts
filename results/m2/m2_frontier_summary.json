@@ -1,0 +1,362 @@
+[
+  {
+    "workload_key": "one_way_marginals",
+    "n": 500,
+    "epsilon": 0.25,
+    "radius": 0.1396126214528657,
+    "workload_coverage_rate": 0.956,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.9992923529576982,
+    "structural_width_median": 1.0
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 500,
+    "epsilon": 0.5,
+    "radius": 0.06980631072643285,
+    "workload_coverage_rate": 0.934,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.9888459088245635,
+    "structural_width_median": 1.0
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 500,
+    "epsilon": 1.0,
+    "radius": 0.03490315536321643,
+    "workload_coverage_rate": 0.97,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.9159130694159012,
+    "structural_width_median": 0.9186824196450747
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 500,
+    "epsilon": 2.0,
+    "radius": 0.017451577681608214,
+    "workload_coverage_rate": 0.952,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.8577251905283941,
+    "structural_width_median": 0.8592527095952462
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 500,
+    "epsilon": 4.0,
+    "radius": 0.008725788840804107,
+    "workload_coverage_rate": 0.958,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.8293030221864187,
+    "structural_width_median": 0.829979077620369
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 500,
+    "epsilon": 8.0,
+    "radius": 0.004362894420402053,
+    "workload_coverage_rate": 0.96,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.8145077525502388,
+    "structural_width_median": 0.8148513576815287
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 2000,
+    "epsilon": 0.25,
+    "radius": 0.03490315536321643,
+    "workload_coverage_rate": 0.946,
+    "structural_coverage_rate": 0.996,
+    "structural_width_mean": 0.9175166374605273,
+    "structural_width_median": 0.9205902913004222
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 2000,
+    "epsilon": 0.5,
+    "radius": 0.017451577681608214,
+    "workload_coverage_rate": 0.934,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.8576565177084852,
+    "structural_width_median": 0.8597369881978886
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 2000,
+    "epsilon": 1.0,
+    "radius": 0.008725788840804107,
+    "workload_coverage_rate": 0.936,
+    "structural_coverage_rate": 0.994,
+    "structural_width_mean": 0.8286292968666009,
+    "structural_width_median": 0.8295531442866744
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 2000,
+    "epsilon": 2.0,
+    "radius": 0.004362894420402053,
+    "workload_coverage_rate": 0.952,
+    "structural_coverage_rate": 0.996,
+    "structural_width_mean": 0.8145408916134058,
+    "structural_width_median": 0.8150126439173406
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 2000,
+    "epsilon": 4.0,
+    "radius": 0.0021814472102010267,
+    "workload_coverage_rate": 0.946,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.8072762301503597,
+    "structural_width_median": 0.8075414744294179
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 2000,
+    "epsilon": 8.0,
+    "radius": 0.0010907236051005134,
+    "workload_coverage_rate": 0.956,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.8036173905204771,
+    "structural_width_median": 0.8037045757297703
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 10000,
+    "epsilon": 0.25,
+    "radius": 0.006980631072643286,
+    "workload_coverage_rate": 0.952,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.8233987513666913,
+    "structural_width_median": 0.8241007669017263
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 10000,
+    "epsilon": 0.5,
+    "radius": 0.003490315536321643,
+    "workload_coverage_rate": 0.962,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.8116197658507001,
+    "structural_width_median": 0.8118658604234463
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 10000,
+    "epsilon": 1.0,
+    "radius": 0.0017451577681608214,
+    "workload_coverage_rate": 0.948,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.8057976796266502,
+    "structural_width_median": 0.8059419356515158
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 10000,
+    "epsilon": 2.0,
+    "radius": 0.0008725788840804107,
+    "workload_coverage_rate": 0.95,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.8029009515958527,
+    "structural_width_median": 0.8029847079437586
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 10000,
+    "epsilon": 4.0,
+    "radius": 0.00043628944204020535,
+    "workload_coverage_rate": 0.938,
+    "structural_coverage_rate": 0.994,
+    "structural_width_mean": 0.8014192743553591,
+    "structural_width_median": 0.8014430934277798
+  },
+  {
+    "workload_key": "one_way_marginals",
+    "n": 10000,
+    "epsilon": 8.0,
+    "radius": 0.00021814472102010268,
+    "workload_coverage_rate": 0.972,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.8007195533135687,
+    "structural_width_median": 0.8007412269918528
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 500,
+    "epsilon": 0.25,
+    "radius": 0.06980631072643285,
+    "workload_coverage_rate": 0.936,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.2433198056572359,
+    "structural_width_median": 0.24953353252002292
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 500,
+    "epsilon": 0.5,
+    "radius": 0.03490315536321643,
+    "workload_coverage_rate": 0.948,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.12115219066733049,
+    "structural_width_median": 0.12458367017295358
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 500,
+    "epsilon": 1.0,
+    "radius": 0.017451577681608214,
+    "workload_coverage_rate": 0.942,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.06140958557803065,
+    "structural_width_median": 0.06341016696072876
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 500,
+    "epsilon": 2.0,
+    "radius": 0.008725788840804107,
+    "workload_coverage_rate": 0.954,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.030550571797951672,
+    "structural_width_median": 0.03140085561861372
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 500,
+    "epsilon": 4.0,
+    "radius": 0.004362894420402053,
+    "workload_coverage_rate": 0.96,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.01530346679405628,
+    "structural_width_median": 0.01579862466079457
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 500,
+    "epsilon": 8.0,
+    "radius": 0.0021814472102010267,
+    "workload_coverage_rate": 0.95,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.007660608554114085,
+    "structural_width_median": 0.007853732828006832
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 2000,
+    "epsilon": 0.25,
+    "radius": 0.017451577681608214,
+    "workload_coverage_rate": 0.948,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.06106348235657412,
+    "structural_width_median": 0.06226981329677678
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 2000,
+    "epsilon": 0.5,
+    "radius": 0.008725788840804107,
+    "workload_coverage_rate": 0.948,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.030493594066147666,
+    "structural_width_median": 0.03139801599731962
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 2000,
+    "epsilon": 1.0,
+    "radius": 0.004362894420402053,
+    "workload_coverage_rate": 0.954,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.015159855104620475,
+    "structural_width_median": 0.015535899579446844
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 2000,
+    "epsilon": 2.0,
+    "radius": 0.0021814472102010267,
+    "workload_coverage_rate": 0.964,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.0076470873740765895,
+    "structural_width_median": 0.007851805186141148
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 2000,
+    "epsilon": 4.0,
+    "radius": 0.0010907236051005134,
+    "workload_coverage_rate": 0.952,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.0038422839424192587,
+    "structural_width_median": 0.003943880252116172
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 2000,
+    "epsilon": 8.0,
+    "radius": 0.0005453618025502567,
+    "workload_coverage_rate": 0.956,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.001901943643192436,
+    "structural_width_median": 0.001953784035778394
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 10000,
+    "epsilon": 0.25,
+    "radius": 0.003490315536321643,
+    "workload_coverage_rate": 0.932,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.012173545329361676,
+    "structural_width_median": 0.012483418604164243
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 10000,
+    "epsilon": 0.5,
+    "radius": 0.0017451577681608214,
+    "workload_coverage_rate": 0.944,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.006116214689423334,
+    "structural_width_median": 0.00631201033904627
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 10000,
+    "epsilon": 1.0,
+    "radius": 0.0008725788840804107,
+    "workload_coverage_rate": 0.938,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.0030649414939859475,
+    "structural_width_median": 0.0031639183988747543
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 10000,
+    "epsilon": 2.0,
+    "radius": 0.00043628944204020535,
+    "workload_coverage_rate": 0.95,
+    "structural_coverage_rate": 0.996,
+    "structural_width_mean": 0.00152928125368693,
+    "structural_width_median": 0.0015723811681523925
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 10000,
+    "epsilon": 4.0,
+    "radius": 0.00021814472102010268,
+    "workload_coverage_rate": 0.95,
+    "structural_coverage_rate": 1.0,
+    "structural_width_mean": 0.0007601651218692675,
+    "structural_width_median": 0.0007806335317385726
+  },
+  {
+    "workload_key": "joint_distribution",
+    "n": 10000,
+    "epsilon": 8.0,
+    "radius": 0.00010907236051005134,
+    "workload_coverage_rate": 0.952,
+    "structural_coverage_rate": 0.998,
+    "structural_width_mean": 0.0003821908390300792,
+    "structural_width_median": 0.000393445270855608
+  }
+]
