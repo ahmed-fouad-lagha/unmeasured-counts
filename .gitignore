@@ -74,3 +74,16 @@ results/*
 !results/m*/**
 figures/*
 !figures/.gitkeep
+
+# Latex
+*.aux
+*.log
+*.toc
+*.blg
+*.bbl
+*.out
+*.synctex.gz
+*.pdf
+*.fdb_latexmk
+*.fls
+*.spl
