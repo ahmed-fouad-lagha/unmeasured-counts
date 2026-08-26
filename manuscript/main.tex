@@ -69,7 +69,7 @@ Differential privacy \sep Structural identification \sep Linear programming dual
 
 \section{Introduction}
 
-Differential privacy provides a rigorous guarantee about what an adversary can learn from the inclusion or exclusion of an individual in a dataset. In many applications, however, releasing private information is only the beginning of the analytical task. An analyst may receive a collection of noisy marginals, counts, or other workload measurements and ultimately care about a different quantity: a structural property of the underlying population distribution. The relevant question is then not only \textbf{how accurately the workload was released}, but also \textbf{what the released workload is capable of establishing about the target}.
+Differential privacy \cite{dwork2006calibrating, dwork2014algorithmic} provides a rigorous guarantee about what an adversary can learn from the inclusion or exclusion of an individual in a dataset. In many applications, however, releasing private information is only the beginning of the analytical task. An analyst may receive a collection of noisy marginals, counts, or other workload measurements and ultimately care about a different quantity: a structural property of the underlying population distribution. The relevant question is then not only \textbf{how accurately the workload was released}, but also \textbf{what the released workload is capable of establishing about the target}.
 
 These two questions are different. Let $p$ denote a distribution over a finite domain, let $A p$ denote a workload of linear measurements, and suppose the target is a linear structural functional $S(p) = c^\top p$. Even if $A p$ were known exactly, it need not determine $S(p)$. Two distributions may agree on every workload measurement while assigning different values to the target. The resulting uncertainty is an identification property of the workload-target pair; it exists independently of finite-sample error and differential-privacy noise. Privatization then acts on top of this ambiguity by replacing exact population measurements with uncertain ones.
 
@@ -98,11 +98,18 @@ Our contributions are therefore fivefold:
 
 The remainder of the paper is organized as follows. Section 2 reviews related work in private inference, private marginal release and reconstruction, and partial identification. Section 3 introduces the structural certification problem and identification quantities. Section 4 develops simultaneous certification under sampling and privacy uncertainty, and Section 5 derives target-aware directional certificates. Section 6 studies identifiability and certification geometry. Section 7 presents the controlled and real-data experiments. Sections 8 and 9 discuss the implications, limitations, and conclusions.
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figs/fig1_architecture.jpg}
+\caption{Architectural overview of private structural certification. Pathway A (Simultaneous BOX) controls coordinate-wise uncertainty over the full workload to form an explicit feasible polytope $\mathcal{P}_{\rm BOX}(\widetilde b) \subset \Delta_m$ before linear programming projection. Pathway B (Target-Aware Directional) selects dual multipliers $(\lambda^\star, \mu^\star)$ at reference $p_{\rm ref}$ to concentrate uncertainty directly along the structural objective.}
+\label{fig:architecture}
+\end{figure}
+
 \section{Related Work}
 
 \subsection{Differentially private statistical inference}
 
-A substantial literature studies statistical inference when estimators or query answers must themselves satisfy differential privacy. Karwa and Vadhan \cite{karwa2018finite} develop finite-sample confidence intervals for a Gaussian mean under differential privacy, explicitly accounting for the additional uncertainty introduced by privatization. Sun, Dong, and Yi \cite{sun2023confidence} study confidence intervals for private query processing, constructing intervals that account for the error introduced when answering specified queries under differential privacy. More broadly, private statistical inference has developed methods for quantifying the inferential cost of privacy for population parameters and estimators.
+A substantial literature studies statistical inference when estimators or query answers must themselves satisfy differential privacy \cite{dwork2006calibrating, dwork2014algorithmic}. Karwa and Vadhan \cite{karwa2018finite} develop finite-sample confidence intervals for a Gaussian mean under differential privacy, explicitly accounting for the additional uncertainty introduced by privatization. Sun, Dong, and Yi \cite{sun2023confidence} study confidence intervals for private query processing, constructing intervals that account for the error introduced when answering specified queries under differential privacy. Duchi, Jordan, and Wainwright \cite{duchi2018minimax} establish minimax optimal procedures for estimation under local privacy constraints. More broadly, private statistical inference has developed methods for quantifying the inferential cost of privacy for population parameters and estimators.
 
 Our setting differs in the object being certified. We do not begin with a target parameter whose value is determined by the released statistic and ask how sampling and privacy perturb its estimation. Instead, we consider a released workload $A p$ and a potentially distinct structural functional
 \begin{equation}
@@ -112,7 +119,7 @@ The workload itself may be insufficient to identify $S$: multiple distributions 
 
 \subsection{Private marginal release, reconstruction, and synthetic data}
 
-A second closely related literature concerns the release and reconstruction of high-dimensional distributions from differentially private marginal measurements. Private-PGM \cite{mckenna2019graphical} represents a distribution using a graphical model fitted to noisy low-dimensional measurements, providing an efficient mechanism for answering additional queries and generating synthetic data from the fitted model. Subsequent mechanisms improve the selection and allocation of private measurements. MST \cite{mckenna2021permute} combines carefully selected marginals with graphical-model reconstruction, while AIM \cite{mckenna2022aim} adaptively chooses measurements according to their expected utility and incorporates error control for workload queries. More recently, Causal-AIM \cite{asiaee2026causal} tailors private measurement selection to downstream causal estimands and provides noise-aware confidence intervals from synthetic data. These methods demonstrate that the choice and structure of released marginals are central to the utility of differentially private data releases.
+A second closely related literature concerns the release and reconstruction of high-dimensional distributions from differentially private marginal measurements. Classical approaches optimize linear query workloads or construct generative graphical models under differential privacy, such as the Matrix Mechanism \cite{li2010matrix}, the Multiplicative Weights Mechanism (MWEM) \cite{hardt2012simple}, and PrivBayes \cite{zhang2017privbayes}. Private-PGM \cite{mckenna2019graphical} represents a distribution using a graphical model fitted to noisy low-dimensional measurements, providing an efficient mechanism for answering additional queries and generating synthetic data from the fitted model. Subsequent mechanisms improve the selection and allocation of private measurements. MST \cite{mckenna2021permute} combines carefully selected marginals with graphical-model reconstruction, while AIM \cite{mckenna2022aim} adaptively chooses measurements according to their expected utility and incorporates error control for workload queries. More recently, Causal-AIM \cite{asiaee2026causal} tailors private measurement selection to downstream causal estimands and provides noise-aware confidence intervals from synthetic data. These methods demonstrate that the choice and structure of released marginals are central to the utility of differentially private data releases.
 
 Our objective is different from distribution reconstruction. Rather than selecting a single fitted distribution from noisy measurements and treating it as the representation of the underlying data, we retain the entire set of distributions consistent with the uncertainty assigned to those measurements. For a linear structural functional $c^\top p$, certification is then obtained by minimizing and maximizing the functional over this feasible set. The resulting interval has a worst-case interpretation over all distributions in the finite-domain feasible set and does not require selecting a graphical-model or generative reconstruction as the inferential representation of the population.
 
@@ -120,7 +127,7 @@ Noise-aware inference from differentially private synthetic data provides anothe
 
 \subsection{Partial identification and privacy}
 
-Our work is also connected to the literature on partial identification. In partially identified models, observable information and maintained restrictions determine a set of admissible parameter values rather than a unique point. Statistical inference must consequently distinguish the population identified set from uncertainty arising because the observable distribution is estimated from a finite sample. Our formulation adopts the same conceptual separation at the level of finite discrete distributions: the workload $A p = b$ defines an equivalence class of distributions, and the image of that class under $c^\top p$ determines the population identification interval.
+Our work is also connected to the foundational econometric and statistical literature on partial identification \cite{manski2003partial, tamer2010partial}. In partially identified models, observable information and maintained restrictions determine a set of admissible parameter values rather than a unique point. Statistical inference must consequently distinguish the population identified set from sampling uncertainty, as analyzed in landmark works on confidence regions for partially identified parameters \cite{imbens2004confidence, chernozhukov2007estimation}. Our formulation adopts the same conceptual separation at the level of finite discrete distributions: the workload $A p = b$ defines an equivalence class of distributions, and the image of that class under $c^\top p$ determines the population identification interval.
 
 Privacy and identification have previously been connected explicitly. Komarova and Nekipelov \cite{komarova2020identification} study identification under formal privacy guarantees and show that privacy mechanisms can alter the information available for econometric identification, developing an asymptotic random-set perspective on the resulting identification regions. More recent work on partial identification with auxiliary moment restrictions \cite{ramezanzadeh2026partial} considers coarsened or interval-valued observations---including settings motivated by formal privatization---and studies how external population moments can sharpen identification regions. These contributions establish that privacy and partial identification should not be treated as unrelated phenomena.
 
@@ -309,7 +316,7 @@ We refer to this construction as \textbf{BOX certification} because uncertainty 
 
 \subsection{Sampling component}
 
-For bounded marginal-query coordinates, concentration can be applied coordinatewise. If each workload coordinate is an empirical mean of a $[0, 1]$-valued query, Hoeffding's inequality gives
+For bounded marginal-query coordinates, concentration can be applied coordinatewise using standard non-asymptotic inequalities \cite{hoeffding1963probability, massart1990tight, boucheron2013concentration}. If each workload coordinate is an empirical mean of a $[0, 1]$-valued query, Hoeffding's inequality gives
 \begin{equation}
 P\left( |\widehat b_j - b_j^\star| > r \right) \le 2 e^{-2 n r^2}.
 \end{equation}
@@ -344,6 +351,7 @@ which provides the same target coverage level with a less conservative simultane
 The validity of the workload region propagates directly to the structural functional.
 
 \begin{theorem}[Simultaneous private structural coverage]
+\label{thm:coverage}
 Suppose the sampling and privacy radii satisfy
 \begin{equation}
 P\left( \|\widehat b - b^\star\|_\infty \le r_{\rm samp} \right) \ge 1 - \alpha_{\rm samp} \quad \text{and} \quad P\left( \|Z\|_\infty \le r_{\rm priv} \right) \ge 1 - \alpha_{\rm priv}.
@@ -519,6 +527,13 @@ Within the finite discrete setting, there exist matched problem instances ($n=20
 Hence neither certificate universally dominates the other in width.
 \end{theorem}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figs/fig2_geometry.jpg}
+\caption{Geometry of structural identification on the probability simplex. (a) Under global point identification ($c \in \operatorname{rowspan}([A^\top, \mathbf 1]^\top)$), the target functional collapses along the workload manifold, allowing directional dual certification to eliminate orthogonal measurement uncertainty. (b) Under partial identification ($c \notin \operatorname{rowspan}([A^\top, \mathbf 1]^\top)$), multi-facet workload constraints forming $\mathcal{P}_{\rm BOX}$ intersect to bound the structural target more tightly than single-direction dual slabs.}
+\label{fig:geometry}
+\end{figure}
+
 \section{Experiments}
 
 We evaluate whether the certification behavior predicted by Sections 4--6 appears in finite-sample simulations and real tabular workloads. The experiments address three questions. First, do the proposed certificates maintain their nominal finite-sample coverage under sampling and privacy perturbations? Second, how do simultaneous workload-space and target-aware directional certificates behave under controlled changes in identification geometry? Third, do the resulting differences persist on real tabular datasets?
@@ -527,7 +542,7 @@ We evaluate whether the certification behavior predicted by Sections 4--6 appear
 
 \subsubsection{Datasets and structural targets}
 
-We consider three tabular benchmarks: Adult Census Income, Bank Marketing, and Taiwanese Credit Card Default. Continuous or high-cardinality attributes are discretized to obtain finite product domains compatible with the exact structural optimization framework.
+We consider three tabular benchmarks: Adult Census Income \cite{kohavi1996scaling}, Bank Marketing \cite{moro2014data}, and Taiwanese Credit Card Default \cite{yeh2009comparisons}. Continuous or high-cardinality attributes are discretized to obtain finite product domains compatible with the exact structural optimization framework.
 
 For each dataset, we define two structural targets. The first target (T1) is point identified by the released workload, whereas the second (T2) remains partially identified. Specifically,
 \begin{equation}
@@ -703,14 +718,22 @@ The ordering reverses on the three partially identified targets. Across Adult-T2
 \end{equation}
 evaluated conditions. The effect persists across all three sample sizes and all three privacy budgets.
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figs/fig3_empirical_benchmark.pdf}
+\caption{Empirical certification performance across tabular benchmarks. (a) For point-identified targets (Adult-T1, Bank-T1), target-aware directional certification (PA-TA) produces strictly narrower certificate widths across privacy budgets $\varepsilon$. (b) For partially identified targets (Adult-T2, Bank-T2), simultaneous BOX certification achieves tighter widths due to multi-facet intersection. (c) Paired trial win rates at $n=2000, \varepsilon=1.0$ ($N=500$ paired replicates per target) demonstrate the clear identification-dependent empirical transition.}
+\label{fig:benchmark_results}
+\end{figure}
+
 \begin{table}[t]
 \centering
 \caption{Real-data certification benchmark at representative condition $n=2000, \varepsilon=1.0$ ($N=500$ paired replicates per row).}
 \label{tab:real_data_rep}
 \small
+\setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{llcccccc}
 \toprule
-Target & Status & $A_{\rm ID}$ & BOX Width & TA-UNIF Width & PA-TA ($\rho=0.10$) Width & ORACLE-TA Width & PA-TA Win Rate \\
+Target & Status & $A_{\rm ID}$ & $W_{\rm BOX}$ & $W_{\rm TA\text{-}UNIF}$ & $W_{\rm PA\text{-}TA}\;(\rho=0.10)$ & $W_{\rm ORACLE}$ & PA-TA Win Rate \\
 \midrule
 Adult-T1 & Point-ID & $0.0000$ & $0.2457$ & $0.1960$ & $\mathbf{0.1960}$ & $0.1960$ & $97.4\%$ \\
 Bank-T1 & Point-ID & $0.0000$ & $0.2170$ & $0.1930$ & $\mathbf{0.1930}$ & $0.1930$ & $88.0\%$ \\
