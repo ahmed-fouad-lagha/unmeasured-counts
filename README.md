@@ -9,6 +9,9 @@ This repository provides tools and theoretical implementations for structural id
 ## Installation
 
 ```bash
+# Clone and install in editable mode with development dependencies
+git clone https://github.com/anonymous/private-structural-identification.git
+cd private-structural-identification
 pip install -e ".[dev]"
 ```
 

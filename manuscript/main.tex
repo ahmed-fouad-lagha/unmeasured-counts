@@ -521,7 +521,50 @@ Hence neither certificate universally dominates the other in width.
 
 \section{Experiments}
 
+We evaluate whether the certification behavior predicted by Sections 4--6 appears in finite-sample simulations and real tabular workloads. The experiments address three questions. First, do the proposed certificates maintain their nominal finite-sample coverage under sampling and privacy perturbations? Second, how do simultaneous workload-space and target-aware directional certificates behave under controlled changes in identification geometry? Third, do the resulting differences persist on real tabular datasets?
+
 \subsection{Experimental protocol}
+
+\subsubsection{Datasets and structural targets}
+
+We consider three tabular benchmarks: Adult Census Income, Bank Marketing, and Taiwanese Credit Card Default. Continuous or high-cardinality attributes are discretized to obtain finite product domains compatible with the exact structural optimization framework.
+
+For each dataset, we define two structural targets. The first target (T1) is point identified by the released workload, whereas the second (T2) remains partially identified. Specifically,
+\begin{equation}
+A_{\rm ID} = 0
+\end{equation}
+for Adult-T1, Bank-T1, and Credit-T1, while
+\begin{equation}
+A_{\rm ID} \in \{0.1564, 0.0441, 0.0318\}
+\end{equation}
+for Adult-T2, Bank-T2, and Credit-T2, respectively. This paired construction allows certificate behavior to be compared across identification regimes while retaining the same datasets and experimental grid.
+
+The workload contains all one- and two-way marginal scopes. Adult contains $k=56$ released cells and Bank and Credit each contain $k=68$, corresponding to $M_W=15$ marginal scopes in each benchmark. Under replacement-neighbor adjacency, the joint release therefore has sensitivity
+\begin{equation}
+\Delta_1 = \frac{2 M_W}{n},
+\end{equation}
+and Laplace scale
+\begin{equation}
+s_{\rm priv} = \frac{2 M_W}{n \varepsilon}. \label{eq:scale_laplace}
+\end{equation}
+
+\subsubsection{Experimental grid}
+
+We evaluate
+\begin{equation}
+n \in \{500, 2000, 10000\}, \qquad \varepsilon \in \{0.25, 1, 4\},
+\end{equation}
+giving nine experimental conditions per target and 54 real-data target-condition combinations overall. We use total significance level
+\begin{equation}
+\alpha = 0.05,
+\end{equation}
+split equally between sampling and privacy,
+\begin{equation}
+\alpha_{\rm samp} = \alpha_{\rm priv} = 0.025.
+\end{equation}
+Each condition is evaluated using 500 paired Monte Carlo replicates, yielding 27,000 paired real-data trials.
+
+We compare four certificate constructions. \textbf{BOX} uses the simultaneous sampling-plus-privacy workload radius of Section 4 and optimizes the structural functional over the resulting interval polytope. \textbf{TA-UNIFORM} uses the target-aware construction of Section 5 with a uniform reference distribution. \textbf{PA-TA} privately estimates a reference from one-way marginals, allocating a fraction $\rho$ of the privacy budget to reference construction and the remaining $1-\rho$ to certification; we evaluate $\rho \in \{0.05, 0.10, 0.20, 0.30\}$. \textbf{ORACLE-TA} selects the directional certificate using the true population distribution and is included only as a diagnostic baseline. Unless otherwise indicated, reported PA-TA comparisons use $\rho=0.10$. All intervals are clipped to the target support ($[0, 1]$).
 
 \begin{table}[t]
 \centering
@@ -544,13 +587,59 @@ Dataset & Sample Size $N$ & Domain $d$ & Workload $k$ & Scopes $M_W$ & Target & 
 \end{tabular}
 \end{table}
 
-We evaluate $n \in \{500, 2000, 10000\}$ and $\varepsilon \in \{0.25, 1.0, 4.0\}$ across 6 targets, using $\alpha = 0.05$ over $500$ paired Monte Carlo replicates ($27{,}000$ paired trials). Table \ref{tab:datasets} summarizes the benchmark configurations.
-
 \subsection{Finite-sample coverage}
 
-Across all 378 evaluated configurations, the minimum empirical real-data coverage was \textbf{$0.992$} (496/500 successes on Bank-T1, $n=500, \varepsilon=0.25$, BOX). None of the 378 configurations fell below nominal $95\%$ coverage.
+We first verify the coverage guarantees independently of certificate width. All experiments use nominal coverage $1-\alpha = 0.95$.
+
+In the privacy-only synthetic experiment, the minimum empirical coverage across the evaluated settings was 0.998. The joint sampling-and-privacy BOX experiments likewise attained minimum coverage 0.998, as did the target-aware synthetic experiments.
+
+The real-data benchmark provides the more extensive test. Across 378 method-condition configurations, the minimum observed empirical coverage was
+\begin{equation}
+0.992,
+\end{equation}
+corresponding to 496 covered trials among 500 replicates. The minimum occurred for BOX on Bank-T1 at $n=500$ and $\varepsilon=0.25$. None of the 378 evaluated configurations fell below the nominal 95\% coverage level.
+
+These experiments do not establish exact calibration---the certificates are generally conservative---but they provide empirical support for the finite-sample coverage guarantees derived in Sections 4 and 5.
 
 \subsection{Controlled certification geometry}
+
+We next isolate the geometric effects characterized in Section 6.
+
+\subsubsection{Matched dominance witnesses}
+
+The no-universal-dominance result is illustrated using three controlled instances evaluated at
+\begin{equation}
+n=2000, \qquad \varepsilon=1, \qquad \alpha=0.05.
+\end{equation}
+In the first, the target is point identified and the target-aware certificate is narrower:
+\begin{equation}
+W_{\rm TA} = 0.0861 < W_{\rm BOX} = 0.0919.
+\end{equation}
+In the second, identification ambiguity is positive, $A_{\rm ID} = 0.3000$, and BOX is narrower even than the oracle target-aware construction:
+\begin{equation}
+W_{\rm BOX} = 0.5228 < W_{\rm ORACLE-TA} = 0.5288.
+\end{equation}
+The third instance produces exact equality,
+\begin{equation}
+W_{\rm TA} = W_{\rm BOX} = 0.0600.
+\end{equation}
+Thus all three width orderings occur under controlled finite-domain constructions.
+
+\subsubsection{Nuisance queries and privacy scaling}
+
+We next examine the conditional invariance result of Proposition 2. In a fixed-scale diagnostic with $s_{\rm priv} = 0.001$, the workload dimension increases from $k=4$ to $k=14$. Over this range, the target-aware directional radius remains approximately constant, decreasing slightly from 0.0400 to 0.0395, whereas the simultaneous BOX radius increases from
+\begin{equation}
+0.0400 \quad \text{to} \quad 0.0454.
+\end{equation}
+The latter corresponds to a 13.5\% increase arising from simultaneous control over the expanded workload.
+
+This diagnostic deliberately holds the privacy scale fixed. Under the actual joint DP release, $s_{\rm priv} = \frac{2 M_W}{n \varepsilon}$, additional scopes also increase sensitivity. Correspondingly, target-aware width is not dimension invariant under a fixed total privacy budget: in the controlled scaling experiment it increases from 0.1025 at $m=2$ to 0.1717 at $m=7$.
+
+The experiment therefore supports the qualified statement of Proposition 2 rather than an unconditional dimension-free interpretation.
+
+\subsubsection{Multi-facet constraints}
+
+The partial-identification construction of Section 6.4 tests whether additional workload facets can substantially restrict the target projection even when the target remains nonidentified.
 
 \begin{table}[t]
 \centering
@@ -570,9 +659,49 @@ $0.100$ & $1.0000$ & $0.8000$ & $0.7000$ & $30.0\%$ \\
 \end{tabular}
 \end{table}
 
-Table \ref{tab:multifacet} demonstrates that adding orthogonal query facets substantially contracts the projected structural interval width of the simultaneous BOX polytope across all evaluated noise radii.
+For a three-variable binary domain with $A_{\rm ID} = 0.3000$, adding orthogonal marginal facets reduces the projected BOX structural width at radius $r=0.02$ from
+\begin{equation}
+0.9200 \quad \text{to} \quad 0.3800,
+\end{equation}
+a 58.7\% reduction.
+
+The same qualitative effect occurs throughout the evaluated uncertainty-radius range: reductions are 64.6\%, 62.6\%, 58.7\%, 47.4\%, and 30.0\% for $r \in \{0.005, 0.01, 0.02, 0.05, 0.10\}$, respectively (Table \ref{tab:multifacet}).
+
+This result concerns the one-dimensional projection of the feasible set onto the structural functional; it does not imply an equivalent reduction in the volume of the full probability polytope.
 
 \subsection{Real-data certification}
+
+The real-data experiments reveal a pronounced difference between the point-identified and partially identified targets.
+
+\subsubsection{Point-identified targets}
+
+Across Adult-T1, Bank-T1, and Credit-T1, $A_{\rm ID} = 0$. PA-TA achieves a smaller \textbf{mean} interval width than BOX in
+\begin{equation}
+25/27 = 92.6\%
+\end{equation}
+of the evaluated $(n, \varepsilon)$ conditions. Across all $27 \times 500 = 13{,}500$ paired replicates, PA-TA produces a strictly narrower interval in
+\begin{equation}
+11{,}489 / 13{,}500 = 85.1\%
+\end{equation}
+of trials.
+
+The two exceptions occur in the highest-noise condition, $n=500, \varepsilon=0.25$, for Adult-T1 and Bank-T1. Adult-T1 gives mean widths 0.9765 for BOX and 0.9810 for PA-TA, while Bank-T1 gives 0.9632 and 0.9762, respectively. The frozen diagnostics attribute these reversals to clipping near the $[0, 1]$ support boundary.
+
+Away from this extreme regime, the differences become substantial. For example, at $n=2000, \varepsilon=4$, Adult-T1 decreases from
+\begin{equation}
+0.1084 \; (\mathrm{BOX}) \quad \text{to} \quad 0.0601 \; (\mathrm{PA\mbox{-}TA}),
+\end{equation}
+while Bank-T1 decreases from 0.0988 to 0.0594 and Credit-T1 from 0.0784 to 0.0441.
+
+These results are consistent with the point-identification geometry of Section 6: when the workload determines the structural target, directional certification can avoid paying simultaneously for workload coordinates that do not affect that target.
+
+\subsubsection{Partially identified targets}
+
+The ordering reverses on the three partially identified targets. Across Adult-T2, Bank-T2, and Credit-T2, BOX achieves a smaller mean width than PA-TA in
+\begin{equation}
+27 / 27
+\end{equation}
+evaluated conditions. The effect persists across all three sample sizes and all three privacy budgets.
 
 \begin{table}[t]
 \centering
@@ -594,41 +723,108 @@ Credit-T2 & Partial-ID & $0.0318$ & $\mathbf{0.1798}$ & $0.2094$ & $0.2291$ & $0
 \end{tabular}
 \end{table}
 
-Table \ref{tab:real_data_rep} presents the representative performance across all six structural targets.
-\begin{itemize}
-\item \textbf{Point-Identified Targets}: PA-TA achieved lower mean width than BOX in \textbf{25 of 27 conditions (92.6\%)}, with an overall pooled paired win rate of \textbf{85.1\%}.
-\item \textbf{Partially Identified Targets}: BOX achieved lower mean width than PA-TA in \textbf{27 of 27 conditions (100\%)}, and remained narrower than ORACLE-TA in \textbf{20 of 27 conditions (74.1\%)}.
-\end{itemize}
+For example, at $n=2000, \varepsilon=1$ (Table \ref{tab:real_data_rep}),
+\begin{equation}
+\begin{array}{c|cc}
+& W_{\rm BOX} & W_{\rm PA\mbox{-}TA} \\
+\hline
+\text{Adult-T2} & 0.2793 & 0.3340 \\
+\text{Bank-T2} & 0.1645 & 0.2410 \\
+\text{Credit-T2} & 0.1798 & 0.2291 .
+\end{array} \label{eq:rep_table_partial}
+\end{equation}
+
+The comparison with ORACLE-TA is particularly informative. Even when the true population distribution is supplied for direction selection, eliminating reference mismatch by construction, BOX remains narrower than ORACLE-TA in
+\begin{equation}
+20/27 = 74.1\%
+\end{equation}
+of partially identified conditions.
+
+Thus the observed BOX advantage cannot in general be attributed solely to an imperfect reference distribution.
 
 \subsection{Reference adaptation}
 
-On Bank-T2 ($n=2000, \varepsilon=1.0$), private 1-way marginal adaptation reduced $G_{\rm REF}$ by $94.3\%$ ($0.1115 \to 0.0064$), shrinking certificate width by $30.4\%$ ($0.3461 \to 0.2410$). On Credit-T2, cross-attribute correlations caused the product reference to increase $G_{\rm REF}$ from $0.0395 \to 0.0558$, illustrating the local nature of product adaptation.
+Although private reference adaptation does not reverse the overall partial-identification ordering, it can substantially improve the target-aware certificate itself.
+
+For Adult-T2, the uniform-reference gap is $G_{\rm REF} = 0.0033$, which decreases to 0.0005 under the private reference. For Bank-T2 the reduction is considerably larger:
+\begin{equation}
+0.1115 \longrightarrow 0.0064,
+\end{equation}
+corresponding to a 94.3\% reduction in reference gap.
+
+At $n=2000, \varepsilon=1$, this translates on Bank-T2 into a mean-width reduction from
+\begin{equation}
+0.3461 \quad \text{for TA-UNIFORM}
+\end{equation}
+to
+\begin{equation}
+0.2410 \quad \text{for PA-TA},
+\end{equation}
+or approximately 30.4\%.
+
+Reference adaptation is not uniformly beneficial, however. On Credit-T2, the product reference constructed from one-way marginals increases
+\begin{equation}
+G_{\rm REF}: 0.0395 \longrightarrow 0.0558.
+\end{equation}
+The oracle reference reduces the gap to zero, yet BOX can still remain narrower. Consequently, reference quality is one component of target-aware width, as expressed by (\ref{eq:width_decomp}), but it is not sufficient to determine the ordering between certificate families.
+
+\subsection{Summary of empirical findings}
+
+Three empirical patterns emerge. First, both certificate families are conservative in the evaluated settings: the minimum empirical real-data coverage is 99.2\% against nominal 95\%. Second, point-identified targets favor target-aware certification in most evaluated conditions: PA-TA has lower mean width than BOX in 25 of 27 conditions and wins 85.1\% of paired trials. Third, the ordering reverses for the partially identified targets, where BOX has lower mean width than PA-TA in all 27 conditions and remains narrower than ORACLE-TA in 20 of 27.
+
+These observations constitute an \textbf{identification-dependent empirical regime}, not a universal dominance result. The controlled witnesses establish that either method can be narrower, while the real-data experiments show that the identification status of the target is strongly associated with which geometry is advantageous in the benchmarks considered here.
 
 \section{Discussion and Limitations}
 
 \subsection{Identification geometry and measurement uncertainty}
 
-The results show that uncertainty in private structural certification cannot be attributed to privacy noise alone. Even with exact population workload answers, a released workload may fail to determine the structural functional of interest. This distinction is explicit in the raw target-aware width decomposition (\ref{eq:width_decomp}). As $n \to \infty$ or $\varepsilon \to \infty$, measurement error vanishes but irreducible identification ambiguity $A_{\rm ID}(b_{\rm pop})$ persists.
+The results show that uncertainty in private structural certification cannot be attributed to privacy noise alone. Even with exact population workload answers, a released workload may fail to determine the structural functional of interest. This distinction is explicit in the raw target-aware width decomposition (\ref{eq:width_decomp}). The terms have different origins. $A_{\rm ID}$ is intrinsic to the relationship between the workload and the target; $G_{\rm REF}$ measures the additional gap induced by the dual directions selected at the reference distribution; $R_{\rm dir}^{\rm total}$ accounts for finite-sample and privacy uncertainty along those directions; and the final term captures the realized displacement of the released workload from its population value.
+
+This decomposition also clarifies the large-sample interpretation of the problem. Increasing $n$ reduces sampling uncertainty and, under the mechanism considered here, decreases the scale of the privacy perturbation. Increasing $\varepsilon$ likewise reduces privacy noise. These changes can shrink measurement-induced uncertainty, but they do not in general eliminate $A_{\rm ID}(b_{\rm pop})$. Consequently, more data or a weaker privacy requirement cannot recover structural information that is absent from the released workload itself. Identification is therefore logically prior to the statistical and privacy components of certification.
 
 \subsection{Point identification and directional concentration}
 
-When the target is point identified, row-span membership enables uncertainty to be projected along target-relevant directions. This explains the 25/27 condition advantage and 85.1\% paired win rate of PA-TA. However, at extreme noise ($n=500, \varepsilon=0.25$), boundary simplex clipping enabled BOX to achieve slightly lower mean widths on Adult-T1 and Bank-T1, confirming that point identification does not imply universal dominance on every replicate.
+When the target is point identified, the geometry changes substantially. The row-span characterization in Theorem 3 shows that global point identification corresponds to representing the target functional through the workload, up to the simplex normalization constraint. This creates the possibility of concentrating uncertainty along directions that are relevant to the target rather than simultaneously bounding every released workload coordinate.
+
+The real-data experiments are consistent with this mechanism. Across the three point-identified targets, PA-TA produced lower mean width than BOX in 25 of 27 $(n, \varepsilon)$ conditions and was strictly narrower in 85.1\% of the 13,500 paired trials. The controlled nuisance-query experiment provides a complementary geometric explanation: when the privacy scale is held fixed, zero-extension of a target-relevant dual certificate preserves its directional radius as irrelevant workload coordinates are added, whereas simultaneous workload-space control becomes more expensive.
+
+These observations should not be interpreted as a dominance theorem. Under a fixed total privacy budget, additional released scopes also increase the sensitivity of the joint workload, so target-aware certification is not dimension free. Moreover, in the extreme-noise condition ($n=500, \varepsilon=0.25$), BOX was slightly narrower on Adult-T1 and Bank-T1. In those cases, the raw directional intervals extend well beyond the target range and subsequent clipping becomes important, while the BOX optimization directly exploits the intersection of workload constraints with the probability simplex. Thus point identification creates favorable geometry for directional concentration, but it does not guarantee that a directional certificate is narrower for every finite-sample realization or privacy regime.
 
 \subsection{Partial identification and multi-facet geometry}
 
-Partial identification exposes the advantage of retaining the full intersection of workload halfspaces. The multi-facet experiment demonstrates a 58.7\% reduction in projected structural width. Furthermore, BOX beats ORACLE-TA in 20/27 conditions, proving that reference misspecification cannot alone explain the reversal.
+Partial identification exposes a complementary advantage of workload-space certification. An interval workload defines the intersection of multiple halfspaces with the probability simplex. Although no individual constraint need identify the target, several facets can jointly restrict its attainable range. BOX retains this full intersection when computing its structural bounds. A target-aware construction instead propagates uncertainty through selected upper and lower dual directions. This scalarization can be effective, but it need not preserve every useful geometric restriction supplied by the workload.
 
-\subsection{Reference adaptation as a local improvement}
+The controlled multi-facet experiment isolates this effect. Adding orthogonal workload facets reduced the one-dimensional projected structural width from 0.9200 to 0.3800 at radius $r=0.02$, a reduction of 58.7\%. The real-data results exhibit the same qualitative pattern: BOX had lower mean width than PA-TA in all 27 partially identified conditions. More importantly, BOX remained narrower than ORACLE-TA in 20 of 27 conditions even when the true population distribution was used to select the target-aware directions. Reference misspecification therefore cannot, by itself, explain the observed reversal.
 
-Reference adaptation substantially sharpens directional certificates on Adult-T2 and Bank-T2, but does not alter the geometric ordering against BOX. It is a local optimization of dual directions rather than a complete remedy for lost multi-facet constraints.
+This distinction helps interpret the no-universal-dominance result of Theorem 4. BOX pays for simultaneous workload uncertainty but retains multi-facet feasible-set geometry. Target-aware certification avoids simultaneous coordinate-wise inflation by concentrating on target-relevant directions, but its effectiveness depends on how well those directions summarize the constraints relevant to the target. Which effect dominates is therefore determined jointly by identification geometry, workload structure, measurement uncertainty, and the chosen directional representation.
+
+\subsection{Reference adaptation is a local improvement, not a complete solution}
+
+The reference distribution provides another degree of freedom because it determines the canonical dual directions used by the target-aware certificate. Private adaptation can consequently improve the certificate without changing the underlying workload.
+
+Bank-T2 demonstrates that this effect can be substantial. Private reference adaptation reduced $G_{\rm REF}$ from 0.1115 to 0.0064, a 94.3\% reduction. At $n=2000, \varepsilon=1$, the corresponding mean target-aware width decreased from 0.3461 to 0.2410, or approximately 30.4\%. Adult-T2 shows the same mechanism at smaller scale, with $G_{\rm REF}$ decreasing from 0.0033 to 0.0005.
+
+However, reference adaptation addresses only one component of the width decomposition. Credit-T2 provides an informative counterexample: the product reference constructed from privately estimated one-way marginals increased $G_{\rm REF}$ from 0.0395 to 0.0558. Even an oracle reference does not generally eliminate the advantage of the workload-space certificate under partial identification. Reference adaptation should therefore be viewed as a local optimization of the directional construction rather than a remedy for structural non-identification or lost multi-facet geometry.
 
 \subsection{Scope, limitations, and future directions}
 
-The present framework assumes finite discrete domains ($d \le 4608$), linear structural functionals, replacement-neighbor adjacency, and pure Laplace $\varepsilon$-DP. We claim no minimax optimality, efficiency, or arbitrary scalability. Developing hybrid certificates that combine selected multi-facet constraints with directional concentration is an important direction for future research.
+Several limitations delimit the conclusions of this work. First, the framework is developed for finite discrete domains and linear structural functionals. The experiments use domains of at most 4,608 states, and the structural bounds are obtained through exact linear programming. The present results therefore do not establish scalability to arbitrary-dimensional or continuous domains. Extending the framework will require additional factorization, decomposition, or approximation techniques while retaining auditable coverage guarantees.
+
+Second, the privacy analysis considers replacement-neighbor adjacency and pure $\varepsilon$-differential privacy implemented through independent Laplace perturbations. Other privacy models and mechanisms---including approximate differential privacy, Gaussian mechanisms, correlated workload mechanisms, and optimized query strategies---can induce different uncertainty geometry. The comparison developed here should therefore not be interpreted as a mechanism-independent ordering between workload-space and directional certification.
+
+Third, the empirical evaluation contains three datasets and six structural targets. The consistent separation observed between the three point-identified and three partially identified targets is evidence of an identification-dependent empirical regime, but it is not a proved phase transition or a universal law. Theorem 4 explicitly rules out universal dominance. Likewise, the multi-facet construction establishes a reduction in the one-dimensional projection of the feasible set onto the target functional; it does not establish a reduction in the volume of the complete feasible polytope. We make no minimax, efficiency, or universal optimality claim for either certificate family.
+
+These limitations also suggest a natural extension. BOX and target-aware certification exploit complementary information: the former preserves multi-facet workload geometry, whereas the latter concentrates statistical and privacy uncertainty along target-relevant directions. A hybrid construction that retains a selected set of structurally informative facets while applying directional concentration to the remaining uncertainty could potentially combine these advantages. Developing such certificates, together with principled rules for selecting the retained facets under a privacy budget, is an important direction for future work.
 
 \section{Conclusion}
 
-We studied structural certification from finite-sample differentially private workload measurements, separating identification ambiguity from measurement uncertainty. We developed simultaneous BOX certificates and target-aware directional certificates, proved an exact width decomposition and a no-universal-dominance theorem, and demonstrated on 27,000 paired real-data trials that point identification favors directional certification while partial identification favors retaining multi-facet workload geometry.
+We studied structural certification when the available information consists of finite-sample, differentially private workload measurements. The central distinction is between \textbf{identification uncertainty} and \textbf{measurement uncertainty}. A workload can leave a structural functional partially identified even before sampling error or privacy noise is introduced; finite-sample and privacy perturbations then enlarge the corresponding feasible set. This perspective leads naturally to certificates that bound the structural target itself rather than treating workload reconstruction accuracy as the final objective.
+
+We developed and analyzed two complementary certification geometries. Simultaneous BOX certificates propagate finite-sample and Laplace uncertainty through the full workload feasible set, while target-aware certificates use dual directions to concentrate uncertainty on the structural functional. The resulting theory includes finite-sample coverage guarantees, a row-span characterization of global point identification, an exact decomposition of target-aware width, conditional nuisance-query invariance, and a no-universal-dominance result. The latter is essential: neither geometry is uniformly preferable.
+
+The experiments reinforce this distinction. Target-aware private adaptation achieved lower mean width than BOX in 25 of 27 point-identified real-data conditions and in 85.1\% of the corresponding paired trials. In contrast, BOX was narrower in all 27 partially identified conditions and remained narrower than the oracle target-aware certificate in 20 of 27. Private reference adaptation can substantially improve directional certificates, but it cannot remove intrinsic non-identification or reproduce every restriction encoded by multiple workload facets.
+
+Taken together, these results suggest that private structural certification should begin with the geometry of the target-workload relationship. Privacy determines how accurately workload information can be released; identifiability determines what that information can establish about the target in the first place. Treating these two questions separately provides a clearer basis for designing and interpreting certificates for privacy-preserving data analysis.
 
 \section*{CRediT authorship contribution statement}
 \textbf{Ahmed Fouad Lagha}: Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Writing -- original draft, Writing -- review \& editing, Visualization. \\
