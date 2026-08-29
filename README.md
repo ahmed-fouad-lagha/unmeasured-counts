@@ -20,3 +20,10 @@ pip install -e ".[dev]"
 ```bash
 pytest
 ```
+
+## License and data
+
+The original code and manuscript source in this repository are available under
+the [MIT License](LICENSE). The benchmark datasets are third-party materials;
+their use remains subject to the terms and attribution requirements of their
+respective sources.
