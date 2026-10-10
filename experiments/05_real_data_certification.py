@@ -398,48 +398,48 @@ def main() -> None:
     out_dir = Path(__file__).resolve().parent.parent / "results" / "real_data_benchmark"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. m5_config.json
-    with open(out_dir / "m5_config.json", "w", encoding="utf-8") as f:
+    # 1. config.json
+    with open(out_dir / "config.json", "w", encoding="utf-8") as f:
         json.dump(results["configuration"], f, indent=2)
 
-    # 2. m5_dataset_summary.csv
-    with open(out_dir / "m5_dataset_summary.csv", "w", newline="", encoding="utf-8") as f:
+    # 2. dataset_summary.csv
+    with open(out_dir / "dataset_summary.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(results["dataset_summary"][0].keys()))
         writer.writeheader()
         writer.writerows(results["dataset_summary"])
 
-    # 3. m5_identification_bounds.csv
-    with open(out_dir / "m5_identification_bounds.csv", "w", newline="", encoding="utf-8") as f:
+    # 3. identification_bounds.csv
+    with open(out_dir / "identification_bounds.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(results["identification_bounds"][0].keys()))
         writer.writeheader()
         writer.writerows(results["identification_bounds"])
 
-    # 4. m5_coverage.csv
-    with open(out_dir / "m5_coverage.csv", "w", newline="", encoding="utf-8") as f:
+    # 4. coverage.csv
+    with open(out_dir / "coverage.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(results["coverage"][0].keys()))
         writer.writeheader()
         writer.writerows(results["coverage"])
 
-    # 5. m5_widths.csv
-    with open(out_dir / "m5_widths.csv", "w", newline="", encoding="utf-8") as f:
+    # 5. widths.csv
+    with open(out_dir / "widths.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(results["widths"][0].keys()))
         writer.writeheader()
         writer.writerows(results["widths"])
 
-    # 6. m5_paired_comparison.csv
-    with open(out_dir / "m5_paired_comparison.csv", "w", newline="", encoding="utf-8") as f:
+    # 6. paired_comparison.csv
+    with open(out_dir / "paired_comparison.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(results["paired_comparison"][0].keys()))
         writer.writeheader()
         writer.writerows(results["paired_comparison"])
 
-    # 7. m5_dual_diagnostics.csv
-    with open(out_dir / "m5_dual_diagnostics.csv", "w", newline="", encoding="utf-8") as f:
+    # 7. dual_diagnostics.csv
+    with open(out_dir / "dual_diagnostics.csv", "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(results["dual_diagnostics"][0].keys()))
         writer.writeheader()
         writer.writerows(results["dual_diagnostics"])
 
-    # 8. m5_summary.json
-    with open(out_dir / "m5_summary.json", "w", encoding="utf-8") as f:
+    # 8. summary.json
+    with open(out_dir / "summary.json", "w", encoding="utf-8") as f:
         json.dump(results["summary"], f, indent=2)
 
     print(f"Artifacts successfully saved to {out_dir}/")

@@ -264,8 +264,8 @@ def main() -> None:
     out_dir = Path(__file__).resolve().parent.parent / "results" / "laplace_certification"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    full_path = out_dir / "m2_laplace_certification.json"
-    frontier_path = out_dir / "m2_frontier_summary.json"
+    full_path = out_dir / "laplace_certification.json"
+    frontier_path = out_dir / "frontier_summary.json"
 
     with open(full_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)

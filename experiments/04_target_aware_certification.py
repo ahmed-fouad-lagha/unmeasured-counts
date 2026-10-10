@@ -340,26 +340,26 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Config JSON
-    config_path = out_dir / "m4_config.json"
+    config_path = out_dir / "config.json"
     with open(config_path, "w", encoding="utf-8") as f:
         json.dump(results["configuration"], f, indent=2)
 
     # 2. Coverage CSV
-    cov_path = out_dir / "m4_coverage.csv"
+    cov_path = out_dir / "coverage.csv"
     with open(cov_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(results["coverage_records"][0].keys()))
         writer.writeheader()
         writer.writerows(results["coverage_records"])
 
     # 3. Dimension Scaling CSV
-    dim_path = out_dir / "m4_dimension_scaling.csv"
+    dim_path = out_dir / "dimension_scaling.csv"
     with open(dim_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(results["dimension_scaling_records"][0].keys()))
         writer.writeheader()
         writer.writerows(results["dimension_scaling_records"])
 
     # 4. Summary JSON
-    summary_path = out_dir / "m4_summary.json"
+    summary_path = out_dir / "summary.json"
     with open(summary_path, "w", encoding="utf-8") as f:
         json.dump(results["summary"], f, indent=2)
 

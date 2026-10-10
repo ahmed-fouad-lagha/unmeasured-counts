@@ -36,6 +36,7 @@ from private_structural_identification.sampling import (
     hoeffding_simultaneous_radius,
     sample_empirical_distribution,
 )
+from private_structural_identification.seeding import stable_seed
 from private_structural_identification.target_aware import (
     directional_laplace_radius,
     directional_sampling_radius,
@@ -194,7 +195,7 @@ def run_synthetic_mechanism_check(
         print(f"  rho={rho:<4.2f} => Mean Width: {mean_w:.4f}, Mean G_REF: {mean_g:.4f} (vs Unif {G_REF_unif:.4f}), Cov: {cov*100:.1f}%")
 
     synth_df = pd.DataFrame(synth_rows)
-    synth_df.to_csv(output_dir / "m6_synthetic_mechanism.csv", index=False)
+    synth_df.to_csv(output_dir / "synthetic_mechanism.csv", index=False)
 
     return {
         "s_true": s_true,
@@ -331,9 +332,8 @@ def run_real_data_benchmark(
                     delta_1_ref = 2.0 * float(num_vars) / float(n)
 
                     for rep in range(n_reps):
-                        seed_rep = (
-                            abs(hash((b.name, target_name, n, eps, rep))) % (2**31 - 1)
-                        )
+                        # Deterministic, process-independent per-replicate seed.
+                        seed_rep = stable_seed(b.name, target_name, n, eps, rep)
                         rng = np.random.default_rng(seed_rep)
 
                         # Sample empirical distribution ONCE per paired trial
@@ -532,9 +532,9 @@ def run_real_data_benchmark(
     df_widths = pd.DataFrame(width_rows)
     df_paired = pd.DataFrame(paired_rows)
 
-    df_coverage.to_csv(output_dir / "m6_coverage.csv", index=False)
-    df_widths.to_csv(output_dir / "m6_widths.csv", index=False)
-    df_paired.to_csv(output_dir / "m6_paired_comparison.csv", index=False)
+    df_coverage.to_csv(output_dir / "coverage.csv", index=False)
+    df_widths.to_csv(output_dir / "widths.csv", index=False)
+    df_paired.to_csv(output_dir / "paired_comparison.csv", index=False)
 
     ref_gap_summary = (
         df_widths[df_widths["epsilon"] == 1.0]
@@ -542,7 +542,7 @@ def run_real_data_benchmark(
         .mean()
         .reset_index()
     )
-    ref_gap_summary.to_csv(output_dir / "m6_reference_gap.csv", index=False)
+    ref_gap_summary.to_csv(output_dir / "reference_gap.csv", index=False)
 
     summary_data = {
         "num_datasets": len(benchmarks),
@@ -554,7 +554,7 @@ def run_real_data_benchmark(
         "total_conditions": total_conditions,
         "elapsed_seconds": time.time() - t_start_all,
     }
-    with open(output_dir / "m6_summary.json", "w") as f:
+    with open(output_dir / "summary.json", "w") as f:
         json.dump(summary_data, f, indent=2)
 
     print(f"\nAll M6 benchmark artifacts successfully saved in {output_dir}/ (Total time: {time.time()-t_start_all:.2f}s)", flush=True)
@@ -576,7 +576,7 @@ def main():
         "nominal_confidence": 0.95,
         "alpha": 0.05,
     }
-    with open(output_dir / "m6_config.json", "w") as f:
+    with open(output_dir / "config.json", "w") as f:
         json.dump(config, f, indent=2)
 
     synth_summary = run_synthetic_mechanism_check(output_dir, n_reps=500)

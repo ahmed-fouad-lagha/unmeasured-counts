@@ -106,7 +106,7 @@ def run_point_id_dimension_scaling(output_dir: Path) -> pd.DataFrame:
         )
 
     df = pd.DataFrame(rows)
-    df.to_csv(output_dir / "m7_point_id_scaling.csv", index=False)
+    df.to_csv(output_dir / "point_id_scaling.csv", index=False)
     return df
 
 
@@ -258,7 +258,7 @@ def run_geometry_taxonomy_experiment(output_dir: Path) -> pd.DataFrame:
     })
 
     df = pd.DataFrame(rows)
-    df.to_csv(output_dir / "m7_geometry_taxonomy.csv", index=False)
+    df.to_csv(output_dir / "geometry_taxonomy.csv", index=False)
     for _, r in df.iterrows():
         print(f"  [{r['type']:<9}] {r['geometry_case']:<55} | TA: {r['W_TA']:.4f}, BOX: {r['W_BOX']:.4f} => Dominant: {r['dominant_method']}")
     return df
@@ -321,18 +321,20 @@ def run_multifacet_witness_experiment(output_dir: Path) -> pd.DataFrame:
             "W_BOX_k2": w1_box,
             "W_BOX_k4": w2_box,
             "W_BOX_k6": w3_box,
-            "structural_width_reduction_k2_to_k6": w1_box - w3_box,
+            "width_reduction_abs_k2_to_k6": w1_box - w3_box,
+            "relative_width_reduction_k2_to_k6": (w1_box - w3_box) / w1_box if w1_box > 0.0 else 0.0,
             "W_TA_k2": w1_ta,
             "W_TA_k4": w2_ta,
             "W_TA_k6": w3_ta,
         })
+        rel = (w1_box - w3_box) / w1_box if w1_box > 0.0 else 0.0
         print(
             f"  r={r:<5.3f} | BOX: k=2 -> {w1_box:.4f}, k=4 -> {w2_box:.4f}, k=6 -> {w3_box:.4f} "
-            f"(Width Reduction: {w1_box - w3_box:.4f}) | TA k=6: {w3_ta:.4f}"
+            f"(Relative Reduction: {rel:.4f}) | TA k=6: {w3_ta:.4f}"
         )
 
     df = pd.DataFrame(rows)
-    df.to_csv(output_dir / "m7_multifacet_witness.csv", index=False)
+    df.to_csv(output_dir / "multifacet_witness.csv", index=False)
     return df
 
 
@@ -348,7 +350,7 @@ def main():
         "epsilon_default": 1.0,
         "alpha_default": 0.05,
     }
-    with open(output_dir / "m7_config.json", "w") as f:
+    with open(output_dir / "config.json", "w") as f:
         json.dump(config, f, indent=2)
 
     df_point_id = run_point_id_dimension_scaling(output_dir)
@@ -362,7 +364,7 @@ def main():
         "geometry_taxonomy_rows": len(df_taxonomy),
         "multifacet_witness_rows": len(df_multifacet),
     }
-    with open(output_dir / "m7_summary.json", "w") as f:
+    with open(output_dir / "summary.json", "w") as f:
         json.dump(summary, f, indent=2)
 
     print(f"\nAll M7 geometry experiments completed in {time.time()-t0:.2f}s and saved in {output_dir}/")

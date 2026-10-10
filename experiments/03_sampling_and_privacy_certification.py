@@ -282,26 +282,26 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Config JSON
-    config_path = out_dir / "m3_config.json"
+    config_path = out_dir / "config.json"
     with open(config_path, "w", encoding="utf-8") as f:
         json.dump(results["configuration"], f, indent=2)
 
     # 2. Coverage CSV
-    cov_path = out_dir / "m3_population_coverage.csv"
+    cov_path = out_dir / "population_coverage.csv"
     with open(cov_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(results["coverage_records"][0].keys()))
         writer.writeheader()
         writer.writerows(results["coverage_records"])
 
     # 3. Decomposition CSV
-    decomp_path = out_dir / "m3_uncertainty_decomposition.csv"
+    decomp_path = out_dir / "uncertainty_decomposition.csv"
     with open(decomp_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(results["decomposition_records"][0].keys()))
         writer.writeheader()
         writer.writerows(results["decomposition_records"])
 
     # 4. Summary JSON
-    summary_path = out_dir / "m3_summary.json"
+    summary_path = out_dir / "summary.json"
     with open(summary_path, "w", encoding="utf-8") as f:
         json.dump(results["summary"], f, indent=2)
 
