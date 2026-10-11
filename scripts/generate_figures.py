@@ -135,9 +135,9 @@ def generate_fig3():
                facecolor="white", edgecolor="#D0D0D0", framealpha=0.95, fontsize=7.4, borderpad=0.25, columnspacing=0.8)
 
     plt.tight_layout()
-    fig.savefig(out_dir / "fig3_empirical_benchmark.pdf", bbox_inches="tight")
+    fig.savefig(out_dir / "benchmark.pdf", bbox_inches="tight")
     plt.close()
-    print("Saved figures/fig3_empirical_benchmark.pdf")
+    print("Saved figures/benchmark.pdf")
 
 if __name__ == "__main__":
     generate_fig3()
