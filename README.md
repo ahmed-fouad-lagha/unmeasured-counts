@@ -10,7 +10,7 @@ This repository provides tools and theoretical implementations for structural id
 
 ```bash
 # Obtain the source from the project archive:
-# https://anonymous.4open.science/r/private-structural-identification-4F87/
+# https://anonymous.4open.science/r/private-structural-identification
 cd private-structural-identification
 pip install -e ".[dev]"
 ```
