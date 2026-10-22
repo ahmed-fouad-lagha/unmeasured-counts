@@ -169,19 +169,21 @@ def test_no_universal_dominance_synthetic_witnesses():
     eps = 1.0
 
     # -------------------------------------------------------------------------
-    # Synthetic Witness 1: W_TA < W_BOX (Point-ID with nuisance queries)
+    # Synthetic Witness 1: W_TA < W_BOX (point-identified directional advantage)
     # -------------------------------------------------------------------------
-    dom_syn1 = Domain([2, 2, 2, 2], variable_names=["X0", "X1", "X2", "X3"]) # d=16
+    dom_syn1 = Domain([2, 8], variable_names=["X0", "X1"]) # d=16
     d_syn1 = 16
     P_syn1 = np.full(d_syn1, 1.0 / d_syn1)
     c_syn1 = np.zeros(d_syn1)
     c_syn1[:8] = 1.0 # Pr(X0 = 0)
-    A_syn1 = marginal_operator(dom_syn1, [(0,), (1,), (2,), (3,)]) # k=8
+    A_syn1 = marginal_operator(dom_syn1, [(0,), (1,)]) # k=10
     d_s1 = decompose_certificate_widths(
-        A=A_syn1, P_pop=P_syn1, c=c_syn1, sample_size=n, epsilon=eps, num_scopes=1, domain=dom_syn1
+        A=A_syn1, P_pop=P_syn1, c=c_syn1, sample_size=n, epsilon=eps, num_scopes=2, domain=dom_syn1
     )
     assert d_s1.W_TA_clipped < d_s1.W_BOX
     assert d_s1.is_point_identified is True
+    assert np.isclose(d_s1.W_TA_clipped, 0.1034296995, atol=1e-9)
+    assert np.isclose(d_s1.W_BOX, 0.1056798667, atol=1e-9)
 
     # -------------------------------------------------------------------------
     # Synthetic Witness 2: W_BOX < W_TA (Partially identified multi-facet intersection)

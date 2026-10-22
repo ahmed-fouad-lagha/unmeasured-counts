@@ -1,5 +1,5 @@
 type,geometry_case,dataset,target,k,domain_states,is_point_id,A_ID,G_REF,W_TA,W_BOX,diff_TA_minus_BOX,dominant_method
-SYNTHETIC,Synthetic Witness 1: Point-ID Target with Nuisance Queries,Synthetic-4var,Pr(X0=0),8,16,True,0.0,0.0,0.08611513443274982,0.09189779955072375,-0.005782665117973929,TA
+SYNTHETIC,Synthetic Witness 1: Point-ID Directional Advantage,Synthetic-2var,Pr(X0=0),10,16,True,0.0,0.0,0.10342969947472058,0.10567986674658253,-0.002250167271861947,TA
 SYNTHETIC,Synthetic Witness 2: Partial-ID with Multi-Facet Intersection,Synthetic-3var,"Pr(0,0,0)",6,8,False,0.30000000000000004,0.0,0.5287861938581933,0.5227882776554511,0.005997916202742148,BOX
 SYNTHETIC,Synthetic Witness 3: Single-Query Exact Structural Equivalence,Synthetic-1var,c=A1,1,2,True,0.0,0.0,0.06000000000000005,0.06000000000000005,0.0,EQUAL
 REAL_DATA,Real-Data Witness 1: Point-ID Tabular (Adult-T1),Adult,Adult-T1,56,216,True,2.7755575615628914e-17,0.0,0.19595251314491272,0.24572825696962497,-0.049775743824712254,TA

@@ -127,21 +127,21 @@ def run_geometry_taxonomy_experiment(output_dir: Path) -> pd.DataFrame:
     # SYNTHETIC WITNESSES (Self-contained, identical n=2000, eps=1.0, alpha=0.05)
     # -------------------------------------------------------------------------
 
-    # Synthetic Witness 1: Point-ID with nuisance queries (TA strictly wins)
-    dom_syn1 = Domain([2, 2, 2, 2], variable_names=["X0", "X1", "X2", "X3"]) # d=16
+    # Synthetic Witness 1: Point-ID directional advantage (TA strictly wins)
+    dom_syn1 = Domain([2, 8], variable_names=["X0", "X1"]) # d=16
     d_syn1 = 16
     P_syn1 = np.full(d_syn1, 1.0 / d_syn1)
     c_syn1 = np.zeros(d_syn1)
     c_syn1[:8] = 1.0 # Pr(X0 = 0)
-    A_syn1 = marginal_operator(dom_syn1, [(0,), (1,), (2,), (3,)]) # k=8 queries
-    # Single scope sensitivity: only measuring 1 target scope plus public nuisance
+    A_syn1 = marginal_operator(dom_syn1, [(0,), (1,)]) # k=10 queries
+    # Joint replacement sensitivity accounts for both released scopes.
     d_s1 = decompose_certificate_widths(
-        A=A_syn1, P_pop=P_syn1, c=c_syn1, sample_size=n, epsilon=eps, num_scopes=1, domain=dom_syn1
+        A=A_syn1, P_pop=P_syn1, c=c_syn1, sample_size=n, epsilon=eps, num_scopes=2, domain=dom_syn1
     )
     rows.append({
         "type": "SYNTHETIC",
-        "geometry_case": "Synthetic Witness 1: Point-ID Target with Nuisance Queries",
-        "dataset": "Synthetic-4var",
+        "geometry_case": "Synthetic Witness 1: Point-ID Directional Advantage",
+        "dataset": "Synthetic-2var",
         "target": "Pr(X0=0)",
         "k": A_syn1.shape[0],
         "domain_states": d_syn1,
