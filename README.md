@@ -21,6 +21,37 @@ pip install -e ".[dev]"
 pytest
 ```
 
+## Reproducing the submitted artifacts
+
+The repository includes the frozen result artifacts used by the manuscript.
+The full PA-TA benchmark is intentionally not run as part of normal validation:
+it uses 500 Monte Carlo replicates for every dataset, target, sample-size,
+privacy-level, and reference configuration.
+
+To regenerate the manuscript's empirical figure from the frozen M6 artifact
+without rerunning the benchmark:
+
+```bash
+python scripts/generate_figures.py
+```
+
+The figure generator reads
+`results/private_adaptive_certification/{widths,paired_comparison}.csv` and
+writes `figures/benchmark_pa_ta.pdf`. In point-identified
+conditions, the PA-TA implementation dispatches to the fixed TA-UNIFORM
+direction; in partially identified conditions, the reported PA-TA series uses
+the committed `rho=0.10` private-reference configuration. The manuscript is a
+separate submission artifact and is not modified by this command.
+
+To rerun the full benchmark deliberately, use:
+
+```bash
+python experiments/06_private_adaptive_certification.py
+```
+
+This command overwrites the corresponding results directory, so copy it first
+if you need to preserve the frozen submission artifact.
+
 ## License and data
 
 The original code and manuscript source in this repository are available under

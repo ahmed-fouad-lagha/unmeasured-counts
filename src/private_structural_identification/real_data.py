@@ -280,7 +280,7 @@ def load_credit_benchmark(data_path: Path | str | None = None) -> RealDatasetBen
     else:
         data_path = Path(data_path)
 
-    df_raw = pd.read_excel(data_path, header=1)
+    df_raw = pd.read_excel(data_path, header=1, engine="calamine")
 
     df = pd.DataFrame()
     df["PAY_0"] = df_raw["PAY_0"].map(lambda x: "paid_duly" if x <= 0 else ("delay_1m" if x == 1 else "delay_2m_plus"))
