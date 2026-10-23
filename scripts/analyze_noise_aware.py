@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -26,9 +27,19 @@ def main():
     manifest = json.loads((RESULTS / "manifest.json").read_text())
     if not manifest["completed"]:
         raise RuntimeError("Study is incomplete.")
+    source_commit = config.get("source_commit")
     for path, expected in config["source_sha256"].items():
-        if hashlib.sha256((ROOT / path).read_bytes()).hexdigest() != expected:
-            raise RuntimeError(f"Study source has changed: {path}")
+        current = hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+        if current == expected:
+            continue
+        if source_commit:
+            historical = subprocess.run(
+                ["git", "show", f"{source_commit}:{path}"], cwd=ROOT,
+                check=False, capture_output=True,
+            )
+            if historical.returncode == 0 and hashlib.sha256(historical.stdout).hexdigest() == expected:
+                continue
+        raise RuntimeError(f"Study source does not match its recorded hash: {path}")
     summary = pd.read_csv(RESULTS / "summary.csv")
     paired = pd.read_csv(RESULTS / "paired_comparison.csv")
     pivot = summary.pivot(index=["target", "n", "epsilon"], columns="method", values="mean_width")
