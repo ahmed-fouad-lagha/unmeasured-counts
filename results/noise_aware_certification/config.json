@@ -1,0 +1,50 @@
+{
+  "grid": "full",
+  "replicates": 500,
+  "sample_sizes": [
+    500,
+    2000,
+    10000
+  ],
+  "epsilons": [
+    0.25,
+    1.0,
+    4.0
+  ],
+  "alpha_samp": 0.025,
+  "alpha_priv": 0.025,
+  "bootstrap_resamples": 1000,
+  "comparison_tolerance": 1e-07,
+  "reference_face_tolerance": 1e-08,
+  "solver_tolerances": {
+    "absolute_gap": 1e-08,
+    "relative_gap": 1e-08,
+    "feasibility": 1e-08
+  },
+  "seed_namespace": "noise-aware-v1",
+  "common_release": true,
+  "oracle_is_diagnostic": true,
+  "methods": [
+    "BOX",
+    "TA-UNIFORM",
+    "FACE-UNIFORM",
+    "REF-UNIFORM",
+    "TA-ORACLE",
+    "FACE-ORACLE",
+    "REF-ORACLE"
+  ],
+  "coverage_failure_convention": "flagged numerical/crossing failures count as noncoverage",
+  "python": "3.12.15",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "cvxpy": "1.9.3",
+  "clarabel": "0.11.1",
+  "source_sha256": {
+    "experiments/08_noise_aware_certification.py": "e73698d7bc09af6e6b6e7957fc735e1e4e63a23bdaca67322a5f8f4be10ebb1e",
+    "src/private_structural_identification/noise_aware.py": "60c5559997bac08d5d678337766d2e92e602be428fb37524119dd9be260b7105",
+    "src/private_structural_identification/target_aware.py": "b8cfa3f15de5569dbf601f85d58d36ebfbf0cade939fc116c5345e431d58f985",
+    "src/private_structural_identification/real_data.py": "fc26444a50e8650506b1279562d83870367e5b9310f6c39ae7c63d58a569f2ef",
+    "src/private_structural_identification/seeding.py": "5d3ed4d45e24c98486b1bf6254e084c6ce7c3b89104c4c58edf340f1ba14e7f8",
+    "src/private_structural_identification/bounds.py": "675bea74d1b116ee1ffb900d11084f82a27a478a8d6bbf4531d34c56392a4ff8"
+  }
+}

@@ -1,0 +1,131 @@
+"""Coverage-preserving offline direction selection and optimization invariants."""
+
+import numpy as np
+import pytest
+
+pytest.importorskip("cvxpy")
+
+from private_structural_identification.domains import Domain
+from private_structural_identification.noise_aware import find_noise_aware_dual_directions
+from private_structural_identification.target_aware import (
+    directional_laplace_radius,
+    directional_sampling_radius,
+    find_canonical_dual_directions,
+)
+from private_structural_identification.workloads import marginal_operator
+
+
+def witness():
+    A = marginal_operator(Domain([2, 2, 2]), [(0,), (1,), (2,)])
+    p = np.kron(np.kron([0.9, 0.1], [0.8, 0.2]), [0.7, 0.3])
+    return A, p, np.eye(8)[0]
+
+
+def test_face_baseline_removes_tie_breaking_artifact():
+    A, p, c = witness()
+    fitted = find_noise_aware_dual_directions(A, c, 2000, .003, p)
+    pair = fitted.dual_pair
+    assert np.min(A.T @ pair.lambda_upper + pair.nu_upper - c) >= 0
+    assert np.min(c - A.T @ pair.mu_lower - pair.eta_lower) >= 0
+    assert fitted.reference_upper == pytest.approx(.7, abs=2e-7)
+    assert fitted.reference_lower == pytest.approx(.4, abs=2e-7)
+    assert fitted.raw_reference_width < .521218705
+    assert fitted.max_violation_before_repair < 2e-7
+
+
+@pytest.mark.parametrize("selection", ["reference_optimal", "reference_radius"])
+def test_constant_target_has_no_artificial_noise(selection):
+    fitted = find_noise_aware_dual_directions(
+        np.zeros((2, 3)), np.full(3, -2.5), 50, .2, selection=selection
+    )
+    assert fitted.raw_reference_width == 0
+    assert fitted.radius_upper == fitted.radius_lower == 0
+    assert fitted.reference_upper == fitted.reference_lower == -2.5
+    assert not np.any(fitted.dual_pair.lambda_upper)
+    assert not np.any(fitted.dual_pair.mu_lower)
+
+
+def test_exact_target_optimizes_privacy_representation():
+    A = marginal_operator(Domain([2, 8]), [(0,), (1,)])
+    c = np.r_[np.ones(8), np.zeros(8)]
+    old = find_canonical_dual_directions(A, c)
+    fitted = find_noise_aware_dual_directions(A, c, 2000, .002)
+    pair = fitted.dual_pair
+    assert pair.is_exact_identification
+    assert np.allclose(A.T @ pair.lambda_upper + pair.nu_upper, c, atol=2e-8)
+    assert np.allclose(pair.lambda_upper, pair.mu_lower)
+    old_radius = (directional_sampling_radius(A, old.lambda_upper, 2000, .0125)
+                  + directional_laplace_radius(old.lambda_upper, .002, .0125))
+    assert fitted.radius_upper < old_radius
+
+
+def test_full_reference_objective_nests_face_interval_at_reference():
+    A, p, c = witness()
+    face = find_noise_aware_dual_directions(A, c, 50, .15, p)
+    full = find_noise_aware_dual_directions(A, c, 50, .15, p,
+                                          selection="reference_radius")
+    assert full.reference_upper + full.radius_upper <= face.reference_upper + face.radius_upper + 2e-7
+    assert full.reference_lower - full.radius_lower >= face.reference_lower - face.radius_lower - 2e-7
+    assert full.raw_reference_width <= face.raw_reference_width
+    assert max(full.upper_reference_slack, full.lower_reference_slack) > 1e-3
+
+
+@pytest.mark.parametrize("selection", ["reference_optimal", "reference_radius"])
+def test_query_permutation_preserves_optimum_and_linear_targets(selection):
+    A, p, indicator = witness()
+    c = 4 * indicator - 1.5
+    fitted = find_noise_aware_dual_directions(A, c, 2000, .003, p, selection=selection)
+    reordered = find_noise_aware_dual_directions(A[::-1], c, 2000, .003, p,
+                                               selection=selection)
+    assert fitted.raw_reference_width == pytest.approx(reordered.raw_reference_width, abs=2e-7)
+    pair = fitted.dual_pair
+    assert np.min(A.T @ pair.lambda_upper + pair.nu_upper - c) >= 0
+    assert np.min(c - A.T @ pair.mu_lower - pair.eta_lower) >= 0
+
+
+@pytest.mark.parametrize("selection", ["reference_optimal", "reference_radius"])
+def test_zero_workload_returns_structural_support(selection):
+    fitted = find_noise_aware_dual_directions(
+        np.zeros((3, 4)), np.array([-2., 0., 1., 3.]), 100, .02,
+        selection=selection,
+    )
+    assert fitted.reference_lower == pytest.approx(-2., abs=2e-7)
+    assert fitted.reference_upper == pytest.approx(3., abs=2e-7)
+    assert fitted.radius_upper + fitted.radius_lower < 2e-7
+
+
+@pytest.mark.parametrize("selection", ["reference_optimal", "reference_radius"])
+def test_boundary_reference_and_repaired_center_objective(selection):
+    A, _, c = witness()
+    p = np.array([.5, 0., 0., 0., 0., 0., 0., .5])
+    fitted = find_noise_aware_dual_directions(A, c, 2000, .003, p,
+                                           selection=selection)
+    pair = fitted.dual_pair
+    assert np.min(A.T @ pair.lambda_upper + pair.nu_upper - c) >= 0
+    assert np.min(c - A.T @ pair.mu_lower - pair.eta_lower) >= 0
+    r_up = (directional_sampling_radius(A, pair.lambda_upper, 2000, .0125)
+            + directional_laplace_radius(pair.lambda_upper, .003, .0125))
+    r_low = (directional_sampling_radius(A, pair.mu_lower, 2000, .0125)
+             + directional_laplace_radius(pair.mu_lower, .003, .0125))
+    independent_width = ((pair.lambda_upper - pair.mu_lower) @ (A @ p)
+                         + pair.nu_upper - pair.eta_lower + r_up + r_low)
+    assert fitted.raw_reference_width == pytest.approx(independent_width, abs=1e-10)
+
+
+def test_positive_rescaling_preserves_radius_optimum():
+    A, p, c = witness()
+    fitted = find_noise_aware_dual_directions(A, c, 2000, .003, p)
+    scaled = find_noise_aware_dual_directions(A, 10 * c - 3, 2000, .003, p)
+    assert scaled.raw_reference_width == pytest.approx(10 * fitted.raw_reference_width, abs=2e-6)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"sample_size": 0}, {"scale_priv": 0}, {"selection": "unknown"},
+    {"p_ref": np.array([1., -1., 1., 0., 0., 0., 0., 0.])},
+])
+def test_invalid_inputs_are_rejected(kwargs):
+    A, p, c = witness()
+    arguments = dict(A=A, c=c, sample_size=2000, scale_priv=.003, p_ref=p)
+    arguments.update(kwargs)
+    with pytest.raises(ValueError):
+        find_noise_aware_dual_directions(**arguments)

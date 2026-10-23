@@ -124,12 +124,15 @@ def compute_simultaneous_box_radius(
 ) -> tuple[float, float, float]:
     """Compute simultaneous coordinate-wise radius r_box across k queries.
 
+    ``alpha_samp`` and ``alpha_priv`` are the actual component failure budgets;
+    their sum bounds the failure probability of the combined workload region.
+
     Returns
     -------
     (r_samp_box, r_priv_box, r_total_box)
     """
-    r_samp = hoeffding_simultaneous_radius(num_queries=k, sample_size=sample_size, alpha=alpha_samp * 2.0)
-    r_priv = laplace_simultaneous_radius(scale=scale_priv, num_queries=k, alpha=alpha_priv * 2.0)
+    r_samp = hoeffding_simultaneous_radius(num_queries=k, sample_size=sample_size, alpha=alpha_samp)
+    r_priv = laplace_simultaneous_radius(scale=scale_priv, num_queries=k, alpha=alpha_priv)
     return r_samp, r_priv, r_samp + r_priv
 
 
@@ -271,7 +274,9 @@ def decompose_certificate_widths(
     W_TA_clipped = u_clip - l_clip
 
     # 5. BOX width
-    _, _, r_box_tot = compute_simultaneous_box_radius(k, sample_size, scale_priv, alpha_s, alpha_p)
+    _, _, r_box_tot = compute_simultaneous_box_radius(
+        k, sample_size, scale_priv, budget.alpha_samp, budget.alpha_priv
+    )
     _, _, W_BOX = evaluate_exact_box_width(A_arr, b_center, r_box_tot, c_arr, domain=domain)
 
     return GeometricWidthDecomposition(

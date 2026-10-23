@@ -1,0 +1,51 @@
+{
+  "study_source_hashes_verified": true,
+  "conditions": 54,
+  "strictly_smaller_mean_width_than_box": {
+    "FACE-ORACLE": 54,
+    "FACE-UNIFORM": 46,
+    "REF-ORACLE": 54,
+    "REF-UNIFORM": 48,
+    "TA-ORACLE": 27,
+    "TA-UNIFORM": 26
+  },
+  "ci_excludes_zero_favoring_method_over_box": {
+    "FACE-ORACLE": 54,
+    "FACE-UNIFORM": 45,
+    "REF-ORACLE": 54,
+    "REF-UNIFORM": 48,
+    "TA-ORACLE": 26,
+    "TA-UNIFORM": 25
+  },
+  "min_point_coverage_by_method": {
+    "BOX": 0.992,
+    "FACE-ORACLE": 1.0,
+    "FACE-UNIFORM": 1.0,
+    "REF-ORACLE": 1.0,
+    "REF-UNIFORM": 1.0,
+    "TA-ORACLE": 1.0,
+    "TA-UNIFORM": 1.0
+  },
+  "min_identified_set_coverage_by_method": {
+    "BOX": 0.992,
+    "FACE-ORACLE": 1.0,
+    "FACE-UNIFORM": 1.0,
+    "REF-ORACLE": 1.0,
+    "REF-UNIFORM": 1.0,
+    "TA-ORACLE": 1.0,
+    "TA-UNIFORM": 1.0
+  },
+  "flagged_failures_by_method": {
+    "BOX": 15,
+    "FACE-ORACLE": 0,
+    "FACE-UNIFORM": 0,
+    "REF-ORACLE": 0,
+    "REF-UNIFORM": 0,
+    "TA-ORACLE": 0,
+    "TA-UNIFORM": 0
+  },
+  "maximum_post_repair_violation": 0.0,
+  "maximum_radius_recomputation_error": 0.0,
+  "maximum_face_reference_slack": 4.682478155215719e-10,
+  "all_conic_statuses_optimal": true
+}

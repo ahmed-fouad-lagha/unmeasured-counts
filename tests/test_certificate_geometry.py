@@ -18,6 +18,56 @@ from private_structural_identification.geometry import (
 )
 from private_structural_identification.workloads import marginal_operator
 from private_structural_identification.target_aware import find_canonical_dual_directions
+from private_structural_identification.target_aware import (
+    directional_laplace_radius,
+    directional_sampling_radius,
+)
+
+
+def test_box_radius_respects_component_failure_budgets():
+    """A 95% combined region must not silently spend 5% on each component."""
+    k, n, scale = 6, 2000, 0.003
+    alpha_samp, alpha_priv = 0.02, 0.03
+    r_samp, r_priv, r_total = compute_simultaneous_box_radius(
+        k, n, scale, alpha_samp, alpha_priv
+    )
+    assert r_samp == pytest.approx(np.sqrt(np.log(2 * k / alpha_samp) / (2 * n)))
+    assert (1 - np.exp(-r_priv / scale)) ** k == pytest.approx(1 - alpha_priv)
+    assert r_total == pytest.approx(r_samp + r_priv)
+
+
+def test_reference_optimal_dual_representations_can_reverse_width_ordering():
+    """Noiseless dual optimality alone does not minimize the noisy interval."""
+    domain = Domain([2, 2, 2])
+    A = marginal_operator(domain, [(0,), (1,), (2,)])
+    p = np.kron(np.kron([0.9, 0.1], [0.8, 0.2]), [0.7, 0.3])
+    c = np.eye(8)[0]
+    b = A @ p
+    upper = np.array([0., 0., 1., 1., 0., -1.])
+    lower = np.array([1., 0., 0., -1., 0., -1.])
+    alternative_upper = np.array([0., 0., 0., 0., 1., 0.])
+    alternative_lower = np.array([1., 0., 1., 0., 1., 0.])
+    # Both representations give the same pointwise structural functions.
+    assert np.allclose(A.T @ upper, A.T @ alternative_upper)
+    assert np.allclose(A.T @ lower, A.T @ alternative_lower - 2.)
+    assert np.all(A.T @ upper >= c)
+    assert np.all(A.T @ lower <= c)
+    assert upper @ b == pytest.approx(0.7)
+    assert lower @ b == pytest.approx(0.4)
+
+    def width(lam, mu):
+        return 0.3 + sum(
+            directional_sampling_radius(A, direction, 2000, 0.0125)
+            + directional_laplace_radius(direction, 0.003, 0.0125)
+            for direction in (lam, mu)
+        )
+
+    r_box = compute_simultaneous_box_radius(6, 2000, 0.003)[2]
+    _, _, box_width = evaluate_exact_box_width(A, b, r_box, c, domain)
+    assert box_width == pytest.approx(0.3 + 4 * r_box)
+    assert width(upper, lower) == pytest.approx(0.5287861938581933)
+    assert width(alternative_upper, alternative_lower) == pytest.approx(0.5212187045906579)
+    assert width(alternative_upper, alternative_lower) < box_width < width(upper, lower)
 
 
 @pytest.fixture

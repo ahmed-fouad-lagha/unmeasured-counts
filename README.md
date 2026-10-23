@@ -52,6 +52,36 @@ python experiments/06_private_adaptive_certification.py
 This command overwrites the corresponding results directory, so copy it first
 if you need to preserve the frozen submission artifact.
 
+## Secondary threshold analysis (no experiment rerun)
+
+`results/threshold_decisions/` contains the exploratory threshold-decision
+analysis of the saved shared-release intervals. Its complete grid, failure
+conventions, and interpretation limits are documented in
+[the protocol](reports/threshold_decision_protocol.md) and
+[the findings](reports/threshold_decision_findings.md).
+
+To reproduce the analysis into a new empty output directory:
+
+```bash
+python scripts/analyze_threshold_decisions.py --output-dir /tmp/threshold-analysis-check
+```
+
+This reads `results/noise_aware_certification/`, verifies its hashes and saved
+summaries, and classifies the existing intervals. It does not simulate data,
+generate privacy noise, refit directions, or solve optimization problems. It
+refuses to overwrite nonempty outputs or write into the source study or
+manuscript directory.
+
+To regenerate the full-grid figure from the saved analysis (requires the `viz`
+extra):
+
+```bash
+python scripts/plot_threshold_decisions.py
+```
+
+This writes only `figures/threshold_decisions.pdf`. The manuscript remains a
+separate artifact; its PDF assets are copied manually, never by analysis code.
+
 ## License and data
 
 The original code and manuscript source in this repository are available under

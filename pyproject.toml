@@ -29,6 +29,9 @@ dev = [
 viz = [
     "matplotlib>=3.7.0",
 ]
+optimization = [
+    "cvxpy>=1.6,<2",
+]
 
 [tool.pytest.ini_options]
 minversion = "7.0"
