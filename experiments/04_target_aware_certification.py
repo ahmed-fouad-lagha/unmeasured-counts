@@ -205,7 +205,7 @@ def run_m4_benchmark(
                     u_ta = min(c_max, val_up)
                     l_ta = max(c_min, val_low)
                     if l_ta > u_ta:
-                        l_ta = u_ta = 0.5 * (l_ta + u_ta)
+                        l_ta, u_ta = c_min, c_max
                     w_ta = u_ta - l_ta
                     widths_ta.append(w_ta)
                     if l_ta - 1e-9 <= true_s <= u_ta + 1e-9:

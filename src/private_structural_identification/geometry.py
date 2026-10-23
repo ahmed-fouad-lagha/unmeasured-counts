@@ -270,7 +270,7 @@ def decompose_certificate_widths(
     u_clip = min(c_max, val_up)
     l_clip = max(c_min, val_low)
     if l_clip > u_clip:
-        l_clip = u_clip = 0.5 * (l_clip + u_clip)
+        l_clip, u_clip = c_min, c_max
     W_TA_clipped = u_clip - l_clip
 
     # 5. BOX width

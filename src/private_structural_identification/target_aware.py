@@ -302,6 +302,7 @@ class TargetAwareCertificationResult:
     dual_pair: DualDirectionPair
     is_covered: bool
     true_structural_value: float
+    endpoint_intersection_empty: bool = False
 
 
 def target_aware_structural_certificate(
@@ -389,10 +390,12 @@ def target_aware_structural_certificate(
     upper_clipped = min(c_max, val_upper)
     lower_clipped = max(c_min, val_lower)
 
-    # Ensure lower <= upper
-    if lower_clipped > upper_clipped:
-        mid = 0.5 * (lower_clipped + upper_clipped)
-        lower_clipped, upper_clipped = mid, mid
+    # An empty intersection signals that the two one-sided certificates do not
+    # yield an ordered interval for this release. Preserve coverage by using
+    # the known range of the target rather than inventing a point estimate.
+    endpoint_intersection_empty = lower_clipped > upper_clipped
+    if endpoint_intersection_empty:
+        lower_clipped, upper_clipped = c_min, c_max
 
     ambiguity = upper_clipped - lower_clipped
     is_covered = bool(lower_clipped - tol <= true_s <= upper_clipped + tol)
@@ -410,4 +413,5 @@ def target_aware_structural_certificate(
         dual_pair=dual_pair,
         is_covered=is_covered,
         true_structural_value=true_s,
+        endpoint_intersection_empty=endpoint_intersection_empty,
     )

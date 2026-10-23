@@ -22,7 +22,7 @@ plt.rcParams.update({
     'grid.alpha': 0.35,
 })
 
-RESULTS_DIR = Path("results/private_adaptive_certification")
+RESULTS_DIR = Path("results/private_adaptive_certification_corrected")
 OUTPUT_PATH = Path("figures/benchmark_pa_ta.pdf")
 
 def generate_fig3():

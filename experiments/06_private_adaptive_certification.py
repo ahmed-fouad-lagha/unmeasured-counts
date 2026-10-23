@@ -171,7 +171,7 @@ def run_synthetic_mechanism_check(
             u_clip = min(1.0, val_up)
             l_clip = max(0.0, val_low)
             if l_clip > u_clip:
-                l_clip = u_clip = 0.5 * (l_clip + u_clip)
+                l_clip, u_clip = 0.0, 1.0
 
             is_cov = (l_clip - 1e-9 <= s_true <= u_clip + 1e-9)
             if is_cov:
@@ -297,6 +297,7 @@ def run_real_data_benchmark(
                     rep_widths = {m: np.zeros(n_reps) for m in method_names}
                     rep_covered = {m: np.zeros(n_reps, dtype=bool) for m in method_names}
                     rep_g_refs = {m: np.zeros(n_reps) for m in method_names}
+                    rep_crossed = {m: np.zeros(n_reps, dtype=bool) for m in method_names}
 
                     budget_5pct = JointSamplingPrivacyBudget.equal_split(0.05)
                     alpha_s = budget_5pct.alpha_samp / 2.0
@@ -368,7 +369,8 @@ def run_real_data_benchmark(
                         u_ta = min(c_max, val_up_ta)
                         l_ta = max(c_min, val_low_ta)
                         if l_ta > u_ta:
-                            l_ta = u_ta = 0.5 * (l_ta + u_ta)
+                            rep_crossed["TA-UNIFORM"][rep] = True
+                            l_ta, u_ta = c_min, c_max
                         rep_widths["TA-UNIFORM"][rep] = u_ta - l_ta
                         rep_covered["TA-UNIFORM"][rep] = (l_ta - 1e-9 <= s_true <= u_ta + 1e-9)
                         rep_g_refs["TA-UNIFORM"][rep] = G_REF_unif
@@ -383,6 +385,7 @@ def run_real_data_benchmark(
                                 rep_widths[m_label][rep] = rep_widths["TA-UNIFORM"][rep]
                                 rep_covered[m_label][rep] = rep_covered["TA-UNIFORM"][rep]
                                 rep_g_refs[m_label][rep] = 0.0
+                                rep_crossed[m_label][rep] = rep_crossed["TA-UNIFORM"][rep]
                             else:
                                 # Partially identified: Stage 1 private reference estimation
                                 eps_ref = rho_val * eps
@@ -419,7 +422,8 @@ def run_real_data_benchmark(
                                 u_p = min(c_max, val_up_p)
                                 l_p = max(c_min, val_low_p)
                                 if l_p > u_p:
-                                    l_p = u_p = 0.5 * (l_p + u_p)
+                                    rep_crossed[m_label][rep] = True
+                                    l_p, u_p = c_min, c_max
 
                                 rep_widths[m_label][rep] = u_p - l_p
                                 rep_covered[m_label][rep] = (l_p - 1e-9 <= s_true <= u_p + 1e-9)
@@ -439,7 +443,8 @@ def run_real_data_benchmark(
                         u_orc = min(c_max, val_up_orc)
                         l_orc = max(c_min, val_low_orc)
                         if l_orc > u_orc:
-                            l_orc = u_orc = 0.5 * (l_orc + u_orc)
+                            rep_crossed["ORACLE-TA"][rep] = True
+                            l_orc, u_orc = c_min, c_max
                         rep_widths["ORACLE-TA"][rep] = u_orc - l_orc
                         rep_covered["ORACLE-TA"][rep] = (l_orc - 1e-9 <= s_true <= u_orc + 1e-9)
                         rep_g_refs["ORACLE-TA"][rep] = G_REF_oracle
@@ -477,6 +482,7 @@ def run_real_data_benchmark(
                             "p75_width": float(np.percentile(w_arr, 75)),
                             "mean_excess_width": float(np.mean(w_arr) - A_ID),
                             "mean_G_REF": float(np.mean(g_arr)),
+                            "empty_endpoint_intersections": int(np.sum(rep_crossed[m])),
                         })
 
                     # Paired comparisons against BOX and TA-UNIFORM
@@ -562,12 +568,12 @@ def run_real_data_benchmark(
 
 
 def main():
-    output_dir = Path("results/private_adaptive_certification")
+    output_dir = Path("results/private_adaptive_certification_corrected")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     config = {
         "milestone": "M6",
-        "description": "Privately Adapted Target-Aware (PA-TA) Certification Benchmark",
+        "description": "Exploratory privately adapted target-aware certification benchmark",
         "sample_sizes": [500, 2000, 10000],
         "epsilons": [0.25, 1.0, 4.0],
         "rhos": [0.05, 0.10, 0.20, 0.30],
@@ -575,6 +581,7 @@ def main():
         "replicates_per_condition": 500,
         "nominal_confidence": 0.95,
         "alpha": 0.05,
+        "crossed_endpoint_policy": "use full known target range",
     }
     with open(output_dir / "config.json", "w") as f:
         json.dump(config, f, indent=2)

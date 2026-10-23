@@ -258,6 +258,7 @@ class PATAResult:
     r_total_upper: float
     r_total_lower: float
     dual_pair: DualDirectionPair
+    endpoint_intersection_empty: bool = False
 
 
 def privately_adapted_structural_certificate(
@@ -405,9 +406,9 @@ def privately_adapted_structural_certificate(
     upper_clipped = min(c_max, val_upper)
     lower_clipped = max(c_min, val_lower)
 
-    if lower_clipped > upper_clipped:
-        mid = 0.5 * (lower_clipped + upper_clipped)
-        lower_clipped, upper_clipped = mid, mid
+    endpoint_intersection_empty = lower_clipped > upper_clipped
+    if endpoint_intersection_empty:
+        lower_clipped, upper_clipped = c_min, c_max
 
     ambiguity = upper_clipped - lower_clipped
     is_covered = bool(lower_clipped - tol <= true_s <= upper_clipped + tol)
@@ -428,4 +429,5 @@ def privately_adapted_structural_certificate(
         r_total_upper=r_tot_up,
         r_total_lower=r_tot_low,
         dual_pair=dual_pair,
+        endpoint_intersection_empty=endpoint_intersection_empty,
     )
