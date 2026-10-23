@@ -18,10 +18,10 @@ def main():
     fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.2), sharey=True)
     styles = [
         ("BOX", "BOX", "#333333", "o", "-"),
-        ("TA-UNIFORM", "Legacy TA, uniform", "#EE7733", "s", "--"),
-        ("FACE-UNIFORM", "FACE-TA, uniform", "#0077BB", "^", "--"),
-        ("REF-UNIFORM", "REF-TA, uniform", "#009988", "+", "-"),
-        ("REF-ORACLE", "REF-TA, oracle diagnostic", "#AA3377", "D", ":"),
+        ("TA-UNIFORM", "TA baseline (uniform ref.)", "#EE7733", "s", "--"),
+        ("FACE-UNIFORM", "FACE-TA (uniform ref.)", "#0077BB", "^", "--"),
+        ("REF-UNIFORM", "REF-TA (uniform ref.)", "#009988", "+", "-"),
+        ("REF-ORACLE", "REF-TA (oracle ref.; diagnostic)", "#AA3377", "D", ":"),
     ]
     for ax, target in zip(axes, ["Adult-T2", "Bank-T2", "Credit-T2"]):
         rows = data[(data.target == target) & (data.n == 2000)]

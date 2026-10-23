@@ -6,6 +6,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.patches import Patch
 
 
 def main():
@@ -13,10 +14,10 @@ def main():
     data = pd.read_csv(root / "results/threshold_decisions/rates.csv")
     styles = [
         ("BOX", "BOX", "#333333", "-"),
-        ("TA-UNIFORM", "Legacy TA, uniform", "#EE7733", "--"),
-        ("FACE-UNIFORM", "FACE-TA, uniform", "#0077BB", "--"),
-        ("REF-UNIFORM", "REF-TA, uniform", "#009988", "-"),
-        ("REF-ORACLE", "REF-TA, oracle diagnostic", "#AA3377", ":"),
+        ("TA-UNIFORM", "TA baseline (uniform ref.)", "#EE7733", "--"),
+        ("FACE-UNIFORM", "FACE-TA (uniform ref.)", "#0077BB", "--"),
+        ("REF-UNIFORM", "REF-TA (uniform ref.)", "#009988", "-"),
+        ("REF-ORACLE", "REF-TA (oracle ref.; diagnostic)", "#AA3377", ":"),
     ]
     plt.rcParams.update({"font.size": 10, "legend.fontsize": 9,
                          "pdf.fonttype": 42, "ps.fonttype": 42})
@@ -38,6 +39,8 @@ def main():
         ax.grid(alpha=.25, linestyle=":")
     axes[0].set_ylabel("Correct-decision fraction")
     handles, labels = axes[0].get_legend_handles_labels()
+    handles.append(Patch(facecolor="#BBBBBB", edgecolor="#888888", alpha=.3))
+    labels.append("Exact identified interval")
     fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(.5, .01),
                ncol=3, frameon=False, columnspacing=1.4, handlelength=2.4)
     fig.subplots_adjust(left=.075, right=.975, top=.89, bottom=.30, wspace=.18)
