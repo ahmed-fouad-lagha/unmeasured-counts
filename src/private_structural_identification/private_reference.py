@@ -326,7 +326,21 @@ def privately_adapted_structural_certificate(
     P_arr = np.asarray(P, dtype=np.float64).ravel()
     A_arr = np.asarray(A, dtype=np.float64)
     c_arr = np.asarray(c, dtype=np.float64).ravel()
+    if A_arr.ndim != 2 or min(A_arr.shape) == 0:
+        raise ValueError("A must be a nonempty two-dimensional matrix.")
     k, d = A_arr.shape
+    if P_arr.shape != (d,) or not np.isfinite(P_arr).all() or np.any(P_arr < 0):
+        raise ValueError("P must be a finite nonnegative probability vector.")
+    if not np.isclose(P_arr.sum(), 1.0, atol=1e-10, rtol=0):
+        raise ValueError("P must sum to one.")
+    if c_arr.shape != (d,) or not np.isfinite(A_arr).all() or not np.isfinite(c_arr).all():
+        raise ValueError("A and c must be finite and dimensionally compatible.")
+    if not isinstance(sample_size, (int, np.integer)) or sample_size < 1:
+        raise ValueError("sample_size must be a positive integer.")
+    if not np.isfinite(epsilon) or epsilon <= 0:
+        raise ValueError("epsilon must be positive and finite.")
+    if not isinstance(num_workload_scopes, (int, np.integer)) or num_workload_scopes < 1:
+        raise ValueError("num_workload_scopes must be a positive integer.")
 
     true_s = float(np.dot(c_arr, P_arr))
 
@@ -335,6 +349,10 @@ def privately_adapted_structural_certificate(
         P_hat_arr = sample_empirical_distribution(P_arr, sample_size, rng=generator)
     else:
         P_hat_arr = np.asarray(P_hat, dtype=np.float64).ravel()
+        if (P_hat_arr.shape != (d,) or not np.isfinite(P_hat_arr).all()
+                or np.any(P_hat_arr < 0)
+                or not np.isclose(P_hat_arr.sum(), 1.0, atol=1e-10, rtol=0)):
+            raise ValueError("P_hat must be a probability vector on the domain.")
 
     # 1. Structural Dispatch Check (Public Data-Independent Step)
     is_point_id, r_span = check_point_identification_dispatch(A_arr, c_arr, tol=span_tol)

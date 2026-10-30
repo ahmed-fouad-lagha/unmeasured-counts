@@ -18,12 +18,41 @@ pip install -e ".[dev]"
 ## Running Tests
 
 ```bash
-pytest
+.venv/bin/python -m pytest -q
 ```
 
-## Reproducing the submitted artifacts
+## Rebuilding the manuscript
+
+The manuscript build uses the saved figures and does not run experiments:
+
+```bash
+cd manuscript
+latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+```
+
+The output is `manuscript/main.pdf`.
+
+## Reproducing saved analyses without experiments
 
 The repository includes the frozen result artifacts used by the manuscript.
+The following commands consume those artifacts and do not simulate data, draw
+privacy noise, refit directions, or rerun the benchmark.
+
+Audit the saved noise-aware study:
+
+```bash
+.venv/bin/python scripts/analyze_noise_aware.py
+```
+
+Recompute the stratified comparisons, multiplicity analysis, rank diagnostics,
+radius checks, and runtime diagnostic:
+
+```bash
+.venv/bin/python experiments/10_benchmark_sensitivity_analysis.py
+```
+
+The outputs are written to `results/benchmark_sensitivity_analysis/`.
+
 The full PA-TA benchmark is intentionally not run as part of normal validation:
 it uses 500 Monte Carlo replicates for every dataset, target, sample-size,
 privacy-level, and reference configuration.
@@ -32,11 +61,11 @@ To regenerate the manuscript's empirical figure from the frozen M6 artifact
 without rerunning the benchmark:
 
 ```bash
-python scripts/generate_figures.py
+.venv/bin/python scripts/generate_figures.py
 ```
 
 The figure generator reads
-`results/private_adaptive_certification/{widths,paired_comparison}.csv` and
+`results/private_adaptive_certification_corrected/{widths,paired_comparison}.csv` and
 writes `figures/benchmark_pa_ta.pdf`. In point-identified
 conditions, the PA-TA implementation dispatches to the fixed TA-UNIFORM
 direction; in partially identified conditions, the reported PA-TA series uses
@@ -46,7 +75,7 @@ separate submission artifact and is not modified by this command.
 To rerun the full benchmark deliberately, use:
 
 ```bash
-python experiments/06_private_adaptive_certification.py
+.venv/bin/python experiments/06_private_adaptive_certification.py
 ```
 
 This command overwrites the corresponding results directory, so copy it first
@@ -63,7 +92,7 @@ conventions, and interpretation limits are documented in
 To reproduce the analysis into a new empty output directory:
 
 ```bash
-python scripts/analyze_threshold_decisions.py --output-dir /tmp/threshold-analysis-check
+.venv/bin/python scripts/analyze_threshold_decisions.py --output-dir /tmp/threshold-analysis-check
 ```
 
 This reads `results/noise_aware_certification/`, verifies its hashes and saved
@@ -76,11 +105,28 @@ To regenerate the full-grid figure from the saved analysis (requires the `viz`
 extra):
 
 ```bash
-python scripts/plot_threshold_decisions.py
+.venv/bin/python scripts/plot_threshold_decisions.py
 ```
 
 This writes only `figures/threshold_decisions.pdf`. The manuscript remains a
 separate artifact; its PDF assets are copied manually, never by analysis code.
+
+## Expensive experiments (run only deliberately)
+
+These commands regenerate Monte Carlo studies and are not needed to validate
+the submitted artifacts:
+
+```bash
+# Shared-release benchmark
+.venv/bin/python experiments/08_noise_aware_certification.py
+
+# Independent pilot-reference study
+.venv/bin/python experiments/09_sample_splitting.py
+```
+
+Both studies write into `results/` and refuse to overwrite nonempty output
+directories. Copy the frozen artifacts before running them if they must be
+preserved.
 
 ## License and data
 

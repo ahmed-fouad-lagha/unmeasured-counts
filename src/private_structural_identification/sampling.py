@@ -234,7 +234,21 @@ def population_structural_certificate(
     P_arr = np.asarray(P, dtype=np.float64).ravel()
     A_arr = np.asarray(A, dtype=np.float64)
     c_arr = np.asarray(c, dtype=np.float64).ravel()
-    num_queries = A_arr.shape[0]
+    if A_arr.ndim != 2 or min(A_arr.shape) == 0:
+        raise ValueError("A must be a nonempty two-dimensional matrix.")
+    k, d = A_arr.shape
+    if P_arr.shape != (d,) or not np.isfinite(P_arr).all() or np.any(P_arr < 0):
+        raise ValueError("P must be a finite nonnegative probability vector.")
+    if not np.isclose(P_arr.sum(), 1.0, atol=1e-10, rtol=0):
+        raise ValueError("P must sum to one.")
+    if c_arr.shape != (d,) or not np.isfinite(A_arr).all() or not np.isfinite(c_arr).all():
+        raise ValueError("A and c must be finite and dimensionally compatible.")
+    if privacy_accounting.sample_size != sample_size:
+        raise ValueError(
+            "sample_size must match privacy_accounting.sample_size so the "
+            "sampling and Laplace calibrations refer to the same release."
+        )
+    num_queries = k
 
     # 1. Exact population workload and functional
     b_pop = A_arr @ P_arr

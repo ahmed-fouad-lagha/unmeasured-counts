@@ -40,7 +40,7 @@
 \maketitle
 
 \begin{abstract}
-Marginal data partially identify targets; sampling and privacy add uncertainty. We give finite-sample coverage of the population identified interval for finite-domain linear targets under i.i.d. sampling and independent pure-$\varepsilon$-DP Laplace noise, and we compare two certificate families. BOX (simultaneous box) projects a simultaneous confidence box for the full workload and permits target selection after release. Target-aware (TA) certificates use feasible dual bounds and direction-dependent radii for a prespecified target. FACE (face-optimal) minimizes the joint sampling--Laplace radius over reference-optimal dual faces for partially identified targets and over exact affine representations for point-identified targets; REF (reference-tradeoff) trades reference slack against radius. Both are offline second-order cone programs and require directions independent of certification data and noise. Across 27,000 releases (54 conditions, 500 replicates each) on three public benchmarks and six targets, uniform-reference FACE was narrower than the TA baseline in all 54 conditions and every directional configuration covered the identified interval in all 500 replicates per condition. BOX is a valid but deliberately conservative post-hoc comparator: it controls $k=56$, $46$, and $50$ released cells whose matrices have rank $28$, $21$, and $24$. FACE and REF were narrower than BOX in 46 and 48 of 54 unadjusted condition-level comparisons, but all eight FACE losses and all six REF losses are Bank-T2; after Holm adjustment, 45 and 48 differences remain significant improvements, while 8 and 6 remain significant losses. BOX's minimum coverage was 496/500 in this run (497/500 in a separate adaptive-reference run). A sample-split pilot-reference check preserves coverage. These simulations establish neither same-sample adaptive validity nor uniform empirical calibration, and the six targets confound arity, workload inclusion, and identification status.
+Marginal releases may not identify structural targets, while sampling and privacy add uncertainty. We develop finite-sample certificates for the entire population identified interval of finite-domain linear targets under i.i.d. sampling and an independent pure-$\varepsilon$-DP Laplace release. BOX projects a simultaneous workload region and permits target selection after release. Target-aware (TA) certificates use feasible dual bounds and direction-specific radii for a prespecified target. FACE selects the lowest-radius certificate on a reference-optimal dual face; REF trades reference slack against radius. Both are offline second-order cone programs and require directions independent of the certification sample and noise. Across 27,000 releases on three public benchmarks, uniform-reference FACE was narrower than the matched TA baseline in all 54 conditions, and every fixed-direction method covered the identified interval in all 500 replicates per condition. BOX is a valid post-hoc comparator, but controls all released cells rather than only the target direction; FACE and REF were narrower than BOX in 46 and 48 of 54 conditions, respectively. All losses occurred for Bank-T2, illustrating that neither directional method uniformly dominates the simultaneous procedure. An independent pilot-reference check also achieved full observed directional coverage in the evaluated conditions. These results do not establish validity for same-sample adaptation or uniform empirical calibration.
 \keywords{Differential privacy \and Partial identification \and Confidence intervals \and Marginal workloads}
 \end{abstract}
 
@@ -64,10 +64,8 @@ We organize the evaluation around three questions. RQ1: Do the certificates cove
 Our contributions are:
 \begin{enumerate}
 \item For i.i.d. sampling followed by an independent pure-DP Laplace release, we prove finite-sample coverage of the entire population identified interval. BOX controls workload error simultaneously and permits target selection after release; directional coverage requires a prespecified target and directions independent of the certification sample and noise.
-\item We construct explicit instances exhibiting a width-order reversal between equally reference-optimal dual representations, showing why a noiseless oracle is not necessarily an efficient noisy-width baseline.
-\item We formulate two offline second-order cone selectors. For partially identified targets, FACE minimizes the joint sampling--Laplace radius over reference-optimal dual faces; for globally point-identified targets, it imposes an exact affine-representation constraint. REF trades reference slack against that radius over the full dual-feasible class. At the reference workload, $I_{\rm REF}\subseteq I_{\rm FACE}\subseteq I_{\rm base}$; under a population-correct reference, REF minimizes expected raw width over fixed dual-feasible pairs under the stated radii. Neither result guarantees dominance for realized releases or clipped widths.
-\item In shared-release simulations, FACE-UNIFORM is narrower than the TA baseline in all 54 conditions and covers the identified interval in all 500 replicates per condition. Against BOX, FACE and REF are narrower in 46 and 48 of 54 unadjusted comparisons; all losses concentrate on Bank-T2, and a Holm analysis leaves 45 and 48 significant improvements alongside 8 and 6 significant losses. We report whole-interval coverage, stratified T1/T2 results, and a sample-split pilot-reference check, and keep oracle references as diagnostics.
-\item We translate the coverage guarantees into an operational release contract and threat model, stating which public metadata a certificate requires and which preprocessing, workload-selection, and same-sample adaptations remain outside the guarantee.
+\item We formulate two offline second-order cone selectors. For partially identified targets, FACE minimizes the joint sampling--Laplace radius over reference-optimal dual faces; for globally point-identified targets, it imposes an exact affine-representation constraint. REF trades reference slack against that radius over the full dual-feasible class. We prove the reference-centered nesting and expected-raw-width properties, and give explicit width-reversal witnesses showing why a noiseless oracle is not necessarily an efficient noisy-width baseline.
+\item We evaluate the procedures on shared private releases and independent pilot splits. FACE-UNIFORM is narrower than the TA baseline in all 54 conditions and covers the identified interval in all 500 replicates per condition; against BOX, FACE and REF are narrower in 46 and 48 of 54 unadjusted comparisons, respectively, with losses concentrated on Bank-T2. The evaluation reports stratified and multiplicity-adjusted comparisons, and translates the guarantees into a release contract specifying required metadata and the limits of preprocessing, workload selection, and same-sample adaptation.
 \end{enumerate}
 
 The paper is organized as follows. Section~\ref{sec:related} reviews work on private inference, marginal release, and partial identification. Section~\ref{sec:formulation} formalizes the finite-domain workload and identified target. Sections~\ref{sec:box} and~\ref{sec:ta} develop simultaneous BOX certification and target-aware directional methods, respectively. Section~\ref{sec:ta_selection} develops the offline selection of dual directions, Section~\ref{sec:geometry} examines certification geometry and width comparisons, and Section~\ref{sec:experiments} reports controlled examples and benchmark-distribution simulations. Sections~\ref{sec:discussion} and~\ref{sec:conclusion} discuss limitations and conclude.
@@ -104,15 +102,15 @@ Partial-identification theory studies parameters determined by observable inform
 \label{sec:formulation_workloads}
 
 Let $\mathcal D = \mathcal X_1 \times \cdots \times \mathcal X_d$ be a finite product domain, and let $m = |\mathcal D|$. We represent a distribution over $\mathcal D$ by a probability vector
-\begin{equation}
+\begin{equation*}
 p \in \Delta_m = \left\{ p \in \mathbb R^m_{\ge 0} : \mathbf 1^\top p = 1 \right\}.
-\end{equation}
+\end{equation*}
 Throughout, the unknown population distribution is denoted by $p^{\star}$. A workload $W$ is represented by a linear measurement matrix $A \in \mathbb R^{k \times m}$, with population answer $b^{\star} = A p^{\star}$. For marginal workloads, rows of $A$ aggregate joint cells into marginal cells. The structural optimization requires only linearity; the common BOX sampling radius below assumes workload queries in $[0,1]$. Other bounded linear queries require their range factors and an appropriately calibrated sensitivity.
 
 When the exact population workload $b^{\star}$ is known, it generally does not determine $p^{\star}$ uniquely. The set of distributions observationally equivalent under $W$ is
-\begin{equation}
+\begin{equation*}
 \mathcal P_W(b^{\star}) = \left\{ p \in \Delta_m : A p = b^{\star} \right\}.
-\end{equation}
+\end{equation*}
 Thus, even in the absence of sampling error or privacy noise, a workload can discard information relevant to a downstream structural question.
 
 \subsection{Matrix rank and redundant workload rows}
@@ -126,12 +124,12 @@ Write $r=\operatorname{rank}(A)\le\min\{k,m\}$. The population constraints $Ap=b
 We consider a linear structural functional $S(p) = c^\top p$ with $c \in \mathbb R^m$. This representation includes probabilities of events and finite-domain structural predicates. For example, if $c_x = \mathbb 1\{x \in E\}$, then $S(p) = P_p(E)$. Write $c_{\min}=\min_x c_x$ and $c_{\max}=\max_x c_x$; this is the range of $S$ over $\Delta_m$.
 
 Given an exact workload answer $b$, the sharp identified interval for $S$ is $I_{\rm ID}(b) = [L_{\rm ID}(b), U_{\rm ID}(b)]$, where
-\begin{equation}
+\begin{equation*}
 \begin{aligned}
 L_{\rm ID}(b) &= \min_{p \in \mathcal P_W(b)} c^\top p,\\
 U_{\rm ID}(b) &= \max_{p \in \mathcal P_W(b)} c^\top p.
 \end{aligned}
-\end{equation}
+\end{equation*}
 We define the corresponding \emph{identification ambiguity} as $A_{\rm ID}(b) = U_{\rm ID}(b) - L_{\rm ID}(b)$. If $A_{\rm ID}(b) = 0$, the workload point-identifies $S$ at $b$. Otherwise, multiple distributions agreeing exactly on every released workload coordinate imply different values of the structural functional. This ambiguity is a property of the workload and target functional; it exists before finite-sample or privacy uncertainty is introduced.
 
 The following characterization states when this ambiguity vanishes for every feasible workload; the point-identified selector of Section~\ref{sec:noise_aware} uses it.
@@ -157,25 +155,25 @@ This distinction is central to our setting. Accurate estimation of $A p^{\star}$
 \label{sec:formulation_uncertain}
 
 In practice, the exact population answer $b^{\star}$ is unavailable. Instead, the analyst observes coordinate-wise interval measurements $\ell \le A p^{\star} \le u$, which induce the feasible distribution set
-\begin{equation}
+\begin{equation*}
 \mathcal P_W([\ell, u]) = \left\{ p \in \Delta_m : \ell \le A p \le u \right\}.
-\end{equation}
+\end{equation*}
 The sharp structural certificate is $I_S([\ell, u]) = [L_S, U_S]$ with endpoints
-\begin{equation}
+\begin{equation*}
 \begin{aligned}
 L_S(\ell, u) &= \min_{p \in \mathcal P_W([\ell, u])} c^\top p,\\
 U_S(\ell, u) &= \max_{p \in \mathcal P_W([\ell, u])} c^\top p.
 \end{aligned}
-\end{equation}
+\end{equation*}
 The interval width $A_S([\ell, u]) = U_S(\ell, u) - L_S(\ell, u)$ contains two conceptually distinct sources of uncertainty. First, the workload itself may fail to identify $S$. Second, uncertainty about the workload answer enlarges the set of distributions compatible with the observations. We therefore distinguish identification ambiguity from measurement-induced structural uncertainty rather than attributing the entire certificate width to privacy.
 
 \subsection{Exact workloads as a special case}
 \label{sec:formulation_exact}
 
 The interval formulation contains exact identification as a special case: if $\ell = u = b$, then $\mathcal P_W([b, b]) = \mathcal P_W(b)$, and hence
-\begin{equation}
+\begin{equation*}
 L_S(b, b) = L_{\rm ID}(b), \qquad U_S(b, b) = U_{\rm ID}(b).
-\end{equation}
+\end{equation*}
 This provides an important baseline: privacy does not create all structural uncertainty. The width remaining when the measurement interval collapses to the exact workload answer is precisely the population identification ambiguity.
 
 \subsection{Monotonicity under measurement uncertainty}
@@ -186,9 +184,9 @@ The feasible-set formulation immediately yields a useful monotonicity property.
 \begin{proposition}[Monotonicity under nested uncertainty]
 \label{prop:monotonicity}
 Suppose the tighter feasible region is nonempty and the uncertainty intervals satisfy $[\ell_1, u_1]\subseteq[\ell_2, u_2]$ coordinatewise. Then $\mathcal P_W([\ell_1, u_1]) \subseteq \mathcal P_W([\ell_2, u_2])$, and consequently
-\begin{equation}
+\begin{equation*}
 L_S(\ell_2, u_2) \le L_S(\ell_1, u_1) \le U_S(\ell_1, u_1) \le U_S(\ell_2, u_2),
-\end{equation}
+\end{equation*}
 which implies $A_S([\ell_1, u_1]) \le A_S([\ell_2, u_2])$.
 \end{proposition}
 
@@ -207,30 +205,30 @@ Proposition~\ref{prop:monotonicity} provides the basic geometric principle under
 Suppose $X_1, \ldots, X_n \overset{\mathrm{i.i.d.}}{\sim} p^{\star}$ and let $\widehat p_n$ denote the empirical distribution, giving the empirical workload $\widehat b = A \widehat p_n$. Rather than releasing $\widehat b$ directly, we consider a pure $\varepsilon$-differentially private release $\widetilde b = \widehat b + Z$, where the coordinates of $Z$ are generated according to the Laplace mechanism at a scale calibrated to the sensitivity of the released workload.
 
 The observed error relative to the population workload decomposes as
-\begin{equation}
+\begin{equation*}
 \widetilde b - b^{\star} = \underbrace{(\widehat b - b^{\star})}_{\text{sampling error}} + \underbrace{Z}_{\text{privacy noise}}.
-\end{equation}
+\end{equation*}
 This decomposition is conceptually separate from identification ambiguity. Even if both error terms vanished, $A p^{\star}$ might still fail to identify $S(p^{\star})$.
 
 \subsection{Simultaneous workload uncertainty}
 \label{sec:box_uncertainty}
 
 We first construct a simultaneous confidence region for the entire population workload $b^{\star}$. Let $r_{\rm samp}$ denote a radius controlling the sampling error and $r_{\rm priv}$ a radius controlling the privacy perturbation. On the event $\|\widehat b - b^{\star}\|_\infty \le r_{\rm samp}$ and $\|Z\|_\infty \le r_{\rm priv}$, the triangle inequality gives
-\begin{equation}
+\begin{equation*}
 \|\widetilde b - b^{\star}\|_\infty \le r_{\rm samp} + r_{\rm priv} =: r_{\rm BOX}.
-\end{equation}
+\end{equation*}
 This induces the simultaneous workload region
-\begin{equation}
+\begin{equation*}
 \mathcal B_{\rm BOX}(\widetilde b) = \left\{ b : \|b - \widetilde b\|_\infty \le r_{\rm BOX} \right\}.
-\end{equation}
+\end{equation*}
 Equivalently, each workload coordinate satisfies $\widetilde b_j - r_{\rm BOX} \le b_j \le \widetilde b_j + r_{\rm BOX}$, yielding the feasible distribution set
-\begin{equation}
+\begin{equation*}
 \mathcal P_{\rm BOX}(\widetilde b) = \left\{ p \in \Delta_m : \widetilde b - r_{\rm BOX} \mathbf 1 \le A p \le \widetilde b + r_{\rm BOX} \mathbf 1 \right\}.
-\end{equation}
+\end{equation*}
 The resulting structural certificate is obtained by projection:
-\begin{equation}
+\begin{equation*}
 L_{\rm BOX} = \min_{p \in \mathcal P_{\rm BOX}(\widetilde b)} c^\top p, \qquad U_{\rm BOX} = \max_{p \in \mathcal P_{\rm BOX}(\widetilde b)} c^\top p.
-\end{equation}
+\end{equation*}
 We refer to this construction as BOX certification because uncertainty is controlled simultaneously in workload space before being projected onto the target functional.
 If the feasible set is empty, define its output as a failure symbol $\bot$, counted as noncoverage; the endpoint formulas apply only to nonempty regions. In experimental width summaries, a flagged failure is assigned full-support width $c_{\max}-c_{\min}$. This reporting convention is distinct from returning a successful full-support certificate.
 
@@ -239,40 +237,40 @@ BOX is the appropriate comparator for a specific inferential use: it is the only
 \subsection{Sampling component}
 \label{sec:box_sampling}
 
-For bounded marginal-query coordinates, concentration can be applied coordinatewise using standard non-asymptotic inequalities \cite{hoeffding1963probability,massart1990tight,boucheron2013concentration}. If each workload coordinate is an empirical mean of a $[0,1]$-valued query, Hoeffding's inequality gives
-\begin{equation}
+For bounded marginal-query coordinates, concentration can be applied coordinatewise using standard non-asymptotic inequalities \cite{hoeffding1963probability,massart1990tight,boucheron2013concentration}. In the following BOX radius, each workload coordinate is assumed to be an empirical mean of a $[0,1]$-valued query. Hoeffding's inequality then gives
+\begin{equation*}
 \Pr\left( |\widehat b_j - b_j^\star| > r \right) \le 2 e^{-2 n r^2}.
-\end{equation}
+\end{equation*}
 
 A union bound over the $k$ released coordinates therefore yields a simultaneous sampling radius of the form
-\begin{equation}
+\begin{equation*}
 r_{\rm samp} = \sqrt{\frac{\log(2 k / \alpha_{\rm samp})}{2 n}},
-\end{equation}
+\end{equation*}
 so that $\Pr\left( \|\widehat b - b^{\star}\|_\infty \le r_{\rm samp} \right) \ge 1 - \alpha_{\rm samp}$.
 
 \subsection{Privacy component}
 \label{sec:box_privacy}
 
 We use replacement adjacency: neighboring datasets differ in one record. For a workload containing $M_W$ marginal scopes, replacing one record changes at most two normalized cells per scope, so the workload's $\ell_1$ sensitivity is at most
-\begin{equation}
+\begin{equation*}
 \Delta_1(A) \le \frac{2 M_W}{n}, \qquad s_{\rm priv} = \frac{2 M_W}{n \varepsilon}.
-\end{equation}
-This calibration is used throughout the experiments.
+\end{equation*}
+This is a single vector release calibrated to the joint workload sensitivity: the $k$ coordinates are generated independently as $Z_j\sim\operatorname{Laplace}(0,s_{\rm priv})$, but they jointly consume one $\varepsilon$-DP budget rather than $k$ separate budgets. The bound remains valid when marginal scopes overlap, because replacement changes are summed over all released coordinates. This calibration is used throughout the experiments.
 
 For a Laplace random variable with scale $s_{\rm priv}$, $\Pr(|Z_j| > r) = \exp(-r / s_{\rm priv})$. Controlling all $k$ coordinates simultaneously gives a privacy radius of the form
-\begin{equation}
+\begin{equation*}
 r_{\rm priv} = s_{\rm priv} \log\frac{k}{\alpha_{\rm priv}}.
-\end{equation}
+\end{equation*}
 
 The Bonferroni radius is valid without independence across coordinates. For independent, equal-scale Laplace noise,
 \[
 \Pr(\|Z\|_\infty\le r)=\left(1-e^{-r/s_{\rm priv}}\right)^k.
 \]
 Inverting this expression at probability $1-\alpha_{\rm priv}$ gives
-\begin{equation}
+\begin{equation*}
 r_{\rm priv}^{\rm iid} = -s_{\rm priv} \log\left[1 - (1 - \alpha_{\rm priv})^{1/k}\right].
-\end{equation}
-The general coverage result below applies to either radius when its stated probability bound holds; the BOX experiments use $r_{\rm priv}^{\rm iid}$.
+\end{equation*}
+The general coverage result below applies to either radius when its stated probability bound holds. Thus, unequal scales or dependent noise may be accommodated by supplying another valid joint radius; the BOX experiments use $r_{\rm priv}^{\rm iid}$.
 
 \subsection{Structural coverage}
 \label{sec:box_coverage_sec}
@@ -282,25 +280,25 @@ The validity of the workload region propagates directly to the structural functi
 \begin{theorem}[Simultaneous private structural coverage]
 \label{thm:coverage}
 Suppose the sampling and privacy radii satisfy
-\begin{align}
+\begin{align*}
 \Pr\left( \|\widehat b - b^{\star}\|_\infty \le r_{\rm samp} \right) &\ge 1 - \alpha_{\rm samp}, \quad \text{and} \\
 \Pr\left( \|Z\|_\infty \le r_{\rm priv} \right) &\ge 1 - \alpha_{\rm priv}.
-\end{align}
+\end{align*}
 Then, with $r_{\rm BOX} = r_{\rm samp} + r_{\rm priv}$, the BOX structural certificate satisfies
-\begin{equation}
+\begin{equation*}
 \begin{aligned}
 P\bigl(&I_{{\rm ID}, c}(b^{\star})\subseteq I_{{\rm BOX}, c}(\widetilde b)\\
 &\text{for every }c\in\mathbb R^m\bigr)\ge1-\alpha_{\rm samp}-\alpha_{\rm priv}.
 \end{aligned}
-\end{equation}
-Here inclusion fails when the output is $\bot$. This is a statement about the exact optimization procedure; arbitrary numerical solver failures are not covered by the theorem.
+\end{equation*}
+Here inclusion fails when the output is $\bot$. On the stated sampling and privacy event, the exact feasible region is nonempty because it contains the population workload fiber; a numerical infeasibility or solver failure is therefore an implementation failure rather than a failure of the statistical coverage event. The theorem is a statement about the exact optimization procedure and does not cover arbitrary numerical solver failures.
 \end{theorem}
 
 \begin{proof}
 On the intersection of the sampling and privacy events,
-\begin{equation}
+\begin{equation*}
 \|\widetilde b - A p^{\star}\|_\infty \le \|\widehat b - A p^{\star}\|_\infty + \|Z\|_\infty \le r_{\rm BOX}.
-\end{equation}
+\end{equation*}
 Every $p\in\Delta_m$ with $Ap=b^{\star}$ obeys the same workload inequality. Thus the entire exact-workload fiber belongs to the BOX region, which is nonempty. Projecting this inclusion onto any $c$ gives identified-interval containment simultaneously for all targets. The workload event has probability at least $1-\alpha_{\rm samp}-\alpha_{\rm priv}$ by the union bound.
 \end{proof}
 
@@ -326,20 +324,20 @@ BOX controls error in all $k$ released workload coordinates. For a prespecified 
 \label{sec:ta_dual}
 
 For a population workload $b = A p^{\star}$, recall the sharp identified upper bound $U_{\rm ID}(b) = \max_{p \in \Delta_m} \{c^\top p : A p = b\}$. Its dual representation is
-\begin{equation}
+\begin{equation*}
 U_{\rm ID}(b) = \min_{\lambda, \nu} \lambda^\top b + \nu \quad \text{subject to} \quad A^\top \lambda + \nu \mathbf 1 \ge c.
-\end{equation}
+\end{equation*}
 Similarly, $L_{\rm ID}(b) = \min_{p \in \Delta_m} \{c^\top p : A p = b\}$ has dual representation
-\begin{equation}
+\begin{equation*}
 L_{\rm ID}(b) = \max_{\mu, \eta} \mu^\top b + \eta \quad \text{subject to} \quad A^\top \mu + \eta \mathbf 1 \le c.
-\end{equation}
+\end{equation*}
 
 Consequently, every dual-feasible pair provides a valid structural bound. For any $p \in \Delta_m$,
 \begin{equation}
 \mu^\top A p + \eta \le c^\top p \le \lambda^\top A p + \nu. \label{eq:weak_duality}
 \end{equation}
 
-The dual multipliers determine how workload uncertainty propagates to the target. They are evaluated at a reference workload $b_{\rm ref}=Ap_{\rm ref}$, where $p_{\rm ref}$ is a reference distribution that, for the coverage guarantee, must be fixed independently of the certification sample and noise; Section~\ref{sec:ta_selection} discusses how it is chosen. The TA baseline (written TA-UNIFORM when it uses the uniform reference) solves the noiseless dual programs at $b_{\rm ref}$:
+The dual multipliers determine how workload uncertainty propagates to the target. They are evaluated at a reference workload $b_{\rm ref}=Ap_{\rm ref}$, where $p_{\rm ref}$ is a reference distribution that, for the coverage guarantee, must be fixed independently of the certification sample and noise; Section~\ref{sec:ta_selection} discusses how it is chosen. Once selected, both dual-feasibility inequalities and the offsets are fixed before the certification release. The TA baseline (written TA-UNIFORM when it uses the uniform reference) solves the noiseless dual programs at $b_{\rm ref}$:
 \begin{align}
 (\lambda^\star, \nu^\star) &\in \arg\min_{(\lambda, \nu)} \left\{ \lambda^\top b_{\rm ref} + \nu : A^\top \lambda + \nu \mathbf 1 \ge c \right\}, \label{eq:dual_upper} \\
 (\mu^\star, \eta^\star) &\in \arg\max_{(\mu, \eta)} \left\{ \mu^\top b_{\rm ref} + \eta : A^\top \mu + \eta \mathbf 1 \le c \right\}. \label{eq:dual_lower}
@@ -351,15 +349,15 @@ For globally point-identified targets, it uses a deterministic least-squares rep
 \label{sec:ta_sampling}
 
 Let $\widehat b = A \widehat p_n$. For a fixed direction $\lambda$,
-\begin{equation}
+\begin{equation*}
 \lambda^\top(\widehat b - b^{\star}) = \frac{1}{n} \sum_{i=1}^n [g_\lambda(X_i) - \mathbb E g_\lambda(X_i)],
-\end{equation}
+\end{equation*}
 where $g_\lambda(x) = (A^\top \lambda)_x$ and $\operatorname{osc}$ denotes the oscillation, or range,
-\begin{equation}
+\begin{equation*}
 \operatorname{osc}(A^\top \lambda)
 = \max_x(A^\top \lambda)_x - \min_x(A^\top \lambda)_x.
-\end{equation}
-Hoeffding's inequality yields:
+\end{equation*}
+Because $\lambda$ is fixed before the certification sample, $g_\lambda(X_i)$ are i.i.d. bounded random variables. Hoeffding's inequality yields:
 \begin{equation}
 R_{\rm samp}(\lambda; n, \alpha_s) = \operatorname{osc}(A^\top \lambda) \sqrt{\frac{\log(2 / \alpha_s)}{2 n}}, \label{eq:r_samp}
 \end{equation}
@@ -397,12 +395,12 @@ R_{\rm priv}(\lambda;s_{\rm priv},\alpha_p)
 \end{aligned}
 \label{eq:r_priv}
 \end{equation}
-Thus, $\Pr\left( |\lambda^\top Z| \le R_{\rm priv}(\lambda; s_{\rm priv}, \alpha_p) \right) \ge 1 - \alpha_p$.
+Thus, $\Pr\left( |\lambda^\top Z| \le R_{\rm priv}(\lambda; s_{\rm priv}, \alpha_p) \right) \ge 1 - \alpha_p$. This is a valid Bernstein upper bound, not the exact quantile of the sum of Laplace variables; its conservatism is part of the radius-selection tradeoff studied below.
 
 \subsection{Target-aware interval}
 \label{sec:ta_interval}
 
-With $\alpha = \alpha_{\rm samp} + \alpha_{\rm priv}$, allocating half to each endpoint gives:
+With total failure budget $\alpha = \alpha_{\rm samp} + \alpha_{\rm priv}$, we allocate half of each component to each endpoint. Thus the endpoint-specific radius is:
 \begin{equation}
 \begin{aligned}
 R_{\rm total}(\lambda)={}&R_{\rm samp}\left(\lambda;n,
@@ -426,9 +424,9 @@ If clipping produces crossed endpoints ($L_{\rm TA}>U_{\rm TA}$), the procedure 
 \subsection{Finite-sample structural coverage}
 \label{sec:ta_coverage_sec}
 
-\begin{theorem}[Target-aware structural coverage for targets and directions independent of the certification sample]
+\begin{theorem}[Target-aware structural coverage for fixed targets and directions]
 \label{thm:ta_coverage}
-Let $\mathcal D$ be a finite discrete domain, let $A$ be a fixed public workload, and let $S(p) = c^\top p$. Suppose $X_1, \ldots, X_n \overset{\mathrm{i.i.d.}}{\sim} p^{\star}$, and let $\widetilde b = A \widehat p_n + Z$, where $Z_j \overset{\mathrm{i.i.d.}}{\sim} \operatorname{Laplace}(0, s_{\rm priv})$ independently of the certification sample, with $s_{\rm priv}$ calibrated to the stated release mechanism. Assume the target $c$, dual-feasible certificates $(\lambda^\star, \nu^\star)$ and $(\mu^\star, \eta^\star)$, and any reference used to select them are fixed before the certification sample and noise, or are functions of auxiliary information independent of both conditional on $p^{\star}$. Such information may be public data, an independent pilot sample, or an oracle reference used only for simulation; oracle choices are not deployable procedures. Then:
+Let $\mathcal D$ be a finite discrete domain, let $A$ be a fixed public workload, and let $S(p) = c^\top p$. Suppose $X_1, \ldots, X_n \overset{\mathrm{i.i.d.}}{\sim} p^{\star}$, and let $\widetilde b = A \widehat p_n + Z$, where $Z_j \overset{\mathrm{i.i.d.}}{\sim} \operatorname{Laplace}(0, s_{\rm priv})$ independently of the certification sample, with $s_{\rm priv}$ calibrated to the stated release mechanism. Assume the target $c$, dual-feasible certificates $(\lambda^\star, \nu^\star)$ and $(\mu^\star, \eta^\star)$, and any reference used to select them are fixed before the certification sample and noise, or are functions of auxiliary information independent of both conditional on $p^{\star}$. Such information may be public data, an independent pilot sample, or an oracle reference used only for simulation; oracle choices are not deployable procedures. The target is therefore prespecified relative to the certification release, even if the resulting interval is later used to answer threshold questions about that target. Then:
 \begin{equation}
 \Pr\left[ I_{\rm ID}(b^{\star}) \subseteq [L_{\rm TA}, U_{\rm TA}] \right] \ge 1 - \alpha_{\rm samp} - \alpha_{\rm priv}. \label{eq:ta_coverage}
 \end{equation}
@@ -437,17 +435,17 @@ In particular, the interval covers $S(p^{\star})$ with at least this probability
 
 \begin{proof}
 Condition on the auxiliary information used for selection. By its conditional independence, the target and certificates are fixed relative to the certification sample and noise. For each endpoint, (\ref{eq:r_samp}) with level $\alpha_{\rm samp}/2$ and (\ref{eq:r_priv}) with level $\alpha_{\rm priv}/2$, followed by a union bound over sampling and privacy noise, imply the corresponding directional error bound with failure probability at most $(\alpha_{\rm samp}+\alpha_{\rm priv})/2$. In particular, for the upper direction,
-\begin{equation}
+\begin{equation*}
 \lambda^{\star\top}(b^{\star}-\widetilde b) \le R_{\rm total}(\lambda^\star),
-\end{equation}
+\end{equation*}
 holds with the allocated upper-tail probability. Weak duality then implies
-\begin{equation}
+\begin{equation*}
 S(p^{\star}) \le \lambda^{\star\top}b^{\star} +\nu^\star \le U_{\rm TA}^{\rm raw}.
-\end{equation}
+\end{equation*}
 For the lower direction, the corresponding event gives
-\begin{equation}
+\begin{equation*}
 L_{\rm TA}^{\rm raw} \le \mu^{\star\top}b^{\star} + \eta^\star \le S(p^{\star}).
-\end{equation}
+\end{equation*}
 Every distribution $p$ with $Ap=b^{\star}$ obeys the same two dual bounds, so these endpoint inequalities contain the entire identified interval. A union bound over the two endpoints gives total failure probability at most $\alpha_{\rm samp}+\alpha_{\rm priv}$, and range clipping preserves inclusion. Integrating over the independent selection randomness proves the same unconditional guarantee.
 \end{proof}
 
@@ -468,24 +466,24 @@ The certificate of Section~\ref{sec:ta} is valid for any dual-feasible pair fixe
 
 The benchmark evaluates a uniform reference, $p_{\rm ref}=p_0=m^{-1}\mathbf 1$, and a diagnostic oracle reference set to the benchmark population. The uniform reference is available without data-dependent estimation and uses the full privacy budget for certification. The oracle reference is an analytical comparator only; because it uses the population distribution, it is not deployable. Both are independent of the certification release, as required by Theorem~\ref{thm:ta_coverage}.
 
-We also examine a privately adapted product reference (PA-TA) as a separate exploratory procedure. It estimates one-way marginals in a first private stage, projects them onto their probability simplices, and forms their product distribution. The reference stage uses $\varepsilon_{\rm ref}=\rho\varepsilon$ and the workload certification stage uses $\varepsilon_{\rm cert}=(1-\rho)\varepsilon$, so sequential composition gives pure $\varepsilon$-DP. Because both stages use the same records, the resulting directions depend on the certification sample; Theorem~\ref{thm:ta_coverage} does not establish coverage for this procedure. Its empirical results are therefore reported separately and are not presented as a guaranteed method.
+We also examine a privately adapted product reference (PA-TA) as a separate exploratory procedure. It estimates one-way marginals in a first private stage, projects them onto their probability simplices, and forms their product distribution. The reference stage uses $\varepsilon_{\rm ref}=\rho\varepsilon$ and the workload certification stage uses $\varepsilon_{\rm cert}=(1-\rho)\varepsilon$, so sequential composition gives pure $\varepsilon$-DP. Because both stages use the same records, the resulting directions depend on the certification sample; Theorem~\ref{thm:ta_coverage} does not establish coverage for this procedure. Its empirical results are therefore reported separately and are not presented as a guaranteed method. By contrast, a reference estimated from a genuinely independent pilot is covered by the theorem, provided the certification radius uses only the certification sample size and mechanism scale.
 
 \subsection{Reference quality and residual identification geometry}
 \label{sec:ta_ref_quality}
 
 Define the \emph{raw} population-evaluated reference width
-\begin{equation}
+\begin{equation*}
 A_{\rm REF}^{\rm raw}(p_{\rm ref}) =
 \left(\lambda^{\star \top} b^{\star} + \nu^\star\right) -
 \left(\mu^{\star \top} b^{\star} + \eta^\star\right),
-\end{equation}
+\end{equation*}
 and define its range-clipped counterpart by
-\begin{equation}
+\begin{equation*}
 \begin{aligned}
 A_{\rm REF}={}&\min\{c_{\max},\lambda^{\star\top}b^\star+\nu^\star\}\\
 &-\max\{c_{\min},\mu^{\star\top}b^\star+\eta^\star\}.
 \end{aligned}
-\end{equation}
+\end{equation*}
 Then $A_{\rm REF}\le A_{\rm REF}^{\rm raw}$. Because the dual pairs are feasible and $b^{\star}$ is attainable, weak duality gives $A_{\rm REF}^{\rm raw} \ge A_{\rm ID}(b^{\star})$, hence the \emph{reference duality gap}
 \begin{equation}
 G_{\rm REF}(p_{\rm ref}) = A_{\rm REF}^{\rm raw}(p_{\rm ref}) - A_{\rm ID}(b^{\star}) \ge 0. \label{eq:g_ref}
@@ -496,20 +494,20 @@ Clipping is inactive when both population-evaluated endpoints lie in $[c_{\min},
 \label{sec:noise_aware}
 
 Reference-optimal dual solutions can have different uncertainty radii. We therefore introduce two selectors that choose directions before the certification release. Write $R(v)=R_{\rm total}(v)$ with the allocation in (\ref{eq:r_total}), and define the feasible upper and lower dual sets by
-\begin{equation}
+\begin{equation*}
 \begin{aligned}
 \mathcal D_U&=\{(\lambda,\nu):A^\top\lambda+\nu\mathbf 1\ge c\},\\
 \mathcal D_L&=\{(\mu,\eta):A^\top\mu+\eta\mathbf 1\le c\}.
 \end{aligned}
-\end{equation}
+\end{equation*}
 
 \emph{FACE-TA} minimizes $R$ separately over the reference-optimal upper and lower faces:
-\begin{align}
+\begin{align*}
 \min\;&R(\lambda)\quad\text{over }(\lambda,\nu)\in\mathcal D_U,\nonumber\\
 &\lambda^\top b_{\rm ref}+\nu=U_{\rm ID}(b_{\rm ref}),\\
 \min\;&R(\mu)\quad\text{over }(\mu,\eta)\in\mathcal D_L,\nonumber\\
 &\mu^\top b_{\rm ref}+\eta=L_{\rm ID}(b_{\rm ref}).
-\end{align}
+\end{align*}
 For globally point-identified targets (Theorem~\ref{thm:global_id}), FACE-TA instead preserves the exact affine representation and minimizes $R(\lambda)$ subject to $A^\top\lambda+\nu\mathbf1=c$, using that direction for both endpoints. This isolates representation choice while retaining the noiseless identification objective.
 
 \emph{REF-TA} also allows a tradeoff between structural slack and uncertainty:
@@ -517,16 +515,16 @@ For globally point-identified targets (Theorem~\ref{thm:global_id}), FACE-TA ins
 \min_{(\lambda,\nu)\in\mathcal D_U}\;&\lambda^\top b_{\rm ref}+\nu+R(\lambda),\label{eq:ref_upper}\\
 \max_{(\mu,\eta)\in\mathcal D_L}\;&\mu^\top b_{\rm ref}+\eta-R(\mu).\label{eq:ref_lower}
 \end{align}
-This follows the offline affine-interval optimization principle of \cite{stanley2022uncertainty}, with our sampling-plus-Laplace calibration. The radius is convex, being a sum of a max--min of linear functions, an $\ell_\infty$ norm, and a Euclidean norm, and both selection problems are second-order cone programs (Appendix~\ref{app:noise_socp}). Neither uses $\widetilde b$ during selection.
+This follows the offline affine-interval optimization principle of \cite{stanley2022uncertainty}, with our sampling-plus-Laplace calibration. The radius is convex, being a sum of a max--min of linear functions, an $\ell_\infty$ norm, and a Euclidean norm, and both selection problems are second-order cone programs (Appendix~\ref{app:noise_socp}). The selectors use only $A$, $c$, the stated reference, $n$, the privacy scale, and the confidence allocation; neither uses $\widetilde b$ during selection. Exact optimization is meant here: finite-precision implementations must additionally verify dual feasibility and the reference-face tolerance, as documented in Appendix~\ref{app:noise_socp}.
 
 For partially identified targets, each upper or lower selector uses a $k$-dimensional multiplier vector with $m$ componentwise dual-feasibility inequalities, in addition to scalar offset and radius-epigraph variables. The two endpoint problems are solved separately; for globally point-identified targets, FACE instead uses one exact affine representation for both endpoints. Once selected, directional endpoints for a release require evaluating the two affine bounds and their radii; BOX instead solves two linear programs over $m$ state probabilities with $2k$ workload inequalities. The direction solves can be reused across replicates with the same workload, target, reference, and radius settings. This describes the optimization structure, not a runtime comparison. The benchmark workloads have at most $m=216$ states and $k=56$ released cells, so these results do not establish computational scalability beyond that range.
 
 \begin{proposition}[Coverage and improvement]
 \label{prop:noise_selection}
-For references and targets independent of the certification sample and noise, either ideal selection retains Theorem~\ref{thm:ta_coverage}. Let $I_{\rm REF}$, $I_{\rm FACE}$, and $I_{\rm base}$ denote the intervals from REF-TA, FACE-TA, and the TA baseline, respectively, using the same radius allocation and range clipping. At $\widetilde b=b_{\rm ref}$, they satisfy
-\begin{equation}
+For references and targets independent of the certification sample and noise, either ideal selection retains Theorem~\ref{thm:ta_coverage}. Let $I_{\rm REF}$, $I_{\rm FACE}$, and $I_{\rm base}$ denote the intervals from REF-TA, FACE-TA, and the TA baseline, respectively, using the same radius allocation and range clipping. At the reference-centered release $\widetilde b=b_{\rm ref}$, they satisfy
+\begin{equation*}
 I_{\rm REF}\subseteq I_{\rm FACE}\subseteq I_{\rm base},
-\end{equation}
+\end{equation*}
 where the TA baseline directions belong to FACE-TA's comparison class. If $p_{\rm ref}=p^{\star}$, REF-TA minimizes expected raw width over fixed dual-feasible pairs under the stated radii, where expectation is over the certification sample and mechanism noise. Neither result implies nesting for every realized release or minimum expected clipped width.
 \end{proposition}
 
@@ -545,7 +543,7 @@ which is exactly the upper REF-TA objective minus the lower REF-TA objective. Th
 \subsection{Exact decomposition of target-aware width}
 \label{sec:geom_decomposition}
 
-For noisy release $\widetilde b = b^{\star} + \Delta b$, raw reference width $A_{\rm REF}^{\rm raw}(p_{\rm ref}) = (\lambda^{\star \top} b^{\star} + \nu^\star) - (\mu^{\star \top} b^{\star} + \eta^\star)$, reference gap $G_{\rm REF} = A_{\rm REF}^{\rm raw} - A_{\rm ID}$, and $R_{\rm dir}^{\rm total} = R_{\rm total}(\lambda^\star) + R_{\rm total}(\mu^\star)$:
+For a noisy release $\widetilde b = b^{\star} + \Delta b$, where $\Delta b$ contains both sampling error and privacy noise, the following identity describes the raw, unclipped target-aware width. Let $A_{\rm REF}^{\rm raw}(p_{\rm ref}) = (\lambda^{\star \top} b^{\star} + \nu^\star) - (\mu^{\star \top} b^{\star} + \eta^\star)$, define the reference gap $G_{\rm REF} = A_{\rm REF}^{\rm raw} - A_{\rm ID}$, and let $R_{\rm dir}^{\rm total} = R_{\rm total}(\lambda^\star) + R_{\rm total}(\mu^\star)$:
 \begin{equation}
 \begin{aligned}
 W_{\rm TA}^{\rm raw}={}&A_{\rm ID}(b^{\star})+G_{\rm REF}(p_{\rm ref})\\
@@ -571,7 +569,7 @@ Under joint DP release, sensitivity $\Delta_1 = \frac{2 M_W}{n}$ scales with mar
 \subsection{Partial identification and multi-facet geometry}
 \label{sec:geom_multifacet}
 
-BOX preserves the full intersection of the workload halfspaces with $\Delta_m$. Additional constraints can restrict the projected target range, including under partial identification (Figure~\ref{fig:geometry}; Section~\ref{sec:exp_multifacet}). A selected dual pair may omit useful constraints, but its width also depends on the chosen representation and radii. Consequently, a BOX advantage over one oracle-reference pair does not establish an advantage over all feasible directional certificates.
+BOX preserves the full intersection of the workload halfspaces with $\Delta_m$. Additional constraints can restrict the projected target range, including under partial identification (Figure~\ref{fig:geometry}; Section~\ref{sec:exp_multifacet}). A selected dual pair may omit useful constraints, but its width also depends on the chosen representation and radii. Consequently, a BOX advantage over one specified oracle-reference pair does not establish an advantage over all feasible directional certificates, just as a directional advantage over BOX does not establish universal superiority.
 
 \begin{figure*}
 \centering
@@ -611,15 +609,15 @@ The evaluation maps onto the three questions in Section~\ref{sec:intro}. RQ1 is 
 \subsubsection{Datasets and structural targets}
 \label{sec:exp_datasets}
 
-We consider three tabular benchmarks: Adult Census Income \cite{kohavi1996scaling}, Bank Marketing \cite{moro2014data}, and Taiwanese Credit Card Default \cite{yeh2009comparisons}. Continuous or high-cardinality attributes are discretized to obtain finite product domains compatible with the exact structural optimization framework (Table~\ref{tab:datasets}).
+We consider three tabular benchmarks: Adult Census Income \cite{kohavi1996scaling}, Bank Marketing \cite{moro2014data}, and Taiwanese Credit Card Default \cite{yeh2009comparisons}. Continuous or high-cardinality attributes are discretized to obtain finite product domains compatible with the exact structural optimization framework (Table~\ref{tab:datasets}). The source-dataset size $N$ describes the public benchmark used to construct the empirical population; it is not the certification sample size $n$ varied in the simulation.
 
-For each dataset, T1 is a two-way event directly represented in the workload, while T2 is an unqueried three-way event. Specifically, Adult-T1 is the probability of income above $50{,}000$ and married status; Adult-T2 is the probability of income above $50{,}000$, white-collar occupation, and overtime (more than 40 hours). Bank-T1 is the probability of a yes subscription response and cellular contact; Bank-T2 is the probability of a yes subscription response, tertiary education, and married status. Credit-T1 is the probability of default and an upper-tertile credit limit; Credit-T2 is the probability of default and delays of at least two months at both PAY\_0 and PAY\_2. The exact empirical identification widths are zero for T1 and $0.1564$, $0.0441$, and $0.0318$ for Adult-T2, Bank-T2, and Credit-T2. Thus identification status varies together with target arity and direct workload inclusion; these benchmarks do not isolate the causal effect of identification status. We treat each preprocessed empirical frequency vector as a benchmark population and draw the finite samples in the experiment from that distribution; these are benchmark-distribution simulations, not fresh releases of the original records.
+For each dataset, T1 is a two-way event directly represented in the workload, while T2 is an unqueried three-way event. Specifically, Adult-T1 is the probability of income above $50{,}000$ and married status; Adult-T2 is the probability of income above $50{,}000$, white-collar occupation, and overtime (more than 40 hours). Bank-T1 is the probability of a yes subscription response and cellular contact; Bank-T2 is the probability of a yes subscription response, tertiary education, and married status. Credit-T1 is the probability of default and an upper-tertile credit limit; Credit-T2 is the probability of default and delays of at least two months at both PAY\_0 and PAY\_2. The exact empirical identification widths are zero for T1 and $0.1564$, $0.0441$, and $0.0318$ for Adult-T2, Bank-T2, and Credit-T2. Thus identification status varies together with target arity and direct workload inclusion; these benchmarks do not isolate the causal effect of identification status. We treat each preprocessed empirical frequency vector as a benchmark population and draw the finite samples in the experiment from that distribution; these are benchmark-distribution simulations, not fresh releases of the original records. The simulation estimand is therefore the identified interval under the stated finite-domain population and workload, not a claim about the unobserved distribution that generated the original benchmark file.
 
 The workload contains the five one-way marginal scopes together with five two-way scopes. Adult contains $k=56$ released cells, Bank $k=46$, and Credit $k=50$, each corresponding to $M_W=10$ marginal scopes. Their workload matrices have rank $r=28$, $21$, and $24$, respectively, so between 25 and 28 released rows are linear combinations of the others (Table~\ref{tab:datasets}). Under replacement-neighbor adjacency, the joint release has sensitivity $\Delta_1 = \frac{2 M_W}{n}$ and Laplace scale $s_{\rm priv} = \frac{2 M_W}{n \varepsilon}$.
 
 Appendix~\ref{app:preprocessing} lists the category mappings, workload scopes, and fallback recodings. No rows are dropped; the recodings define these benchmark populations rather than canonical representations of the source datasets.
 
-\subsubsection*{Privacy relevance of the simulations}
+\paragraph{Privacy relevance of the simulations.}
 Income, subscription, and default records instantiate a trusted-custodian workflow: analysts receive privatized aggregates, not individual records. The experiment applies record-replacement Laplace calibration to these marginal workloads and asks about joint events omitted from the release. Its finite-domain representation and uncertainty accounting can be used in a release with the same public domain, workload, sampling model, and independent-noise mechanism. The experiments test this statistical component, not protection of benchmark records already public, validity of an agency's sampling model, or utility in a deployed system.
 
 \subsubsection{Experimental grid}
@@ -627,7 +625,7 @@ Income, subscription, and default records instantiate a trusted-custodian workfl
 
 We evaluate $n\in\{500,2000,10000\}$ and $\varepsilon\in\{0.25,1,4\}$, giving $3$ datasets $\times$ $2$ targets $\times$ $3$ sample sizes $\times$ $3$ privacy levels $=54$ conditions. Nominal significance $\alpha=0.05$ is split equally between sampling and privacy. Each condition uses 500 replicates; the benchmark therefore contains $54\times500=27{,}000$ releases. Paired mean-width comparisons use individual percentile-bootstrap 95\% intervals with 1,000 resamples. These intervals are descriptive; Section~\ref{sec:exp_multiplicity} reports a Holm analysis over the 54-condition family.
 
-The study compares BOX, the TA baseline, FACE-TA, and REF-TA, each directional selector using either a uniform or diagnostic oracle reference. Within a replicate all seven methods receive the same sample and Laplace vector; selection precedes sampling. BOX uses the exact i.i.d. privacy radius. Directional methods use the same endpoint allocation in (\ref{eq:r_total}). Oracle references use the benchmark population and are not deployable. Intervals are clipped to $[0,1]$; failures receive full-support width and count as noncoverage. Directions, raw/clipped endpoints, solver diagnostics, and source hashes are retained. The width comparison uses tolerance $10^{-7}$ to distinguish improvements from numerical ties. Preprocessing and domains are fixed from public benchmarks; a deployment must specify them publicly or account for private preprocessing.
+The shared-release study compares BOX, the TA baseline, FACE-TA, and REF-TA, with each directional selector using either a uniform or diagnostic oracle reference. FACE versus the matched TA baseline is the primary comparison; BOX is a secondary, scope-qualified comparison because it supports post-release target selection while the directional methods require a prespecified target. Within a replicate all seven shared-release methods receive the same sample and Laplace vector; direction selection precedes sampling. BOX uses the exact i.i.d. privacy radius. Directional methods use the same endpoint allocation in (\ref{eq:r_total}). Oracle references use the benchmark population and are not deployable. Intervals are clipped to $[0,1]$; failures receive full-support width and count as noncoverage. Directions, raw/clipped endpoints, solver diagnostics, deterministic seed namespaces, and source hashes are retained. The width comparison uses tolerance $10^{-7}$ to distinguish improvements from numerical ties. Preprocessing and domains are fixed from public benchmarks; a deployment must specify them publicly or account for private preprocessing.
 
 \begin{table}
 \caption{Benchmark datasets and structural targets. $N$ is the number of records, $m=|\mathcal D|$ the number of domain states, $k$ the number of released workload cells, $r=\operatorname{rank}(A)$ the rank of the workload matrix, $k-r$ the number of redundant released rows, and $M_W$ the number of marginal scopes. $A_{\rm ID}$ is the population identification ambiguity of the target.}
@@ -653,7 +651,7 @@ Dataset & $N$ & $m$ & $k$ & $r$ & $k-r$ & $M_W$ & Target & $A_{\rm ID}$ \\
 \subsection{Finite-sample coverage}
 \label{sec:coverage}
 
-The shared-release study measures both scalar-truth coverage and containment of $I_{\rm ID}(b^{\star})$. Each of the six directional configurations covers the identified interval in all 500 replicates of every condition: 27,000 releases per configuration, or 162,000 method--release evaluations, with zero flagged failures. The pointwise two-sided 95\% Clopper--Pearson interval for 500/500 is $[0.9926,1.0000]$. BOX has minimum observed coverage $0.992$, or 496/500 in one condition, with pointwise interval $[0.9796,0.9978]$; this interval is not adjusted for selecting the minimum among conditions. There are 15 flagged BOX failures across the 27,000 releases (26,985/27,000 pooled). The $497/500$ minimum reported in Appendix~\ref{app:adaptive_reference_results} comes from a separate adaptive-reference run with independent privacy-noise draws and is not the same realization. These are Monte Carlo frequencies for the benchmark conditions, not simultaneous confidence statements across conditions; the theoretical guarantees are at least 95\%. The observed rates indicate conservatism on these populations, not exact calibration or uniform empirical validity.
+The shared-release study measures both scalar-truth coverage and containment of $I_{\rm ID}(b^{\star})$. Each of the six fixed-direction configurations covers the identified interval in all 500 replicates of every condition: 27,000 releases per configuration, or 162,000 method--release evaluations, with zero flagged failures. The pointwise two-sided 95\% Clopper--Pearson interval for 500/500 is $[0.9926,1.0000]$. BOX has minimum observed coverage $0.992$, or 496/500 in one condition, with pointwise interval $[0.9796,0.9978]$; this interval is not adjusted for selecting the minimum among conditions. There are 15 flagged BOX failures across the 27,000 shared releases (26,985/27,000 pooled under the stated failure convention). The $497/500$ minimum reported in Appendix~\ref{app:adaptive_reference_results} comes from a separate adaptive-reference run with independent privacy-noise draws and is not the same realization. These are Monte Carlo frequencies for the benchmark conditions, not simultaneous confidence statements across conditions; the theoretical guarantees are at least 95\%. The observed rates indicate conservatism on these populations, not exact calibration or uniform empirical validity.
 
 \subsection{Controlled certification geometry}
 \label{sec:exp_controlled}
@@ -675,7 +673,7 @@ Under joint DP release, additional scopes also increase sensitivity, $s_{\rm pri
 \subsubsection{Multi-facet constraints}
 \label{sec:exp_multifacet}
 
-The partial-identification construction of Section~\ref{sec:geom_multifacet} tests whether additional workload facets can substantially restrict the target projection even when the target remains nonidentified.
+The partial-identification construction of Section~\ref{sec:geom_multifacet} tests whether additional workload facets can substantially restrict the target projection even when the target remains nonidentified. The resulting BOX width is a one-dimensional projection width; it is not a measure of the volume or dimension of the full feasible-distribution polytope.
 
 \begin{table}
 \caption{Controlled multi-facet projected structural width reduction ($m=8$ states, $c=\mathbf 1_{(0,0,0)}$, $A_{\rm ID}=0.3000$). Adding orthogonal workload facets restricts the projected target range even under partial identification.}
@@ -739,12 +737,12 @@ TA-UNIFORM vs BOX & $25/27$ & $1/27$ & $26/54$ & $-0.0279$ & $+0.1278$ & $+0.050
 \subsection{Multiplicity across conditions}
 \label{sec:exp_multiplicity}
 
-Each condition contributes one paired comparison, so a family of 54 condition-level tests can generate apparent wins by chance even when every condition is null. We recompute two-sided paired bootstrap $p$-values with 2,000 resamples and apply Holm's step-down procedure at 5\% within each method--comparator family. Holm controls the family-wise error rate without an independence assumption across conditions. The conditions are not independent draws from a population of release problems, so the result is a descriptive family-wise calculation rather than a confirmatory meta-analysis.
+Each condition contributes one paired comparison, so a family of 54 condition-level comparisons can generate apparent wins by chance even when every condition is null. We recompute two-sided paired bootstrap $p$-values with 2,000 resamples and apply Holm's step-down procedure at 5\% within each method--comparator family. The resulting adjusted classifications are descriptive because the $p$-values are Monte Carlo estimates from the saved releases, the conditions are not independent draws from a population of release problems, and the analysis was not preregistered. Holm's procedure supplies a multiplicity adjustment under its usual testing assumptions; it does not turn these benchmark comparisons into a confirmatory meta-analysis.
 
-For FACE-UNIFORM versus TA-UNIFORM, all 54 hypotheses are rejected and all 54 differences favor FACE; the bootstrap resolution floor is $5\times10^{-4}$. For FACE-UNIFORM versus BOX, 53 of 54 are rejected: 45 favor FACE and 8 favor BOX. The remaining condition is Bank-T2 at $n=500,\varepsilon=0.25$, where the point estimate favors FACE by $0.0015$ but the paired interval includes zero. For REF-UNIFORM versus BOX, all 54 are rejected: 48 favor REF and 6 favor BOX. Thus the headline counts are not an artifact of 54 unadjusted comparisons, but they also do not describe a uniform ordering. Table~\ref{tab:multiplicity} summarizes the family.
+For FACE-UNIFORM versus TA-UNIFORM, all 54 comparisons pass the adjusted threshold and all 54 differences favor FACE; the bootstrap resolution floor is $5\times10^{-4}$. For FACE-UNIFORM versus BOX, 53 of 54 pass: 45 favor FACE and 8 favor BOX. The remaining condition is Bank-T2 at $n=500,\varepsilon=0.25$, where the point estimate favors FACE by $0.0015$ but the paired interval includes zero. For REF-UNIFORM versus BOX, all 54 pass: 48 favor REF and 6 favor BOX. Thus the headline counts are not an artifact of reporting only unadjusted comparisons, but they also do not describe a uniform ordering. Table~\ref{tab:multiplicity} summarizes the family.
 
 \begin{table}
-\caption{Holm-adjusted multiplicity summary over the 54 conditions. ``Favor'' and ``oppose'' count rejected condition-level differences by sign; ``not rejected'' counts conditions whose Holm-adjusted $p$-value exceeds $0.05$. Holm controls the family-wise error rate under arbitrary dependence, but the 54 benchmark conditions are not independent replicates.}
+\caption{Holm-adjusted multiplicity summary over the 54 conditions. ``Favor'' and ``oppose'' count condition-level comparisons passing the adjusted $0.05$ threshold by sign; ``not rejected'' counts comparisons whose adjusted $p$-value exceeds $0.05$. The classifications are descriptive Monte Carlo results, not confirmatory tests over an external population of release problems.}
 \label{tab:multiplicity}
 \scriptsize
 \setlength{\tabcolsep}{2pt}
@@ -847,12 +845,12 @@ The results concern finite discrete domains, linear targets, replacement adjacen
 
 The six benchmark targets confound arity, direct workload inclusion, and identification status. Their width patterns provide no minimax result. Isolating identification status would require holding a target fixed while changing its workload. The facet experiment concerns projected target width, not feasible-polytope volume. The shared-release experiment measures whole identified-interval containment; the same-sample adaptive-reference experiment is exploratory and does not establish validity for same-sample direction selection. The sample-split check restores the stated independence condition, but uses equal pilot and certification sizes and treats the pilot as public; it is not a general private-pilot result. Optimizing a conservative radius need not optimize actual tail probabilities or expected clipped width.
 
-The application example does not validate stakeholder needs, threshold choices, decision consequences, or deployment utility. Remaining questions include robust reference selection, tighter directional calibration, rank-aware simultaneous regions, scalable optimization, and guarantees for same-sample adaptation. The runtime diagnostic also shows that offline conic selection is not automatically cheaper than one BOX projection at these small dimensions: median FACE selection took about $0.034$ seconds versus $0.0095$ seconds for the BOX LP, with repeated releases amortizing the offline cost. These questions are separate from the fixed-direction and simultaneous-workload guarantees established here.
+The application example does not validate stakeholder needs, threshold choices, decision consequences, or deployment utility. Remaining questions include robust reference selection, tighter directional calibration, rank-aware simultaneous regions, scalable optimization, and guarantees for same-sample adaptation. The runtime diagnostic also shows that offline conic selection is not automatically cheaper than one BOX projection at these small dimensions: in the saved diagnostic, median FACE selection took about $0.020$ seconds versus $0.0053$ seconds for the BOX LP, with repeated releases amortizing the offline cost. These timings are environment-specific and are not a scalability claim; they are separate from the fixed-direction and simultaneous-workload guarantees established here.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-We give finite-sample intervals for linear targets under finite-domain marginal releases, retaining the population identified interval while accounting for i.i.d. sampling and independent Laplace noise. BOX provides simultaneous coverage across targets; directional certificates require targets and directions independent of the certification release. FACE reduces width relative to the matched TA baseline in all 54 shared-release conditions, while the BOX comparison is mixed and scope-dependent: FACE wins 46/54 and REF 48/54, with all losses concentrated on Bank-T2. An independent pilot-reference check preserves whole-interval coverage in the evaluated 12-condition study. These results support a release-contract interpretation rather than a claim of universal dominance; same-sample adaptation, tighter rank-aware calibration, and scalability to larger domains remain open.
+We give finite-sample intervals for linear targets under finite-domain marginal releases, retaining the population identified interval while accounting for i.i.d. sampling and independent Laplace noise. BOX provides simultaneous coverage across targets; directional certificates require targets and directions independent of the certification release. FACE reduces width relative to the matched TA baseline in all 54 shared-release conditions, while the BOX comparison is mixed and scope-dependent: FACE wins 46/54 and REF 48/54, with all losses concentrated on Bank-T2. An independent pilot-reference check achieved full observed directional coverage in the evaluated 12-condition study. These results support a release-contract interpretation rather than a claim of universal dominance; same-sample adaptation, tighter rank-aware calibration, and scalability to larger domains remain open.
 
 \section*{Statements and Declarations}
 
@@ -878,58 +876,58 @@ This research did not receive any specific grant from funding agencies in the pu
 \section{Explicit Width Calculations}
 \label{app:witnesses}
 
-Evaluate Proposition~\ref{thm:no_dominance} at $\widetilde b=Ap^{\star}$. Set $\gamma=\log160$, $h=\sqrt{\gamma/4000}$, and
-\begin{align}
+The following are deterministic controlled calculations at the population workload, not additional benchmark simulations. They instantiate the specified radii and dual directions used in Proposition~\ref{thm:no_dominance}. Evaluate that proposition at $\widetilde b=Ap^{\star}$. Set $\gamma=\log160$, $h=\sqrt{\gamma/4000}$, and
+\begin{align*}
 B(k, s)&=\sqrt{\frac{\log(80k)}{4000}}-s\log\bigl(1-0.975^{1/k}\bigr),\\
 \Psi(s, a, q)&=s\left(\gamma a+\sqrt{\gamma^2a^2+4\gamma q}\right).
-\end{align}
+\end{align*}
 Here $B$ uses $n=2000$ and component budgets $0.025$; $\Psi$ uses endpoint budget $0.0125$, infinity norm $a$, and squared Euclidean norm $q$.
 
 \subsection*{First witness}
 In scope-by-cell order, the minimum-norm affine representation is
-\begin{equation}
+\begin{equation*}
 \lambda=\mu=\frac{1}{26}(17,-9,1,1,1,1,1,1,1,1),\qquad
 \nu=\eta=\frac{8}{26}.
-\end{equation}
+\end{equation*}
 It satisfies $A^\top\lambda+\nu\mathbf1=c$, $\operatorname{osc}(A^\top\lambda)=1$, $\|\lambda\|_\infty=17/26$, and $\|\lambda\|_2^2=189/338$. With $r=B(10,0.002)$, every value in BOX's interval $[1/2-r,1/2+r]$ is attained by a product distribution with a uniform second coordinate. Neither construction clips, so
-\begin{align}
+\begin{align*}
 W_{\rm TA}&=2\left[h+\Psi(0.002,17/26,189/338)\right]\approx0.103430,\\
 W_{\rm BOX}&=2B(10,0.002)\approx0.105680.
-\end{align}
+\end{align*}
 
 \subsection*{Second witness}
 Zero-cell probabilities $0.9$, $0.8$, and $0.7$ give sharp Fr\'echet intersection bounds $[0.4,0.7]$. For $r=B(6,0.003)$, choosing the marginal endpoints and attaining their Fr\'echet bounds gives the unclipped BOX interval $[0.4-3r,0.7+r]$. Thus
-\begin{equation}
+\begin{equation*}
 W_{\rm BOX}=0.3+4B(6,0.003)\approx0.522788.
-\end{equation}
+\end{equation*}
 The stated directions give the feasible structural bounds $\mathbf1\{X_2=0\}$ and $\sum_{j=0}^2\mathbf1\{X_j=0\}-2$, attaining $0.7$ and $0.4$. Their spans are 1 and 3; both multiplier vectors have infinity norm 1 and squared Euclidean norm 3. Hence
-\begin{equation}
+\begin{equation*}
 W_{\rm TA}=0.3+4h+2\Psi(0.003,1,3)\approx0.528786.
-\end{equation}
+\end{equation*}
 The alternative pair preserves these functions but has $\|\lambda'\|_2^2=1$ and $\|\mu'\|_2^2=3$, giving
-\begin{equation}
+\begin{equation*}
 W_{\rm TA}'=0.3+4h+\Psi(0.003,1,1)+\Psi(0.003,1,3)
 \approx0.521219.
-\end{equation}
+\end{equation*}
 Thus $W_{\rm TA}'<W_{\rm BOX}<W_{\rm TA}$ at the same population, reference, observation, and privacy scale. Both pairs are reference-optimal; they combine independently perturbed, redundant marginal coordinates differently.
 
 \section{Noise-Aware Conic Programs and Numerical Checks}
 \label{app:noise_socp}
 
 Let $h=\sqrt{\log(2/\alpha_{\rm samp, end})/(2n)}$ and $\gamma=\log(2/\alpha_{\rm priv, end})$, with endpoint budgets $\alpha_{\rm samp, end}=\alpha_{\rm samp}/2$ and $\alpha_{\rm priv, end}=\alpha_{\rm priv}/2$. The directional radius is
-\begin{equation}
+\begin{equation*}
 R(v)=h\operatorname{osc}(A^\top v)+s_{\rm priv}\!\left[\gamma\|v\|_\infty+\sqrt{\gamma^2\|v\|_\infty^2+4\gamma\|v\|_2^2}\right].
-\end{equation}
+\end{equation*}
 Introduce $a, t\ge0$ and $g_{\min}, g_{\max}$ satisfying
-\begin{align}
+\begin{align*}
 -a\mathbf1&\le v\le a\mathbf1,\\
 g_{\min}\mathbf1&\le A^\top v\le g_{\max}\mathbf1,\\
 \left\|\begin{pmatrix}\gamma a\\2\sqrt\gamma\, v\end{pmatrix}\right\|_2&\le t.
-\end{align}
+\end{align*}
 Minimize the linear epigraph objective
-\begin{equation}
+\begin{equation*}
 h(g_{\max}-g_{\min})+s_{\rm priv}(\gamma a+t)
-\end{equation}
+\end{equation*}
 subject to structural feasibility and the appropriate reference constraint. REF-TA adds its reference endpoint to the objective (negating the lower maximization). Constant targets use zero multipliers and exact constant offsets.
 
 For any direction $v$, the constraints imply $a\ge\|v\|_\infty$, $g_{\max}-g_{\min}\ge\operatorname{osc}(A^\top v)$, and $t\ge\sqrt{\gamma^2a^2+4\gamma\|v\|_2^2}$. Since $h$, $s_{\rm priv}$, and $\gamma$ are positive, minimizing the objective makes these epigraph bounds tight. Substitution therefore recovers exactly $R(v)$ in the optimization objective; the remaining structural and reference constraints are linear, yielding an SOCP.
@@ -937,10 +935,10 @@ For any direction $v$, the constraints imply $a\ge\|v\|_\infty$, $g_{\max}-g_{\m
 For FACE-TA we solve the reference primal LPs first. If $q_U$ is an optimal upper primal distribution, complementary slackness gives $A_x^\top\lambda+\nu=c_x$ wherever $(q_U)_x>0$; together with upper dual feasibility these equalities describe the reference-optimal face. The analogous lower equalities use $q_L$. This avoids a numerically ill-conditioned near-optimal scalar objective constraint. In the implementation, support uses threshold $10^{-12}$ and CLARABEL uses absolute/relative gap and feasibility tolerances $10^{-8}$. Only optimal statuses are accepted. Reference-face slack must pass an additional target-scale check (approximately $2.1\times10^{-7}$ for indicator targets).
 
 After solving, offsets are recomputed from the actual multiplier arrays and expanded by the scale-aware outward guard
-\begin{equation}
+\begin{equation*}
 5\times10^{-11}\max\{1,\|c\|_\infty,
 \|A^\top\lambda\|_\infty,\|A^\top\mu\|_\infty\}.
-\end{equation}
+\end{equation*}
 Radii and reference endpoints are recomputed independently. This is a floating-point feasibility repair, not a formal interval-arithmetic certificate. All added-study conic solves report optimal status; the maximum repaired structural violation and radius recomputation discrepancy are zero, and the largest FACE reference slack is $4.69\times10^{-10}$. The artifact records fitted directions, solver diagnostics, source hashes, package versions, trial endpoints, bootstrap comparisons, and successful-pair sensitivity analyses. Reference-centered nesting is checked numerically before simulation. These checks do not remove the independence requirement: selecting directions from the certification release or a reference estimated from the same observations needs a separate validity argument.
 
 \section{Dataset Coding and Workload Construction}

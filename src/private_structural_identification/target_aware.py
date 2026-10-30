@@ -176,15 +176,23 @@ def find_canonical_dual_directions(
     """
     A_arr = np.asarray(A, dtype=np.float64)
     c_arr = np.asarray(c, dtype=np.float64).ravel()
+    if A_arr.ndim != 2 or min(A_arr.shape) == 0:
+        raise ValueError("A must be a nonempty two-dimensional matrix.")
     k, d = A_arr.shape
 
     if len(c_arr) != d:
         raise ValueError(f"Functional dimension {len(c_arr)} does not match domain dimension {d}.")
+    if not np.isfinite(A_arr).all() or not np.isfinite(c_arr).all():
+        raise ValueError("A and c must contain only finite values.")
 
     if p_ref is None:
         p_ref = np.full(d, 1.0 / float(d), dtype=np.float64)
     else:
         p_ref = np.asarray(p_ref, dtype=np.float64).ravel()
+    if (p_ref.shape != (d,) or not np.isfinite(p_ref).all()
+            or np.any(p_ref < 0)
+            or not np.isclose(p_ref.sum(), 1.0, atol=1e-10, rtol=0)):
+        raise ValueError("p_ref must be a probability vector on the domain.")
 
     b_ref = A_arr @ p_ref
 
@@ -348,7 +356,20 @@ def target_aware_structural_certificate(
     P_arr = np.asarray(P, dtype=np.float64).ravel()
     A_arr = np.asarray(A, dtype=np.float64)
     c_arr = np.asarray(c, dtype=np.float64).ravel()
+    if A_arr.ndim != 2 or min(A_arr.shape) == 0:
+        raise ValueError("A must be a nonempty two-dimensional matrix.")
     k, d = A_arr.shape
+    if P_arr.shape != (d,) or not np.isfinite(P_arr).all() or np.any(P_arr < 0):
+        raise ValueError("P must be a finite nonnegative probability vector.")
+    if not np.isclose(P_arr.sum(), 1.0, atol=1e-10, rtol=0):
+        raise ValueError("P must sum to one.")
+    if c_arr.shape != (d,) or not np.isfinite(A_arr).all() or not np.isfinite(c_arr).all():
+        raise ValueError("A and c must be finite and dimensionally compatible.")
+    if privacy_accounting.sample_size != sample_size:
+        raise ValueError(
+            "sample_size must match privacy_accounting.sample_size so the "
+            "sampling and Laplace calibrations refer to the same release."
+        )
 
     true_s = float(np.dot(c_arr, P_arr))
 

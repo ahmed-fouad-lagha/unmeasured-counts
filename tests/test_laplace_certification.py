@@ -18,6 +18,7 @@ from private_structural_identification.laplace import (
     laplace_simultaneous_radius,
     laplace_structural_certificate,
 )
+from private_structural_identification.sampling import population_structural_certificate
 
 
 def test_laplace_privacy_accounting_sensitivity():
@@ -140,6 +141,18 @@ def test_laplace_structural_certificate_deterministic_and_theorem():
         assert cert.structural_covered
 
 
+def test_population_certificate_rejects_mismatched_sample_calibration():
+    domain = Domain([2, 2])
+    A = marginal_operator(domain, [(0,)])
+    P = np.full(domain.num_states, 0.25)
+    c = np.array([1.0, 0.0, 1.0, 0.0])
+    accounting = LaplacePrivacyAccounting(
+        epsilon=1.0, sample_size=999, num_scopes=1,
+    )
+    with pytest.raises(ValueError, match="sample_size"):
+        population_structural_certificate(A, P, c, 1000, accounting, domain=domain)
+
+
 def test_epsilon_infinity_numerical_recovery():
     """As epsilon -> infty (scale -> 0, radius -> 0), private bounds recover exact bounds."""
     domain = Domain([2, 2])
@@ -196,4 +209,3 @@ def test_laplace_certification_reproducibility():
         assert item["workload_coverage_rate"] >= 0.80
         # Structural coverage must be >= workload coverage
         assert item["structural_coverage_rate"] >= item["workload_coverage_rate"] - 1e-9
-

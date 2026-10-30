@@ -156,6 +156,27 @@ def test_directional_laplace_zero_vector():
     assert directional_laplace_radius(lam_zero, scale=0.1, alpha=0.025) == 0.0
 
 
+def test_canonical_directions_reject_invalid_reference():
+    domain = Domain([2, 2])
+    A = marginal_operator(domain, [(0,), (1,)])
+    c = np.array([1.0, 0.0, 0.0, 1.0])
+    with pytest.raises(ValueError, match="p_ref"):
+        find_canonical_dual_directions(A, c, p_ref=np.array([1.0, 0.0, 0.0, 1.0]))
+
+
+def test_certificate_rejects_mismatched_privacy_sample_size():
+    domain = Domain([2, 2])
+    P = np.array([0.4, 0.1, 0.2, 0.3])
+    c = np.array([1.0, 0.0, 0.0, 1.0])
+    A = marginal_operator(domain, [(0, 1)])
+    accounting = LaplacePrivacyAccounting(
+        epsilon=1.0, sample_size=999, num_scopes=1,
+        neighbor_definition="replacement",
+    )
+    with pytest.raises(ValueError, match="sample_size"):
+        target_aware_structural_certificate(A, P, c, 1000, accounting, domain=domain)
+
+
 def test_directional_laplace_empirical_tail_sanity():
     """Verify empirical tail probability is strictly <= nominal alpha for diverse vectors."""
     scale = 0.05
@@ -201,5 +222,3 @@ def test_target_aware_benchmark_reproducibility():
     for item in res["summary"]:
         assert item["box_coverage"] >= 0.90
         assert item["ta_coverage"] >= 0.90
-
-

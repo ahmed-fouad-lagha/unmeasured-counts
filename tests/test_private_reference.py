@@ -159,6 +159,22 @@ def test_private_reference_no_oracle_leakage(binary_domain):
     assert p_ref[0] < 0.05
 
 
+def test_private_reference_rejects_malformed_population_inputs(binary_domain):
+    A = marginal_operator(binary_domain, [(0, 1)])
+    c = np.zeros(binary_domain.num_states)
+    c[0] = 1.0
+    with pytest.raises(ValueError, match="P must sum"):
+        privately_adapted_structural_certificate(
+            A=A,
+            P=np.ones(binary_domain.num_states),
+            c=c,
+            domain=binary_domain,
+            sample_size=100,
+            epsilon=1.0,
+            rng=np.random.default_rng(1),
+        )
+
+
 def test_deterministic_reproducibility(binary_domain):
     """Test exact reproducibility under identical fixed RNG seeds."""
     A = marginal_operator(binary_domain, [(0, 1)])
@@ -308,4 +324,3 @@ def test_audit_credit_t2_reference_gap():
     # Documented values: uniform ~ 0.0395, oracle ~ 0.0000
     assert np.isclose(G_REF_unif, 0.0395333, atol=1e-4)
     assert np.isclose(G_REF_oracle, 0.0, atol=1e-6)
-
