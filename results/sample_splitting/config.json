@@ -1,0 +1,41 @@
+{
+  "design": "independent pilot split; pilot treated as public auxiliary information",
+  "replicates": 500,
+  "certification_sample_sizes": [
+    1000,
+    2000
+  ],
+  "pilot_sample_sizes": [
+    1000,
+    2000
+  ],
+  "epsilons": [
+    1.0
+  ],
+  "alpha_samp": 0.025,
+  "alpha_priv": 0.025,
+  "bootstrap_resamples": 1000,
+  "comparison_tolerance": 1e-07,
+  "seed_namespace": "sample-split-v1",
+  "methods": [
+    "BOX",
+    "FACE-UNIFORM",
+    "FACE-SPLIT",
+    "TA-SPLIT"
+  ],
+  "coverage_failure_convention": "flagged numerical/crossing failures count as noncoverage",
+  "python": "3.12.15",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "cvxpy": "1.9.3",
+  "clarabel": "0.11.1",
+  "source_sha256": {
+    "experiments/09_sample_splitting.py": "7b9bead09ea0dd99fb5e5553b5bec54fc2272364d39dea05f17f954004ad2a9f",
+    "src/private_structural_identification/noise_aware.py": "60c5559997bac08d5d678337766d2e92e602be428fb37524119dd9be260b7105",
+    "src/private_structural_identification/target_aware.py": "1a77879284567186f4a39da6446c19bf49a0149151d5e928e51bad9ba0c20711",
+    "src/private_structural_identification/private_reference.py": "592325f8d9f326a23fbcb3fdbe5aa55b20126164d1a471a856b5536f99daf1e4",
+    "src/private_structural_identification/real_data.py": "fc26444a50e8650506b1279562d83870367e5b9310f6c39ae7c63d58a569f2ef",
+    "src/private_structural_identification/seeding.py": "5d3ed4d45e24c98486b1bf6254e084c6ce7c3b89104c4c58edf340f1ba14e7f8",
+    "src/private_structural_identification/bounds.py": "675bea74d1b116ee1ffb900d11084f82a27a478a8d6bbf4531d34c56392a4ff8"
+  }
+}

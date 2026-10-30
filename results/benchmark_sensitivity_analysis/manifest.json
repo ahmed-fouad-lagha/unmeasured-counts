@@ -1,0 +1,20 @@
+{
+  "source": "frozen results/noise_aware_certification and real_data_benchmark artifacts",
+  "analysis_script_sha256": "a77e26de418192abcd28d427f6dc0ae4cc242833708cc1efa196c18da0aa5996",
+  "bootstrap_resamples": 2000,
+  "multiplicity_family": "54 conditions per method/comparator pair",
+  "summary_rows": 15,
+  "multiplicity_rows": 162,
+  "rank_rows": 3,
+  "runtime_rows": 6,
+  "radius_ratio": {
+    "alpha": 0.0125,
+    "exact_scalar_quantile": 4.382026634673881,
+    "bernstein_radius": 11.861784494782963,
+    "ratio": 2.706917479899284
+  },
+  "runtime_median_seconds": {
+    "face_selection": 0.01952550349960802,
+    "box_lp": 0.005287941996357404
+  }
+}
