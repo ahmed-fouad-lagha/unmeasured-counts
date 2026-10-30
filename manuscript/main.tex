@@ -999,12 +999,12 @@ On 27,000 saved releases, we evaluate 99 thresholds (37,422 method--condition--t
 
 Figure~\ref{fig:threshold_decisions} shows all 99 thresholds for the three unqueried targets. For a successful clipped interval $[L, U]\subseteq[0,1]$, exactly $1-(U-L)$ of thresholds uniform on $[0,1]$ are resolved, so this summary restates mean width. The threshold and cost choices have not been validated with stakeholders.
 
-\begin{figure*}[!ht]
+\begin{figure}[!ht]
 \centering
-\includegraphics[width=0.98\textwidth]{Fig4_threshold_decisions.pdf}
+\includegraphics[width=\columnwidth]{Fig4_threshold_decisions.pdf}
 \caption{Exploratory threshold-specific translation of saved intervals, $n=2000,\varepsilon=1$. Gray bands mark the exact population identified intervals. Uniform FACE and REF curves overlap at this setting. All 99 thresholds are shown, including unresolved regions; complete-grid rates and pointwise uncertainty bounds are in the artifact. Oracle curves remain diagnostic.}
 \label{fig:threshold_decisions}
-\end{figure*}
+\end{figure}
 
 The artifact reports pointwise two-sided Clopper--Pearson 95\% intervals \cite{clopper1934confidence} (500 releases). For Credit-T2 at $\tau=0.20$, the correct-decision intervals are $[0.9318,0.9706]$ for BOX, $[0.0278,0.0659]$ for the TA baseline, and $[0.9926,1]$ for FACE-UNIFORM. Zero errors still permits an upper error bound of $0.00735$; paired counts retain dependence among thresholds from each release.
 
