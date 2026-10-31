@@ -12,17 +12,18 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+
 import numpy as np
 
 from private_structural_identification.domains import Domain
-from private_structural_identification.workloads import (
-    evaluate_workload,
-    marginal_operator,
-)
 from private_structural_identification.laplace import (
     LaplacePrivacyAccounting,
     LaplaceWorkloadMechanism,
     laplace_structural_certificate,
+)
+from private_structural_identification.workloads import (
+    evaluate_workload,
+    marginal_operator,
 )
 
 

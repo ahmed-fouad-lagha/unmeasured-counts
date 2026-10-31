@@ -17,15 +17,16 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+
 import numpy as np
 
+from private_structural_identification.bounds import interval_structural_bounds
 from private_structural_identification.domains import Domain
+from private_structural_identification.uncertainty import IntervalWorkload
 from private_structural_identification.workloads import (
     evaluate_workload,
     marginal_operator,
 )
-from private_structural_identification.uncertainty import IntervalWorkload
-from private_structural_identification.bounds import interval_structural_bounds
 
 
 def run_benchmark() -> dict:

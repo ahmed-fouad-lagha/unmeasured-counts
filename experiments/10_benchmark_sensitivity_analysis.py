@@ -9,8 +9,8 @@ the saved trials and source matrices.  Outputs are written to
 
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 from pathlib import Path
 from time import perf_counter
 

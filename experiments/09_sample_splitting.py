@@ -22,8 +22,8 @@ import platform
 from pathlib import Path
 from time import perf_counter
 
-import cvxpy
 import clarabel
+import cvxpy
 import numpy as np
 import pandas as pd
 import scipy
@@ -184,8 +184,8 @@ def run(output_dir: Path, replicates: int, sample_sizes: tuple[int, ...]) -> Non
                     set_covered = ((low <= id_low + 1e-9) & (up >= id_up - 1e-9)
                                    & ~failures[method])
                     summaries.append({
-                        **dict(dataset=benchmark.name, target=target, n=n_cert,
-                               epsilon=epsilon), "method": method, "replicates": replicates,
+                        "dataset": benchmark.name, "target": target, "n": n_cert,
+                               "epsilon": epsilon, "method": method, "replicates": replicates,
                         "A_ID": id_up - id_low, "mean_width": float(np.mean(up - low)),
                         "median_width": float(np.median(up - low)),
                         "mean_raw_width": float(np.nanmean(raw_up - raw_low)),
@@ -208,8 +208,8 @@ def run(output_dir: Path, replicates: int, sample_sizes: tuple[int, ...]) -> Non
                         difference = widths[method] - widths[comparator]
                         means = difference[indices].mean(axis=1)
                         comparisons.append({
-                            **dict(dataset=benchmark.name, target=target, n=n_cert,
-                                   epsilon=epsilon), "method": method,
+                            "dataset": benchmark.name, "target": target, "n": n_cert,
+                                   "epsilon": epsilon, "method": method,
                             "comparator": comparator,
                             "mean_difference": float(difference.mean()),
                             "ci_lower": float(np.quantile(means, .025)),

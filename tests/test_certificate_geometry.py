@@ -16,12 +16,12 @@ from private_structural_identification.geometry import (
     decompose_certificate_widths,
     evaluate_exact_box_width,
 )
-from private_structural_identification.workloads import marginal_operator
-from private_structural_identification.target_aware import find_canonical_dual_directions
 from private_structural_identification.target_aware import (
     directional_laplace_radius,
     directional_sampling_radius,
+    find_canonical_dual_directions,
 )
+from private_structural_identification.workloads import marginal_operator
 
 
 def test_box_radius_respects_component_failure_budgets():
@@ -85,7 +85,6 @@ def binary_8state_domain():
 def test_point_id_affine_span_characterization(binary_4state_domain):
     """Test exact mathematical equivalence: A_ID == 0 iff c in rowspan([A; 1^T])."""
     domain = binary_4state_domain
-    d = domain.num_states
     A = marginal_operator(domain, [(0,)])  # k=2, measuring X1=0, X1=1
 
     # Target 1: Pr(X1=0) -> in span of A
@@ -118,7 +117,7 @@ def test_point_id_radius_fixed_scale_invariance(binary_8state_domain):
 
     # Workload 1: 1-way marginal of X1 (k1=2)
     A1 = marginal_operator(domain, [(0,)])
-    is_pt1, lam1, nu1, _ = check_exact_point_identification(A1, c)
+    is_pt1, lam1, _nu1, _ = check_exact_point_identification(A1, c)
     assert is_pt1 is True
 
     # Workload 2: 1-way marginals of X1, X2, X3 (k2=6)

@@ -34,7 +34,7 @@ Combined Target-Aware Certificate:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
+
 import numpy as np
 from scipy.optimize import linprog
 
@@ -199,7 +199,7 @@ def find_canonical_dual_directions(
     # Check for exact affine row span first: A^T lambda + nu 1 = c
     # Augmented matrix: [A^T, 1] [lambda; nu] = c
     M = np.column_stack([A_arr.T, np.ones(d)])
-    sol, residuals, rank, s = np.linalg.lstsq(M, c_arr, rcond=None)
+    sol, _residuals, _rank, _s = np.linalg.lstsq(M, c_arr, rcond=None)
     recon = M @ sol
     is_exact = bool(np.allclose(recon, c_arr, atol=1e-8))
 

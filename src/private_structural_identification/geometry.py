@@ -9,24 +9,23 @@ Theoretical foundation and exact computational tools comparing:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal, Sequence
-import numpy as np
-from scipy.optimize import linprog
+from typing import Any
 
-from private_structural_identification.domains import Domain
+import numpy as np
+
 from private_structural_identification.bounds import WorkloadPolytope, interval_structural_bounds
-from private_structural_identification.uncertainty import IntervalWorkload
+from private_structural_identification.domains import Domain
+from private_structural_identification.laplace import laplace_simultaneous_radius
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
     hoeffding_simultaneous_radius,
 )
-from private_structural_identification.laplace import laplace_simultaneous_radius
 from private_structural_identification.target_aware import (
-    DualDirectionPair,
     directional_laplace_radius,
     directional_sampling_radius,
     find_canonical_dual_directions,
 )
+from private_structural_identification.uncertainty import IntervalWorkload
 
 
 @dataclass(frozen=True)
@@ -85,7 +84,7 @@ def check_exact_point_identification(
     k, d = A_arr.shape
 
     M = np.column_stack([A_arr.T, np.ones(d)])
-    sol, residuals, rank, s = np.linalg.lstsq(M, c_arr, rcond=None)
+    sol, _residuals, _rank, _s = np.linalg.lstsq(M, c_arr, rcond=None)
     reconstruction = M @ sol
     r_span = float(np.max(np.abs(reconstruction - c_arr)))
 
@@ -216,7 +215,7 @@ def decompose_certificate_widths(
     A_arr = np.asarray(A, dtype=np.float64)
     P_arr = np.asarray(P_pop, dtype=np.float64).ravel()
     c_arr = np.asarray(c, dtype=np.float64).ravel()
-    k, d = A_arr.shape
+    k, _d = A_arr.shape
     b_pop = A_arr @ P_arr
 
     b_center = b_pop if b_noisy is None else np.asarray(b_noisy, dtype=np.float64).ravel()
@@ -228,7 +227,7 @@ def decompose_certificate_widths(
     A_ID = float(res_max.fun - res_min.fun)
 
     # 2. Check Point Identification
-    is_point_id, lam_pt, nu_pt, _ = check_exact_point_identification(A_arr, c_arr)
+    is_point_id, _lam_pt, _nu_pt, _ = check_exact_point_identification(A_arr, c_arr)
 
     # 3. Dual directions
     ref_vec = P_arr if p_ref is None else np.asarray(p_ref, dtype=np.float64).ravel()

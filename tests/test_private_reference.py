@@ -141,7 +141,6 @@ def test_structural_dispatch_public_decision(binary_domain):
 
 def test_private_reference_no_oracle_leakage(binary_domain):
     """Test that private reference relies strictly on empirical sample, not P_pop."""
-    d = binary_domain.num_states
     P_pop = np.array([0.5, 0.2, 0.1, 0.1, 0.05, 0.03, 0.01, 0.01])
     P_pop = P_pop / np.sum(P_pop)
 
@@ -219,10 +218,9 @@ def test_pa_ta_bounds_ordering_and_validity(binary_domain):
 def test_tiny_synthetic_coverage_monte_carlo(binary_domain):
     """Test empirical coverage on a small Monte Carlo trial (N=100)."""
     A = marginal_operator(binary_domain, [(0, 1), (1, 2)])
-    d = binary_domain.num_states
     P_true = np.array([0.3, 0.1, 0.1, 0.2, 0.05, 0.05, 0.1, 0.1])
     c = np.array([1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-    s_true = float(np.dot(c, P_true))
+    float(np.dot(c, P_true))
 
     covered_count = 0
     N = 100

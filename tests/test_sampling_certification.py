@@ -4,16 +4,15 @@ import numpy as np
 import pytest
 
 from private_structural_identification.domains import Domain
-from private_structural_identification.workloads import (
-    evaluate_workload,
-    marginal_operator,
-)
 from private_structural_identification.laplace import LaplacePrivacyAccounting
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
     hoeffding_simultaneous_radius,
     population_structural_certificate,
     sample_empirical_distribution,
+)
+from private_structural_identification.workloads import (
+    marginal_operator,
 )
 
 

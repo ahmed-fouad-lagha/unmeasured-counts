@@ -8,14 +8,15 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import itertools
 import json
 import platform
 from dataclasses import asdict
 from pathlib import Path
 from time import perf_counter
 
-import cvxpy
 import clarabel
+import cvxpy
 import numpy as np
 import pandas as pd
 import scipy
@@ -24,14 +25,19 @@ from private_structural_identification.bounds import WorkloadPolytope, interval_
 from private_structural_identification.laplace import laplace_simultaneous_radius
 from private_structural_identification.noise_aware import find_noise_aware_dual_directions
 from private_structural_identification.real_data import (
-    load_adult_benchmark, load_bank_benchmark, load_credit_benchmark,
+    load_adult_benchmark,
+    load_bank_benchmark,
+    load_credit_benchmark,
 )
 from private_structural_identification.sampling import (
-    hoeffding_simultaneous_radius, sample_empirical_distribution,
+    hoeffding_simultaneous_radius,
+    sample_empirical_distribution,
 )
 from private_structural_identification.seeding import stable_seed
 from private_structural_identification.target_aware import (
-    directional_laplace_radius, directional_sampling_radius, find_canonical_dual_directions,
+    directional_laplace_radius,
+    directional_sampling_radius,
+    find_canonical_dual_directions,
 )
 from private_structural_identification.uncertainty import IntervalWorkload
 
@@ -97,7 +103,7 @@ def run(output_dir: Path, grid: str, replicates: int) -> None:
             truth, c_min, c_max = float(c @ p), float(c.min()), float(c.max())
             for n in config["sample_sizes"]:
                 for epsilon in config["epsilons"]:
-                    condition = dict(dataset=benchmark.name, target=target, n=n, epsilon=epsilon)
+                    condition = {"dataset": benchmark.name, "target": target, "n": n, "epsilon": epsilon}
                     scale = 2 * benchmark.num_scopes / (n * epsilon)
                     r_box = (hoeffding_simultaneous_radius(k, n, .025)
                              + laplace_simultaneous_radius(scale, k, .025))
@@ -133,7 +139,7 @@ def run(output_dir: Path, grid: str, replicates: int) -> None:
                             reference_intervals.append((
                                 pair.mu_lower @ (A @ pref) + pair.eta_lower - r_low,
                                 pair.lambda_upper @ (A @ pref) + pair.nu_upper + r_up))
-                        for old, new in zip(reference_intervals, reference_intervals[1:]):
+                        for old, new in itertools.pairwise(reference_intervals):
                             if new[0] < old[0] - 1e-6 or new[1] > old[1] + 1e-6:
                                 raise RuntimeError("Reference-center nesting check failed.")
 

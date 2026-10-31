@@ -10,16 +10,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+
 import numpy as np
 import pandas as pd
 
-from private_structural_identification.domains import Domain
-from private_structural_identification.workloads import marginal_operator, evaluate_workload
 from private_structural_identification.bounds import (
     IntervalWorkload,
     interval_structural_bounds,
 )
+from private_structural_identification.domains import Domain
+from private_structural_identification.workloads import marginal_operator
 
 
 @dataclass(frozen=True)

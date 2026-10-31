@@ -12,8 +12,8 @@ from private_structural_identification.real_data import (
     load_bank_benchmark,
     load_credit_benchmark,
 )
-from private_structural_identification.workloads import marginal_operator
 from private_structural_identification.target_aware import find_canonical_dual_directions
+from private_structural_identification.workloads import marginal_operator
 
 
 def run_mechanism_audit():
@@ -63,7 +63,7 @@ def run_mechanism_audit():
             id_status = 'ALREADY_IDENTIFIED' if a_id <= 1e-10 else 'PARTIALLY_IDENTIFIED'
 
             # 1. Minimum residual in affine span
-            sol, residuals, rank, s = np.linalg.lstsq(M, c, rcond=None)
+            sol, _residuals, _rank, _s = np.linalg.lstsq(M, c, rcond=None)
             recon = M @ sol
             r_span = float(np.max(np.abs(recon - c)))
 
@@ -71,13 +71,11 @@ def run_mechanism_audit():
             c_dual_up = np.concatenate([b_pop, [1.0]])
             res_pop_up = linprog(c=c_dual_up, A_ub=-M, b_ub=-c, bounds=[(None, None)]*(k+1), method='highs')
             lam_pop_up = res_pop_up.x[:k]
-            nu_pop_up = res_pop_up.x[k]
-            u_pop = res_pop_up.fun
+            res_pop_up.x[k]
 
             res_pop_low = linprog(c=-c_dual_up, A_ub=M, b_ub=c, bounds=[(None, None)]*(k+1), method='highs')
             lam_pop_low = res_pop_low.x[:k]
-            eta_pop_low = res_pop_low.x[k]
-            l_pop = -res_pop_low.fun
+            res_pop_low.x[k]
 
             # 3. Evaluate candidate reference distributions
             ref_metrics = {}

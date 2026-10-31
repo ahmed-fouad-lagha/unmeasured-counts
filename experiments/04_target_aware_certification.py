@@ -10,29 +10,28 @@ import csv
 import json
 from pathlib import Path
 from typing import Any
+
 import numpy as np
 
+from private_structural_identification.bounds import interval_structural_bounds
 from private_structural_identification.domains import Domain
-from private_structural_identification.workloads import (
-    evaluate_workload,
-    marginal_operator,
-)
 from private_structural_identification.laplace import (
     LaplacePrivacyAccounting,
     laplace_simultaneous_radius,
 )
-from private_structural_identification.uncertainty import IntervalWorkload
-from private_structural_identification.bounds import interval_structural_bounds
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
     hoeffding_simultaneous_radius,
     sample_empirical_distribution,
 )
 from private_structural_identification.target_aware import (
-    find_canonical_dual_directions,
-    target_aware_structural_certificate,
-    directional_sampling_radius,
     directional_laplace_radius,
+    directional_sampling_radius,
+    find_canonical_dual_directions,
+)
+from private_structural_identification.uncertainty import IntervalWorkload
+from private_structural_identification.workloads import (
+    marginal_operator,
 )
 
 

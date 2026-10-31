@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -18,14 +17,12 @@ from private_structural_identification.geometry import (
     check_exact_point_identification,
     compute_point_id_directional_radius,
     compute_simultaneous_box_radius,
-    construct_controlled_multifacet_witness,
     decompose_certificate_widths,
     evaluate_exact_box_width,
 )
 from private_structural_identification.real_data import (
     load_adult_benchmark,
     load_bank_benchmark,
-    load_credit_benchmark,
 )
 from private_structural_identification.target_aware import find_canonical_dual_directions
 from private_structural_identification.workloads import marginal_operator
@@ -65,12 +62,12 @@ def run_point_id_dimension_scaling(output_dir: Path) -> pd.DataFrame:
         A_W = marginal_operator(domain, scopes)
         k = A_W.shape[0]
 
-        is_pt, lam, nu, r_span = check_exact_point_identification(A_W, c)
+        is_pt, lam, _nu, _r_span = check_exact_point_identification(A_W, c)
         assert is_pt is True
 
         # Mode 1: Fixed scale s_priv = 2 / (n * eps) = 0.001
         fixed_scale = 2.0 / float(n * eps)
-        r_samp_fix, r_priv_fix, r_dir_fix = compute_point_id_directional_radius(A_W, lam, n, fixed_scale)
+        _r_samp_fix, _r_priv_fix, r_dir_fix = compute_point_id_directional_radius(A_W, lam, n, fixed_scale)
         _, _, r_box_fix = compute_simultaneous_box_radius(k, n, fixed_scale)
 
         # Mode 2: Joint DP scale where sensitivity = 2*m / n

@@ -2,7 +2,9 @@ import numpy as np
 import pytest
 
 from private_structural_identification.decisions import (
-    binomial_interval, certify_thresholds, decision_outcomes,
+    binomial_interval,
+    certify_thresholds,
+    decision_outcomes,
 )
 
 

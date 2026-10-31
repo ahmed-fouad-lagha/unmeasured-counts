@@ -3,22 +3,22 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from private_structural_identification.domains import Domain
-from private_structural_identification.workloads import (
-    canonical_workload_scopes,
-    evaluate_workload,
-    marginal_operator,
-)
-from private_structural_identification.functionals import (
-    finite_group_integrity_functional,
-    state_indicator_functional,
-)
-from private_structural_identification.uncertainty import IntervalWorkload
 from private_structural_identification.bounds import (
     IntervalWorkloadPolytope,
     WorkloadPolytope,
     interval_structural_bounds,
     linear_structural_interval,
+)
+from private_structural_identification.domains import Domain
+from private_structural_identification.functionals import (
+    finite_group_integrity_functional,
+    state_indicator_functional,
+)
+from private_structural_identification.uncertainty import IntervalWorkload
+from private_structural_identification.workloads import (
+    canonical_workload_scopes,
+    evaluate_workload,
+    marginal_operator,
 )
 
 

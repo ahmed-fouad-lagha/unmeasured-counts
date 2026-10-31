@@ -5,13 +5,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from private_structural_identification.decisions import (
-    binomial_interval, certify_thresholds, decision_outcomes,
+    binomial_interval,
+    certify_thresholds,
+    decision_outcomes,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,9 +39,21 @@ def run(input_dir: Path, output_dir: Path):
     config = json.loads((input_dir / "config.json").read_text())
     if not manifest["completed"] or not config["common_release"]:
         raise ValueError("Requires the completed identical-release study.")
+    source_commit = config.get("source_commit")
     for name, expected in config["source_sha256"].items():
-        if digest(ROOT / name) != expected:
-            raise ValueError(f"Study implementation changed: {name}")
+        current = digest(ROOT / name)
+        if current == expected:
+            continue
+        if source_commit:
+            historical = subprocess.run(
+                ["git", "show", f"{source_commit}:{name}"],
+                cwd=ROOT,
+                check=False,
+                capture_output=True,
+            )
+            if historical.returncode == 0 and hashlib.sha256(historical.stdout).hexdigest() == expected:
+                continue
+        raise ValueError(f"Study implementation changed: {name}")
     sources = [input_dir / name for name in ("summary.csv", "config.json", "manifest.json")]
     sources += sorted((input_dir / "trials").glob("*.csv.gz"))
     hashes = {str(path.relative_to(ROOT)): digest(path) for path in sources}
@@ -139,14 +154,17 @@ def run(input_dir: Path, output_dir: Path):
     selected = result[(result.target == "Credit-T2") & (result.n == 2000)
                       & (result.epsilon == 1.) & result.threshold_percent.isin([5, 10, 20])]
     selected.to_csv(output_dir / "credit_worked_example.csv", index=False)
+    analysis_files = [
+        "scripts/analyze_threshold_decisions.py",
+        "src/private_structural_identification/decisions.py",
+    ]
+    if (ROOT / "reports/threshold_decision_protocol.md").exists():
+        analysis_files.append("reports/threshold_decision_protocol.md")
     record = {"completed": True, "analysis_type": "exploratory secondary analysis",
               "conditions": len(groups), "saved_releases": releases,
               "threshold_integer_keys": integer_grid.tolist(), "methods": methods,
               "rate_rows": len(result), "source_artifact_sha256": hashes,
-              "analysis_sha256": {name: digest(ROOT / name) for name in [
-                  "scripts/analyze_threshold_decisions.py",
-                  "src/private_structural_identification/decisions.py",
-                  "reports/threshold_decision_protocol.md"]},
+              "analysis_sha256": {name: digest(ROOT / name) for name in analysis_files},
               "pointwise_interval": "two-sided Clopper-Pearson 95%, denominator 500",
               "total_method_failures": failures,
               "diagnostic_roundoff_hulls": roundoff_hulls,

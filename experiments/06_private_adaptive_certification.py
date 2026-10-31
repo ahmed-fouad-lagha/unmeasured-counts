@@ -264,7 +264,7 @@ def run_real_data_benchmark(
             c_min = float(np.min(c))
             c_max = float(np.max(c))
 
-            is_point_id, r_span = check_point_identification_dispatch(A_W, c)
+            is_point_id, _r_span = check_point_identification_dispatch(A_W, c)
             id_status = "ALREADY_IDENTIFIED" if is_point_id else "PARTIALLY_IDENTIFIED"
 
             # Pre-compute Uniform and Oracle dual directions
@@ -586,8 +586,8 @@ def main():
     with open(output_dir / "config.json", "w") as f:
         json.dump(config, f, indent=2)
 
-    synth_summary = run_synthetic_mechanism_check(output_dir, n_reps=500)
-    benchmark_summary = run_real_data_benchmark(output_dir, n_reps=500)
+    run_synthetic_mechanism_check(output_dir, n_reps=500)
+    run_real_data_benchmark(output_dir, n_reps=500)
 
 
 if __name__ == "__main__":

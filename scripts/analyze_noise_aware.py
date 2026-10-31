@@ -11,11 +11,14 @@ import numpy as np
 import pandas as pd
 
 from private_structural_identification.real_data import (
-    load_adult_benchmark, load_bank_benchmark, load_credit_benchmark,
+    load_adult_benchmark,
+    load_bank_benchmark,
+    load_credit_benchmark,
 )
 from private_structural_identification.seeding import stable_seed
 from private_structural_identification.target_aware import (
-    directional_sampling_radius, directional_laplace_radius,
+    directional_laplace_radius,
+    directional_sampling_radius,
 )
 
 ROOT = Path(__file__).resolve().parents[1]

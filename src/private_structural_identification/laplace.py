@@ -64,15 +64,16 @@ Taking probabilities yields the result.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
+
 import numpy as np
 
-from private_structural_identification.domains import Domain
-from private_structural_identification.uncertainty import IntervalWorkload
 from private_structural_identification.bounds import (
     IntervalStructuralResult,
     interval_structural_bounds,
 )
+from private_structural_identification.domains import Domain
+from private_structural_identification.uncertainty import IntervalWorkload
 
 
 @dataclass(frozen=True)

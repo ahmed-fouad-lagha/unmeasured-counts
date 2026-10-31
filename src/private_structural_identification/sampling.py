@@ -52,19 +52,19 @@ A normalized linear query operator A_W in R^{k x d} defines the true population 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal
+
 import numpy as np
 
-from private_structural_identification.domains import Domain
-from private_structural_identification.uncertainty import IntervalWorkload
 from private_structural_identification.bounds import (
     IntervalStructuralResult,
     interval_structural_bounds,
 )
+from private_structural_identification.domains import Domain
 from private_structural_identification.laplace import (
     LaplacePrivacyAccounting,
     laplace_simultaneous_radius,
 )
+from private_structural_identification.uncertainty import IntervalWorkload
 
 
 def hoeffding_simultaneous_radius(

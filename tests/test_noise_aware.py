@@ -125,7 +125,7 @@ def test_positive_rescaling_preserves_radius_optimum():
 ])
 def test_invalid_inputs_are_rejected(kwargs):
     A, p, c = witness()
-    arguments = dict(A=A, c=c, sample_size=2000, scale_priv=.003, p_ref=p)
+    arguments = {"A": A, "c": c, "sample_size": 2000, "scale_priv": .003, "p_ref": p}
     arguments.update(kwargs)
     with pytest.raises(ValueError):
         find_noise_aware_dual_directions(**arguments)

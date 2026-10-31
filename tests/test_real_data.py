@@ -3,18 +3,13 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from private_structural_identification.laplace import LaplacePrivacyAccounting
 from private_structural_identification.real_data import (
     load_adult_benchmark,
     load_bank_benchmark,
     load_credit_benchmark,
 )
-from private_structural_identification.laplace import LaplacePrivacyAccounting
-from private_structural_identification.sampling import (
-    JointSamplingPrivacyBudget,
-    sample_empirical_distribution,
-)
 from private_structural_identification.target_aware import (
-    find_canonical_dual_directions,
     target_aware_structural_certificate,
 )
 

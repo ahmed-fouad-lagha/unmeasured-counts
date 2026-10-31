@@ -85,9 +85,9 @@ if you need to preserve the frozen submission artifact.
 
 `results/threshold_decisions/` contains the exploratory threshold-decision
 analysis of the saved shared-release intervals. Its complete grid, failure
-conventions, and interpretation limits are documented in
-[the protocol](reports/threshold_decision_protocol.md) and
-[the findings](reports/threshold_decision_findings.md).
+conventions, and interpretation limits are documented in the manuscript
+(Appendix \ref{app:threshold_decisions}) and tracked in
+`results/threshold_decisions/manifest.json`.
 
 To reproduce the analysis into a new empty output directory:
 

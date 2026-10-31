@@ -10,19 +10,15 @@ import csv
 import json
 from pathlib import Path
 from typing import Any
+
 import numpy as np
 
-from private_structural_identification.domains import Domain
-from private_structural_identification.workloads import (
-    evaluate_workload,
-    marginal_operator,
-)
 from private_structural_identification.bounds import (
     WorkloadPolytope,
-    linear_structural_interval,
     interval_structural_bounds,
+    linear_structural_interval,
 )
-from private_structural_identification.uncertainty import IntervalWorkload
+from private_structural_identification.domains import Domain
 from private_structural_identification.laplace import (
     LaplacePrivacyAccounting,
     laplace_simultaneous_radius,
@@ -30,8 +26,11 @@ from private_structural_identification.laplace import (
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
     hoeffding_simultaneous_radius,
-    population_structural_certificate,
     sample_empirical_distribution,
+)
+from private_structural_identification.uncertainty import IntervalWorkload
+from private_structural_identification.workloads import (
+    marginal_operator,
 )
 
 

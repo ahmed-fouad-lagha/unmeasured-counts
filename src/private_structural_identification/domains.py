@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from itertools import product
-from typing import Sequence
+
 import numpy as np
 
 
@@ -146,9 +147,7 @@ class Domain:
             return False
         if np.any(p < -tol):
             return False
-        if abs(float(np.sum(p)) - 1.0) > tol:
-            return False
-        return True
+        return not abs(float(np.sum(p)) - 1.0) > tol
 
     def uniform_pmf(self) -> np.ndarray:
         """Return the uniform probability distribution over the domain."""

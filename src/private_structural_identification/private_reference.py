@@ -29,12 +29,12 @@ Dispatch allocates rho_eff = 0, spending epsilon_ref = 0 and epsilon_cert = epsi
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
+
 import numpy as np
 
 from private_structural_identification.domains import Domain
-from private_structural_identification.laplace import LaplacePrivacyAccounting
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
     sample_empirical_distribution,
@@ -114,10 +114,10 @@ def check_point_identification_dispatch(
     """
     A_arr = np.asarray(A, dtype=np.float64)
     c_arr = np.asarray(c, dtype=np.float64).ravel()
-    k, d = A_arr.shape
+    _k, d = A_arr.shape
 
     M = np.column_stack([A_arr.T, np.ones(d)])
-    sol, residuals, rank, s = np.linalg.lstsq(M, c_arr, rcond=None)
+    sol, _residuals, _rank, _s = np.linalg.lstsq(M, c_arr, rcond=None)
     recon = M @ sol
     r_span = float(np.max(np.abs(recon - c_arr)))
     is_point_id = bool(r_span <= tol)

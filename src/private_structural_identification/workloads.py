@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from itertools import combinations, product
-from typing import Sequence
+
 import numpy as np
 
 from private_structural_identification.domains import Domain

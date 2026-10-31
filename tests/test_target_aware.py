@@ -5,16 +5,16 @@ import pytest
 from scipy.optimize import linprog
 
 from private_structural_identification.domains import Domain
-from private_structural_identification.workloads import (
-    evaluate_workload,
-    marginal_operator,
-)
 from private_structural_identification.laplace import LaplacePrivacyAccounting
 from private_structural_identification.target_aware import (
     directional_laplace_radius,
     directional_sampling_radius,
     find_canonical_dual_directions,
     target_aware_structural_certificate,
+)
+from private_structural_identification.workloads import (
+    evaluate_workload,
+    marginal_operator,
 )
 
 

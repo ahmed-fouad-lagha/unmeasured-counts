@@ -3,15 +3,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from private_structural_identification.domains import Domain
-from private_structural_identification.workloads import (
-    evaluate_workload,
-    marginal_operator,
-)
 from private_structural_identification.bounds import (
     WorkloadPolytope,
     linear_structural_interval,
 )
+from private_structural_identification.domains import Domain
 from private_structural_identification.laplace import (
     LaplacePrivacyAccounting,
     LaplaceWorkloadMechanism,
@@ -19,6 +15,10 @@ from private_structural_identification.laplace import (
     laplace_structural_certificate,
 )
 from private_structural_identification.sampling import population_structural_certificate
+from private_structural_identification.workloads import (
+    evaluate_workload,
+    marginal_operator,
+)
 
 
 def test_laplace_privacy_accounting_sensitivity():
