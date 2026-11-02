@@ -15,9 +15,6 @@ marginal table exactly once. Thus, the L1 sensitivity of count marginals is:
 For normalized frequency marginals (dividing by sample size n):
     Delta_1(freq) = 2 * M / n
 
-Under the add/remove neighboring relation:
-    Delta_1(freq) = M / n
-
 For privacy budget epsilon > 0, the Laplace mechanism adds independent noise:
     Z_j ~ Laplace(0, s) where s = Delta_1 / epsilon
 yielding released measurements:
@@ -89,13 +86,14 @@ class LaplacePrivacyAccounting:
     num_scopes:
         Number of distinct marginal query scopes M >= 1.
     neighbor_definition:
-        Neighboring relation: 'replacement' (swap) or 'add_remove'.
+        Neighboring relation. Only 'replacement' (swap) is supported because
+        this mechanism releases fixed-size normalized frequencies.
     """
 
     epsilon: float
     sample_size: int
     num_scopes: int
-    neighbor_definition: Literal["replacement", "add_remove"] = "replacement"
+    neighbor_definition: Literal["replacement"] = "replacement"
 
     def __post_init__(self) -> None:
         if self.epsilon <= 0:
@@ -104,20 +102,17 @@ class LaplacePrivacyAccounting:
             raise ValueError(f"Sample size n must be >= 1, got {self.sample_size}.")
         if self.num_scopes < 1:
             raise ValueError(f"Number of scopes must be >= 1, got {self.num_scopes}.")
-        if self.neighbor_definition not in ("replacement", "add_remove"):
+        if self.neighbor_definition != "replacement":
             raise ValueError(
-                f"Unknown neighbor definition '{self.neighbor_definition}', expected 'replacement' or 'add_remove'."
+                "Only replacement adjacency is supported for fixed-size normalized "
+                f"frequency releases, got '{self.neighbor_definition}'."
             )
 
     @property
     def l1_sensitivity(self) -> float:
         """Total L1 sensitivity of normalized frequency workload."""
-        if self.neighbor_definition == "replacement":
-            # Changing 1 record changes 1 positive and 1 negative count per marginal table
-            return (2.0 * self.num_scopes) / float(self.sample_size)
-        else:
-            # Adding or removing 1 record changes at most 1 count per marginal table
-            return float(self.num_scopes) / float(self.sample_size)
+        # Changing 1 record changes 1 positive and 1 negative count per marginal table.
+        return (2.0 * self.num_scopes) / float(self.sample_size)
 
     @property
     def scale(self) -> float:

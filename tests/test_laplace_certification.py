@@ -29,12 +29,11 @@ def test_laplace_privacy_accounting_sensitivity():
     assert acc_rep.l1_sensitivity == pytest.approx(6.0 / 1000.0)
     assert acc_rep.scale == pytest.approx(0.006 / 1.0)
 
-    # Add/remove neighbor model: Delta_1 = M / n
-    acc_add = LaplacePrivacyAccounting(
-        epsilon=2.0, sample_size=2000, num_scopes=4, neighbor_definition="add_remove"
-    )
-    assert acc_add.l1_sensitivity == pytest.approx(4.0 / 2000.0)
-    assert acc_add.scale == pytest.approx(0.002 / 2.0)
+    # Fixed-size normalized releases do not support add/remove adjacency.
+    with pytest.raises(ValueError, match="Only replacement adjacency"):
+        LaplacePrivacyAccounting(
+            epsilon=2.0, sample_size=2000, num_scopes=4, neighbor_definition="add_remove"
+        )
 
     # Validation
     with pytest.raises(ValueError):

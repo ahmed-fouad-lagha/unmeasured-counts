@@ -71,6 +71,21 @@ def test_sample_empirical_distribution():
     np.testing.assert_allclose(P_hat, P, atol=0.02)
 
 
+@pytest.mark.parametrize(
+    "P, n",
+    [
+        (np.array([0.4, 0.1]), 100),
+        (np.array([0.4, -0.1, 0.7]), 100),
+        (np.array([0.4, np.nan, 0.6]), 100),
+        (np.array([0.4, 0.6]), 0),
+        (np.array([0.4, 0.6]), True),
+    ],
+)
+def test_sample_empirical_distribution_rejects_invalid_inputs(P, n):
+    with pytest.raises(ValueError):
+        sample_empirical_distribution(P, n=n)
+
+
 def test_population_structural_certificate_theorem():
     domain = Domain([2, 2], variable_names=["X", "Y"])
     P = np.array([0.4, 0.1, 0.2, 0.3])
@@ -131,4 +146,3 @@ def test_sampling_privacy_certification_reproducibility():
         assert item["population_structural_coverage"] >= item["population_workload_coverage"] - 1e-9
         # Decomposition relationship: A_ID <= A_ID_SAMP <= A_ID_SAMP_DP (up to sample noise)
         assert item["A_ID"] <= item["A_ID_SAMP"] + 1e-5
-

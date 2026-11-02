@@ -141,7 +141,19 @@ def sample_empirical_distribution(
     rng: np.random.Generator | None = None,
 ) -> np.ndarray:
     """Draw an empirical distribution P_hat_n from population PMF P with sample size n."""
-    P_arr = np.asarray(P, dtype=np.float64).ravel()
+    if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or n < 1:
+        raise ValueError(f"n must be a positive integer, got {n}.")
+
+    P_arr = np.asarray(P, dtype=np.float64)
+    if (
+        P_arr.ndim != 1
+        or P_arr.size == 0
+        or not np.isfinite(P_arr).all()
+        or np.any(P_arr < 0)
+        or not np.isclose(P_arr.sum(), 1.0, atol=1e-12, rtol=0)
+    ):
+        raise ValueError("P must be a nonempty finite probability vector summing to one.")
+
     generator = rng if rng is not None else np.random.default_rng()
     # Draw multinomial counts
     counts = generator.multinomial(n, P_arr)

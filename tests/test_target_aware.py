@@ -7,6 +7,7 @@ from scipy.optimize import linprog
 from private_structural_identification.domains import Domain
 from private_structural_identification.laplace import LaplacePrivacyAccounting
 from private_structural_identification.target_aware import (
+    DualDirectionPair,
     directional_laplace_radius,
     directional_sampling_radius,
     find_canonical_dual_directions,
@@ -175,6 +176,26 @@ def test_certificate_rejects_mismatched_privacy_sample_size():
     )
     with pytest.raises(ValueError, match="sample_size"):
         target_aware_structural_certificate(A, P, c, 1000, accounting, domain=domain)
+
+
+def test_certificate_rejects_infeasible_custom_dual_pair():
+    domain = Domain([2, 2])
+    P = np.array([0.4, 0.1, 0.2, 0.3])
+    c = np.array([1.0, 0.0, 0.0, 1.0])
+    A = marginal_operator(domain, [(0, 1)])
+    accounting = LaplacePrivacyAccounting(epsilon=1.0, sample_size=1000, num_scopes=1)
+    pair = DualDirectionPair(
+        lambda_upper=np.zeros(A.shape[0]),
+        nu_upper=-1.0,
+        mu_lower=np.zeros(A.shape[0]),
+        eta_lower=2.0,
+        is_exact_identification=False,
+    )
+
+    with pytest.raises(ValueError, match="not dual feasible"):
+        target_aware_structural_certificate(
+            A, P, c, 1000, accounting, dual_pair=pair, domain=domain
+        )
 
 
 def test_directional_laplace_empirical_tail_sanity():

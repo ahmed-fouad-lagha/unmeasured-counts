@@ -313,6 +313,39 @@ class TargetAwareCertificationResult:
     endpoint_intersection_empty: bool = False
 
 
+def _validate_dual_pair(
+    dual_pair: DualDirectionPair,
+    A: np.ndarray,
+    c: np.ndarray,
+    tol: float,
+) -> None:
+    """Validate the feasibility assumptions required by directional coverage."""
+    if not isinstance(dual_pair, DualDirectionPair):
+        raise TypeError(
+            "dual_pair must be a DualDirectionPair with feasible upper and lower certificates."
+        )
+
+    k, _ = A.shape
+    upper = np.asarray(dual_pair.lambda_upper, dtype=np.float64)
+    lower = np.asarray(dual_pair.mu_lower, dtype=np.float64)
+    if (
+        upper.shape != (k,)
+        or lower.shape != (k,)
+        or not np.isfinite(upper).all()
+        or not np.isfinite(lower).all()
+        or not np.isfinite(dual_pair.nu_upper)
+        or not np.isfinite(dual_pair.eta_lower)
+    ):
+        raise ValueError("Dual directions and offsets must be finite with one multiplier per query.")
+
+    upper_slack = A.T @ upper + dual_pair.nu_upper - c
+    lower_slack = c - (A.T @ lower + dual_pair.eta_lower)
+    if np.min(upper_slack) < -tol or np.min(lower_slack) < -tol:
+        raise ValueError(
+            "dual_pair is not dual feasible for the supplied A and c within the requested tolerance."
+        )
+
+
 def target_aware_structural_certificate(
     A: np.ndarray,
     P: np.ndarray,
@@ -376,6 +409,7 @@ def target_aware_structural_certificate(
     # 1. Obtain non-adaptive dual directions
     if dual_pair is None:
         dual_pair = find_canonical_dual_directions(A=A_arr, c=c_arr, domain=domain)
+    _validate_dual_pair(dual_pair, A_arr, c_arr, tol)
 
     # 2. Draw sample and private release
     generator = rng if rng is not None else np.random.default_rng()
