@@ -25,7 +25,7 @@ pip install -e ".[dev]"
 
 ## Reproducing saved analyses without experiments
 
-The repository includes the frozen result artifacts used by the manuscript.
+The repository includes the frozen result artifacts.
 The following commands consume those artifacts and do not simulate data, draw
 privacy noise, refit directions, or rerun the benchmark.
 
@@ -101,6 +101,21 @@ extra):
 
 This writes only `figures/threshold_decisions.pdf`. The manuscript remains a
 separate artifact; its PDF assets are copied manually, never by analysis code.
+
+## Benchmark sensitivity analysis
+
+The frozen shared-release results can be audited without rerunning the
+simulation:
+
+```bash
+.venv/bin/python experiments/10_benchmark_sensitivity_analysis.py
+```
+
+In addition to stratified and multiplicity-adjusted comparisons, this derives
+deterministic numerical Laplace-sum quantiles for the saved FACE and REF
+directions. The calibration output is diagnostic: it quantifies the
+conservatism of the Bernstein radius and does not replace the valid
+finite-sample radius used by the certificates.
 
 ## Expensive experiments (run only deliberately)
 

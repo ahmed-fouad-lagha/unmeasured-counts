@@ -16,6 +16,8 @@ from time import perf_counter
 
 import numpy as np
 import pandas as pd
+from scipy.integrate import quad
+from scipy.optimize import brentq
 
 from private_structural_identification.bounds import interval_structural_bounds
 from private_structural_identification.laplace import laplace_simultaneous_radius
@@ -112,6 +114,68 @@ def rank_diagnostics() -> pd.DataFrame:
     return frame
 
 
+def _laplace_sum_cdf(x: float, weights: np.ndarray) -> float:
+    """Evaluate the CDF of a symmetric weighted sum of unit Laplace variables."""
+    if x <= 0:
+        return 0.5
+    weights = np.abs(np.asarray(weights, dtype=float))
+    weights = weights[weights > 1e-14]
+    if weights.size == 0:
+        return 1.0
+
+    def integrand(u: float) -> float:
+        if u == 0:
+            return 1.0
+        characteristic = np.prod(1.0 / (1.0 + (weights * u / x) ** 2))
+        return float(characteristic / u)
+
+    # Gil--Pelaez inversion after u=t*x removes the singularity at zero.
+    # QUADPACK's oscillatory rule avoids simulation and remains stable in the
+    # far tail of the characteristic function.
+    integral, _ = quad(
+        integrand,
+        0.0,
+        np.inf,
+        weight="sin",
+        wvar=1.0,
+        epsabs=2e-9,
+        epsrel=2e-9,
+        limit=500,
+    )
+    return float(0.5 + integral / np.pi)
+
+
+def exact_laplace_sum_quantile(
+    direction: np.ndarray, scale: float, alpha: float
+) -> float:
+    """Compute a two-sided numerical quantile for a weighted Laplace sum."""
+    weights = np.abs(np.asarray(direction, dtype=float).ravel()) * scale
+    if not 0.0 < alpha < 1.0 or scale <= 0:
+        raise ValueError("scale must be positive and alpha must be in (0, 1).")
+    if np.max(weights, initial=0.0) == 0:
+        return 0.0
+    target = 1.0 - alpha / 2.0
+    upper = float(
+        scale
+        * (
+            np.log(2.0 / alpha) * np.max(np.abs(direction))
+            + np.sqrt(
+                np.log(2.0 / alpha) ** 2 * np.max(np.abs(direction)) ** 2
+                + 4.0 * np.log(2.0 / alpha) * np.sum(np.asarray(direction) ** 2)
+            )
+        )
+    )
+    return float(
+        brentq(
+            lambda x: _laplace_sum_cdf(x, weights) - target,
+            0.0,
+            max(upper, scale),
+            xtol=1e-8,
+            rtol=1e-10,
+        )
+    )
+
+
 def radius_ratio(alpha: float = .0125) -> dict[str, float]:
     """Exact scalar Laplace quantile versus the Bernstein directional radius."""
     gamma = float(np.log(2 / alpha))
@@ -119,6 +183,42 @@ def radius_ratio(alpha: float = .0125) -> dict[str, float]:
     bernstein = gamma + float(np.sqrt(gamma ** 2 + 4 * gamma))
     return {"alpha": alpha, "exact_scalar_quantile": exact,
             "bernstein_radius": bernstein, "ratio": bernstein / exact}
+
+
+def directional_calibration(alpha: float = .0125) -> pd.DataFrame:
+    """Compare exact and Bernstein privacy radii on benchmark-selected directions."""
+    rows = []
+    for loader in (load_adult_benchmark, load_bank_benchmark, load_credit_benchmark):
+        benchmark = loader()
+        scale = 2 * benchmark.num_scopes / (2000 * 1.0)
+        uniform = np.full(len(benchmark.P_pop), 1 / len(benchmark.P_pop))
+        for target, c in benchmark.target_vectors.items():
+            for selection in ("reference_optimal", "reference_radius"):
+                selected = find_noise_aware_dual_directions(
+                    benchmark.A_workload,
+                    c,
+                    2000,
+                    scale,
+                    uniform,
+                    selection=selection,
+                )
+                for endpoint, direction, bernstein in (
+                    ("upper", selected.dual_pair.lambda_upper, selected.radius_upper),
+                    ("lower", selected.dual_pair.mu_lower, selected.radius_lower),
+                ):
+                    exact = exact_laplace_sum_quantile(direction, scale, alpha)
+                    rows.append({
+                        "dataset": benchmark.name,
+                        "target": target,
+                        "selection": selection,
+                        "endpoint": endpoint,
+                        "bernstein_radius": float(bernstein),
+                        "exact_radius": exact,
+                        "bernstein_to_exact": float(bernstein / exact) if exact else 1.0,
+                    })
+    frame = pd.DataFrame(rows)
+    frame.to_csv(OUT / "directional_calibration.csv", index=False)
+    return frame
 
 
 def runtime() -> pd.DataFrame:
@@ -162,7 +262,9 @@ def main() -> None:
     multiplicity_frame = multiplicity()
     rank_frame = rank_diagnostics()
     ratio = radius_ratio()
+    calibration_frame = directional_calibration()
     runtime_frame = runtime()
+    nonzero_calibration = calibration_frame[calibration_frame.exact_radius > 1e-6]
     (OUT / "radius_calibration.json").write_text(json.dumps(ratio, indent=2) + "\n")
     manifest = {
         "source": "frozen results/noise_aware_certification and real_data_benchmark artifacts",
@@ -174,6 +276,17 @@ def main() -> None:
         "rank_rows": len(rank_frame),
         "runtime_rows": len(runtime_frame),
         "radius_ratio": ratio,
+        "directional_calibration_rows": len(calibration_frame),
+        "directional_calibration_nonzero_rows": len(nonzero_calibration),
+        "directional_calibration_min_ratio": float(
+            nonzero_calibration.bernstein_to_exact.min()
+        ),
+        "directional_calibration_max_ratio": float(
+            nonzero_calibration.bernstein_to_exact.max()
+        ),
+        "directional_calibration_mean_ratio": float(
+            nonzero_calibration.bernstein_to_exact.mean()
+        ),
         "runtime_median_seconds": {
             "face_selection": float(runtime_frame.face_selection_seconds.median()),
             "box_lp": float(runtime_frame.box_lp_seconds.median()),
