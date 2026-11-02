@@ -21,16 +21,7 @@ pip install -e ".[dev]"
 .venv/bin/python -m pytest -q
 ```
 
-## Rebuilding the manuscript
 
-The manuscript build uses the saved figures and does not run experiments:
-
-```bash
-cd manuscript
-latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
-```
-
-The output is `manuscript/main.pdf`.
 
 ## Reproducing saved analyses without experiments
 
