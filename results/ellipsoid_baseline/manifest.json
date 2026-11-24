@@ -1,0 +1,30 @@
+{
+  "completed": true,
+  "conditions_per_mechanism": 54,
+  "releases": 54000,
+  "saved_box_reproduced_on_every_release": true,
+  "elapsed_seconds": 840.2892405900056,
+  "minimum_point_coverage": {
+    "gaussian": 0.998,
+    "laplace": 0.966
+  },
+  "minimum_identified_set_coverage": {
+    "gaussian": 0.654,
+    "laplace": 0.966
+  },
+  "total_failures": {
+    "gaussian": 1,
+    "laplace": 194
+  },
+  "source_commit": "59337cbb6da2fa862a92a3ea3c1a02b7d8409f87",
+  "source_sha256": {
+    "experiments/14_ellipsoid_baseline.py": "7ec906e2db3f8fa09c55a0859a2ddfa303afb9dc4a66417cccd89ee573920162",
+    "experiments/study_tools.py": "5b02522de47ea248617bea13364bb4ddc077ad9ba5fd039edb606ffd640bdaad",
+    "src/private_structural_identification/bounds.py": "6f8d331baafd92d63211b44d08aa082d006d323d97fb4b90b898c234fe05f636",
+    "src/private_structural_identification/sampling.py": "bbe948a33d097c0a829ba5ec915d02d28be1712861ae61ad9267567863ad5b95",
+    "src/private_structural_identification/uncertainty.py": "defa17e7a5596628899cf5197c4330e0db8adece481534cefe76a7de99f734bc",
+    "src/private_structural_identification/gaussian.py": "e4925ee6f50f41650a6ccaca52a851d8e13f70020570c1d46a71e04e17e6af28",
+    "src/private_structural_identification/real_data.py": "1f6fb7cae286a71b690e39ff857aee2872cfd13e1b4df66c05de519d57c3ee05",
+    "src/private_structural_identification/seeding.py": "5d3ed4d45e24c98486b1bf6254e084c6ce7c3b89104c4c58edf340f1ba14e7f8"
+  }
+}

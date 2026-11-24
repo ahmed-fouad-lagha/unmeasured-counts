@@ -172,6 +172,23 @@ It regenerates the Laplace and Gaussian releases, stops unless each
 reproduces the saved BOX interval exactly, compares with the saved BOX,
 BOX-CP, and FACE-UNIFORM-KL trials, and takes about 25 minutes.
 
+## Asymptotic ellipsoid baseline
+
+`results/ellipsoid_baseline/` evaluates ELLIPSOID, the chi-square ellipsoid
+with a plug-in covariance projected onto the target by SOCP (simultaneous strict
+bounds; Stanley, Patil and Kuusela, 2022), on both release studies. Its coverage
+is asymptotic, not finite-sample; infeasible ellipsoids count as noncoverage with
+full-range width, as for BOX.
+
+```bash
+OMP_NUM_THREADS=1 .venv/bin/python experiments/14_ellipsoid_baseline.py --workers 8 --output-dir /tmp/ellipsoid-baseline-check
+```
+
+It regenerates the Laplace and Gaussian releases, stops unless each reproduces
+the saved BOX interval exactly, and compares with the saved BOX, BOX-CP,
+FACE-UNIFORM-KL, and FACE-UNION-KL trials. With 8 workers it takes about
+fifteen minutes; results do not depend on the worker count.
+
 ## Expensive experiments (run only deliberately)
 
 These commands regenerate Monte Carlo studies and are not needed to validate
@@ -209,6 +226,7 @@ commit at which every recorded hash matches.
 | `results/shared_release_extensions/` | `experiments/11_shared_release_extensions.py` | `ac6a093` (also stored as `source_commit`) |
 | `results/gaussian_releases/` | `experiments/12_gaussian_releases.py` | `ac4c26d` (also stored as `source_commit`) |
 | `results/reference_adaptation/` | `experiments/13_reference_adaptation.py` | `b4c93c9` (also stored as `source_commit`) |
+| `results/ellipsoid_baseline/` | `experiments/14_ellipsoid_baseline.py` | `59337cb` (also stored as `source_commit`) |
 
 Notes:
 
