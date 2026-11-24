@@ -166,7 +166,7 @@ commit at which every recorded hash matches.
 | `results/noise_aware_certification/` | `experiments/08_noise_aware_certification.py` | `a9f5fb9` (also stored as `source_commit`) |
 | `results/sample_splitting/` | `experiments/09_sample_splitting.py` | `f9135a6` |
 | `results/threshold_decisions/` | `scripts/analyze_threshold_decisions.py` | `a9f5fb9` |
-| `results/benchmark_sensitivity_analysis/` | `experiments/10_benchmark_sensitivity_analysis.py` | `3c79020` |
+| `results/benchmark_sensitivity_analysis/` | `experiments/10_benchmark_sensitivity_analysis.py` | `cdf8498` |
 | `results/external_baselines/` | `experiments/11_external_baselines.py` | `21e20b0` (also stored as `source_commit`) |
 
 Notes:
