@@ -6,6 +6,7 @@ import pytest
 pytest.importorskip("cvxpy")
 
 from private_structural_identification.domains import Domain
+from private_structural_identification.gaussian import directional_gaussian_radius
 from private_structural_identification.noise_aware import find_noise_aware_dual_directions
 from private_structural_identification.target_aware import (
     directional_laplace_radius,
@@ -129,3 +130,40 @@ def test_invalid_inputs_are_rejected(kwargs):
     arguments.update(kwargs)
     with pytest.raises(ValueError):
         find_noise_aware_dual_directions(**arguments)
+
+
+@pytest.mark.parametrize("selection", ["reference_optimal", "reference_radius"])
+def test_gaussian_selection_reports_exact_gaussian_radius(selection):
+    A, p, c = witness()
+    n, sigma, alpha_s, alpha_p = 2000, 0.003, 0.0125, 0.0125
+    result = find_noise_aware_dual_directions(A, c, n, sigma, p, selection=selection, noise="gaussian")
+    for v, radius in ((result.dual_pair.lambda_upper, result.radius_upper),
+                      (result.dual_pair.mu_lower, result.radius_lower)):
+        expected = (directional_sampling_radius(A, v, n, alpha_s)
+                    + directional_gaussian_radius(v, sigma, alpha_p / 2))
+        assert radius == pytest.approx(expected, rel=1e-12)
+    # Returned certificates remain dual feasible.
+    assert np.all(A.T @ result.dual_pair.lambda_upper + result.dual_pair.nu_upper >= c - 1e-12)
+    assert np.all(A.T @ result.dual_pair.mu_lower + result.dual_pair.eta_lower <= c + 1e-12)
+
+
+def test_gaussian_selection_is_optimal_for_its_own_radius():
+    A, p, c = witness()
+    n, sigma = 2000, 0.003
+    gaussian = find_noise_aware_dual_directions(A, c, n, sigma, p, noise="gaussian")
+    laplace = find_noise_aware_dual_directions(A, c, n, sigma, p, noise="laplace")
+
+    def gaussian_radius(v):
+        return directional_sampling_radius(A, v, n, 0.0125) + directional_gaussian_radius(v, sigma, 0.00625)
+
+    # Both lie on the same reference-optimal face; the Gaussian selector cannot
+    # do worse on the Gaussian radius than the Laplace-selected direction.
+    for g_vec, l_vec in ((gaussian.dual_pair.lambda_upper, laplace.dual_pair.lambda_upper),
+                         (gaussian.dual_pair.mu_lower, laplace.dual_pair.mu_lower)):
+        assert gaussian_radius(g_vec) <= gaussian_radius(l_vec) + 1e-7
+
+
+def test_selection_rejects_unknown_noise():
+    A, p, c = witness()
+    with pytest.raises(ValueError):
+        find_noise_aware_dual_directions(A, c, 2000, 0.003, p, noise="poisson")

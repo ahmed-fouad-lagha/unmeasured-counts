@@ -18,8 +18,10 @@ from typing import Literal
 
 import numpy as np
 from scipy.optimize import linprog
+from scipy.stats import norm
 
-from private_structural_identification.sampling import JointSamplingPrivacyBudget
+from private_structural_identification.gaussian import directional_gaussian_radius
+from private_structural_identification.sampling import JointSamplingPrivacyBudget, NoiseDistribution
 from private_structural_identification.target_aware import (
     DualDirectionPair,
     directional_laplace_radius,
@@ -59,6 +61,7 @@ def find_noise_aware_dual_directions(
     budget: JointSamplingPrivacyBudget | None = None,
     selection: Selection = "reference_optimal",
     reference_tolerance: float = 1e-8,
+    noise: NoiseDistribution = "laplace",
 ) -> NoiseAwareDirectionResult:
     """Select dual directions by SOCP before the certification release.
 
@@ -72,6 +75,11 @@ def find_noise_aware_dual_directions(
     the negative reference lower endpoint plus radius over all feasible pairs.
     This allows structural slack in exchange for smaller concentration radii.
     Neither objective promises improvement on every realized noisy release.
+
+    The radius is the two-sided Hoeffding term plus the two-sided privacy term of
+    the release noise: the Bernstein radius for ``noise="laplace"`` and the exact
+    radius sigma ||v||_2 Phi^{-1}(1 - alpha_p / 2) for ``noise="gaussian"``. Both are
+    second-order cone representable.
 
     CLARABEL is run with absolute/relative gap and feasibility tolerances 1e-8.
     Returned intercepts are recomputed outward from the structural constraints;
@@ -92,6 +100,8 @@ def find_noise_aware_dual_directions(
         raise ValueError("scale_priv must be positive and finite.")
     if selection not in ("reference_optimal", "reference_radius"):
         raise ValueError("Unknown noise-aware direction selection mode.")
+    if noise not in ("laplace", "gaussian"):
+        raise ValueError(f"noise must be 'laplace' or 'gaussian', got {noise!r}.")
     if not np.isfinite(reference_tolerance) or reference_tolerance < 0:
         raise ValueError("reference_tolerance must be finite and nonnegative.")
     p = np.full(m, 1.0 / m) if p_ref is None else np.asarray(p_ref, dtype=float).ravel()
@@ -130,15 +140,20 @@ def find_noise_aware_dual_directions(
     identified = np.max(np.abs(reconstruction - c)) <= 1e-10 * target_scale
     h = float(np.sqrt(np.log(2 / alpha_s) / (2 * sample_size)))
     gamma = float(np.log(2 / alpha_p))
+    z_gauss = float(norm.isf(alpha_p / 2))
 
     def solve_endpoint(upper: bool):
         v, offset = cp.Variable(k), cp.Variable()
         a, t = cp.Variable(nonneg=True), cp.Variable(nonneg=True)
         g_max, g_min = cp.Variable(), cp.Variable()
         g = A.T @ v
-        constraints = [v <= a, -v <= a, g <= g_max, g >= g_min,
-                       cp.SOC(t, cp.hstack((gamma * a, 2 * np.sqrt(gamma) * v)))]
-        radius = h * (g_max - g_min) + scale_priv * (gamma * a + t)
+        if noise == "laplace":
+            constraints = [v <= a, -v <= a, g <= g_max, g >= g_min,
+                           cp.SOC(t, cp.hstack((gamma * a, 2 * np.sqrt(gamma) * v)))]
+            radius = h * (g_max - g_min) + scale_priv * (gamma * a + t)
+        else:
+            constraints = [g <= g_max, g >= g_min, cp.SOC(t, v)]
+            radius = h * (g_max - g_min) + scale_priv * z_gauss * t
         value = b_ref @ v + offset
         exact = identified and selection == "reference_optimal"
         if exact:
@@ -198,8 +213,9 @@ def find_noise_aware_dual_directions(
     pair = DualDirectionPair(lam, nu, mu, eta, exact_returned)
 
     def actual_radius(v):
-        return (directional_sampling_radius(A, v, sample_size, alpha_s)
-                + directional_laplace_radius(v, scale_priv, alpha_p))
+        privacy = (directional_laplace_radius(v, scale_priv, alpha_p) if noise == "laplace"
+                   else directional_gaussian_radius(v, scale_priv, alpha_p / 2))
+        return directional_sampling_radius(A, v, sample_size, alpha_s) + privacy
 
     return NoiseAwareDirectionResult(
         pair, selection, actual_radius(lam), actual_radius(mu), ref_up, ref_low,
