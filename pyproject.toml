@@ -32,6 +32,9 @@ viz = [
 optimization = [
     "cvxpy>=1.6,<2",
 ]
+baselines = [
+    "mbi>=2.1,<3 ; python_full_version >= '3.11'",
+]
 
 [tool.pytest.ini_options]
 minversion = "7.0"
