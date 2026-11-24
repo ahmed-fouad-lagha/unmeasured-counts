@@ -6,11 +6,19 @@ from scipy.optimize import linprog
 
 from private_structural_identification.domains import Domain
 from private_structural_identification.laplace import LaplacePrivacyAccounting
+from private_structural_identification.sampling import (
+    JointSamplingPrivacyBudget,
+    sample_empirical_distribution,
+)
 from private_structural_identification.target_aware import (
     DualDirectionPair,
+    directional_endpoints,
+    directional_laplace_chernoff_radius,
     directional_laplace_radius,
     directional_sampling_radius,
     find_canonical_dual_directions,
+    kl_lower_confidence_bound,
+    kl_upper_confidence_bound,
     target_aware_structural_certificate,
 )
 from private_structural_identification.workloads import (
@@ -243,3 +251,103 @@ def test_target_aware_benchmark_reproducibility():
     for item in res["summary"]:
         assert item["box_coverage"] >= 0.90
         assert item["ta_coverage"] >= 0.90
+
+
+def test_chernoff_radius_never_exceeds_bernstein_at_matching_level():
+    rng = np.random.default_rng(1)
+    for _ in range(20):
+        lam = rng.normal(size=12) * rng.choice([0.1, 1.0, 5.0])
+        for scale, alpha in ((0.001, 0.0125), (0.02, 0.05)):
+            # One-sided level alpha / 2 matches the two-sided Bernstein level alpha.
+            chernoff = directional_laplace_chernoff_radius(lam, scale, alpha / 2)
+            assert chernoff <= directional_laplace_radius(lam, scale, alpha)
+
+
+def test_chernoff_radius_tail_probability_is_valid():
+    rng = np.random.default_rng(2)
+    lam, scale, alpha = np.array([1.0, -0.5, 0.25, 2.0, 0.0]), 0.1, 0.05
+    radius = directional_laplace_chernoff_radius(lam, scale, alpha)
+    sums = rng.laplace(0.0, scale, size=(400_000, lam.size)) @ lam
+    assert np.mean(sums >= radius) <= alpha
+    # A Chernoff bound must sit above the true one-sided quantile.
+    assert radius >= np.quantile(sums, 1 - alpha)
+
+
+def test_chernoff_radius_zero_direction():
+    assert directional_laplace_chernoff_radius(np.zeros(4), 0.1, 0.05) == 0.0
+
+
+def test_kl_bound_dominates_hoeffding_and_brackets_observation():
+    n, alpha = 500, 0.0125
+    hoeffding = np.sqrt(np.log(1 / alpha) / (2 * n))
+    for y in np.linspace(0.0, 1.0, 21):
+        upper = kl_upper_confidence_bound(y, 0.0, 1.0, n, alpha)
+        lower = kl_lower_confidence_bound(y, 0.0, 1.0, n, alpha)
+        assert y <= upper <= min(1.0, y + hoeffding) + 1e-12
+        assert max(0.0, y - hoeffding) - 1e-12 <= lower <= y
+
+
+def test_kl_bound_rescales_with_range():
+    n, alpha = 300, 0.05
+    unit = kl_upper_confidence_bound(0.2, 0.0, 1.0, n, alpha)
+    assert kl_upper_confidence_bound(-1.0 + 4 * 0.2, -1.0, 3.0, n, alpha) == pytest.approx(
+        -1.0 + 4 * unit, abs=1e-12)
+
+
+@pytest.mark.parametrize("mean", [0.02, 0.3, 0.9])
+def test_kl_bound_coverage_for_bernoulli_means(mean):
+    rng = np.random.default_rng(3)
+    n, alpha, reps = 200, 0.05, 4000
+    means = rng.binomial(n, mean, size=reps) / n
+    misses = sum(kl_upper_confidence_bound(y, 0.0, 1.0, n, alpha) < mean for y in means)
+    assert misses / reps <= alpha + 3 * np.sqrt(alpha * (1 - alpha) / reps)
+
+
+def test_directional_endpoints_hoeffding_matches_radius_formula():
+    domain = Domain([2, 2, 2])
+    A = marginal_operator(domain, [(0, 1), (1, 2)])
+    c = np.zeros(domain.num_states)
+    c[0] = 1.0
+    pair = find_canonical_dual_directions(A, c, domain=domain)
+    budget = JointSamplingPrivacyBudget.equal_split(0.05)
+    release, n, scale = A @ np.full(8, 1 / 8), 1000, 0.004
+    lower, upper = directional_endpoints(A, pair, release, n, scale, budget=budget)
+    a_s, a_p = budget.alpha_samp / 2, budget.alpha_priv / 2
+    assert upper == float(pair.lambda_upper @ release + pair.nu_upper
+                          + directional_sampling_radius(A, pair.lambda_upper, n, a_s)
+                          + directional_laplace_radius(pair.lambda_upper, scale, a_p))
+    assert lower == float(pair.mu_lower @ release + pair.eta_lower
+                          - directional_sampling_radius(A, pair.mu_lower, n, a_s)
+                          - directional_laplace_radius(pair.mu_lower, scale, a_p))
+
+
+def test_directional_endpoints_rejects_unknown_bound():
+    domain = Domain([2, 2])
+    A = marginal_operator(domain, [(0,), (1,)])
+    pair = find_canonical_dual_directions(A, np.array([1.0, 0, 0, 0]), domain=domain)
+    with pytest.raises(ValueError):
+        directional_endpoints(A, pair, A @ np.full(4, 0.25), 100, 0.01, bound="normal")
+
+
+def test_kl_chernoff_endpoints_are_narrower_and_cover_identified_interval():
+    rng = np.random.default_rng(4)
+    domain = Domain([2, 2, 2])
+    A = marginal_operator(domain, [(0, 1), (1, 2)])
+    p = rng.dirichlet(np.ones(domain.num_states))
+    c = np.zeros(domain.num_states)
+    c[0] = 1.0
+    pair = find_canonical_dual_directions(A, c, domain=domain, p_ref=np.full(8, 1 / 8))
+    b_star = A @ p
+    id_upper = linprog(-c, A_eq=np.vstack([A, np.ones(8)]), b_eq=np.append(b_star, 1),
+                       bounds=(0, None), method="highs")
+    id_lower = linprog(c, A_eq=np.vstack([A, np.ones(8)]), b_eq=np.append(b_star, 1),
+                       bounds=(0, None), method="highs")
+    id_low, id_up = id_lower.fun, -id_upper.fun
+    n, scale, reps, covered = 400, 2 * 2 / 400, 2000, 0
+    for _ in range(reps):
+        release = A @ sample_empirical_distribution(p, n, rng=rng) + rng.laplace(0, scale, size=A.shape[0])
+        old_low, old_up = directional_endpoints(A, pair, release, n, scale)
+        low, up = directional_endpoints(A, pair, release, n, scale, bound="kl_chernoff")
+        assert old_low - 1e-12 <= low and up <= old_up + 1e-12
+        covered += bool(low <= id_low + 1e-9 and up >= id_up - 1e-9)
+    assert covered / reps >= 0.95 - 3 * np.sqrt(0.95 * 0.05 / reps)

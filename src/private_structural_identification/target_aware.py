@@ -29,14 +29,23 @@ Combined Target-Aware Certificate:
     R_total(lambda) = R_samp(lambda) + R_priv(lambda)
     U_S^{TA} = lambda^T b_tilde + nu + R_total(lambda)
     L_S^{TA} = mu^T b_tilde + eta - R_total(mu)
+
+Tighter certificate (``directional_endpoints(..., bound="kl_chernoff")``):
+    Each endpoint needs only one tail of each error source. The privacy term uses
+    the one-sided Chernoff radius of the exact Laplace moment generating function,
+    and the sampling term inverts Hoeffding's (1963, Theorem 1) Bernoulli-KL bound
+    for the mean of the bounded values (A_W^T lambda)_{X_i}. Directions are still
+    selected with the convex radius above; validity only requires them to be fixed
+    before the certification release.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
-from scipy.optimize import linprog
+from scipy.optimize import brentq, linprog, minimize_scalar
 
 from private_structural_identification.domains import Domain
 from private_structural_identification.laplace import LaplacePrivacyAccounting
@@ -129,6 +138,102 @@ def directional_laplace_radius(
     return float(term1 + term2)
 
 
+def directional_laplace_chernoff_radius(
+    direction: np.ndarray,
+    scale: float,
+    alpha: float,
+) -> float:
+    """One-sided Chernoff radius r with Pr[lambda^T Z >= r] <= alpha for Z_j ~ Laplace(0, s).
+
+    Uses the exact moment generating function
+        log E exp(t lambda^T Z) = sum_j -log(1 - s^2 lambda_j^2 t^2),  0 < t < 1 / (s ||lambda||_inf),
+    so every admissible t gives the valid radius
+        r(t) = ( log(1 / alpha) + sum_j -log(1 - s^2 lambda_j^2 t^2) ) / t.
+    The Bernstein radius of ``directional_laplace_radius`` relaxes this bound, so the
+    minimized Chernoff radius is never larger at the same one-sided level. An
+    inexact minimizer only loosens the radius; the result is inflated by a relative
+    1e-12 to absorb floating-point rounding. By symmetry, the same r bounds
+    Pr[lambda^T Z <= -r].
+    """
+    if scale <= 0:
+        raise ValueError(f"scale must be positive, got {scale}.")
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
+
+    weights = scale * np.abs(np.asarray(direction, dtype=np.float64).ravel())
+    weights = weights[weights > 0.0]
+    if weights.size == 0 or float(np.max(weights)) < 1e-15:
+        return 0.0
+
+    t_max = 1.0 / float(np.max(weights))
+    log_inv_alpha = float(np.log(1.0 / alpha))
+
+    def radius(u: float) -> float:
+        t = u * t_max
+        return (log_inv_alpha + float(np.sum(-np.log1p(-(weights * t) ** 2)))) / t
+
+    best = minimize_scalar(radius, bounds=(1e-9, 1.0 - 1e-9), method="bounded",
+                           options={"xatol": 1e-12})
+    return float(radius(float(best.x))) * (1.0 + 1e-12)
+
+
+def _bernoulli_kl(a: float, b: float) -> float:
+    """Kullback-Leibler divergence kl(a || b) between Bernoulli(a) and Bernoulli(b)."""
+    first = 0.0 if a <= 0.0 else a * np.log(a / b)
+    second = 0.0 if a >= 1.0 else (1.0 - a) * np.log((1.0 - a) / (1.0 - b))
+    return float(first + second)
+
+
+def kl_upper_confidence_bound(
+    observed_upper: float,
+    low: float,
+    high: float,
+    sample_size: int,
+    alpha: float,
+) -> float:
+    """Upper confidence bound for the mean of i.i.d. variables in [low, high].
+
+    Let Y_1, ..., Y_n be i.i.d. in [low, high] with mean mu, sample mean Y_bar, and
+    q(t) = (t - low) / (high - low). Hoeffding (1963, Theorem 1) gives, for s > 0,
+        Pr[Y_bar <= mu - s] <= exp(-n kl(q(mu - s) || q(mu))).
+    Since kl(x || q(mu)) decreases in x below q(mu), the event
+    {Y_bar < mu and n kl(q(Y_bar) || q(mu)) > log(1 / alpha)} has probability at most
+    alpha. Outside it mu <= K(Y_bar), where
+        K(y) = sup{ m in [low, high] : m <= y  or  n kl(q(y) || q(m)) <= log(1 / alpha) }.
+    K is nondecreasing, so any ``observed_upper`` >= Y_bar yields mu <= K(observed_upper)
+    on the same event. The root is rounded outward.
+    """
+    if sample_size < 1:
+        raise ValueError(f"sample_size must be >= 1, got {sample_size}.")
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
+    if not high >= low:
+        raise ValueError("high must be at least low.")
+
+    y = min(max(float(observed_upper), low), high)
+    if high - low < 1e-15 or y >= high:
+        return float(high)
+    a = (y - low) / (high - low)
+    target = float(np.log(1.0 / alpha)) / sample_size
+    top = 1.0 - 1e-15
+    if _bernoulli_kl(a, top) <= target:
+        return float(high)
+    root = brentq(lambda b: _bernoulli_kl(a, b) - target, a, top, xtol=1e-14)
+    root = min(top, root + 2e-14)
+    return float(min(high, low + (high - low) * root))
+
+
+def kl_lower_confidence_bound(
+    observed_lower: float,
+    low: float,
+    high: float,
+    sample_size: int,
+    alpha: float,
+) -> float:
+    """Lower confidence bound for the mean; mirror image of ``kl_upper_confidence_bound``."""
+    return -kl_upper_confidence_bound(-observed_lower, -high, -low, sample_size, alpha)
+
+
 @dataclass(frozen=True)
 class DualDirectionPair:
     """Non-adaptive dual certificate directions for upper and lower structural bounds.
@@ -152,6 +257,63 @@ class DualDirectionPair:
     mu_lower: np.ndarray
     eta_lower: float
     is_exact_identification: bool
+
+
+DirectionalBound = Literal["hoeffding_bernstein", "kl_chernoff"]
+
+
+def directional_endpoints(
+    A: np.ndarray,
+    dual_pair: DualDirectionPair,
+    noisy_workload: np.ndarray,
+    sample_size: int,
+    privacy_scale: float,
+    budget: JointSamplingPrivacyBudget | None = None,
+    bound: DirectionalBound = "hoeffding_bernstein",
+) -> tuple[float, float]:
+    """Raw (unclipped) target-aware endpoints (L, U) from a noisy release.
+
+    Each endpoint is allotted ``alpha_samp / 2`` for sampling and ``alpha_priv / 2``
+    for privacy, so by a union bound over the two endpoints and both error sources
+    the interval contains the identified interval with probability at least
+    1 - alpha_samp - alpha_priv, provided the directions are fixed independently of
+    the certification sample and noise.
+
+    - ``"hoeffding_bernstein"``: U = lambda^T b_tilde + nu + R_samp + R_priv with the
+      two-sided Hoeffding and Bernstein radii (the original certificate).
+    - ``"kl_chernoff"``: one-sided bounds at the same levels. On the privacy event
+      lambda^T Z >= -r (Chernoff radius r), lambda^T b_hat <= lambda^T b_tilde + r, and
+      the KL bound for the mean lambda^T b_star of the i.i.d. values (A^T lambda)_{X_i}
+      in [min A^T lambda, max A^T lambda] gives U = nu + K(lambda^T b_tilde + r).
+      The lower endpoint is symmetric.
+    """
+    if budget is None:
+        budget = JointSamplingPrivacyBudget.equal_split(0.05)
+    A_arr = np.asarray(A, dtype=np.float64)
+    b_tilde = np.asarray(noisy_workload, dtype=np.float64).ravel()
+    lam, mu = dual_pair.lambda_upper, dual_pair.mu_lower
+    alpha_s, alpha_p = budget.alpha_samp / 2.0, budget.alpha_priv / 2.0
+
+    if bound == "hoeffding_bernstein":
+        r_up = (directional_sampling_radius(A_arr, lam, sample_size, alpha_s)
+                + directional_laplace_radius(lam, privacy_scale, alpha_p))
+        r_low = (directional_sampling_radius(A_arr, mu, sample_size, alpha_s)
+                 + directional_laplace_radius(mu, privacy_scale, alpha_p))
+        upper = float(lam @ b_tilde + dual_pair.nu_upper + r_up)
+        lower = float(mu @ b_tilde + dual_pair.eta_lower - r_low)
+    elif bound == "kl_chernoff":
+        g_up, g_low = A_arr.T @ lam, A_arr.T @ mu
+        y_up = float(lam @ b_tilde) + directional_laplace_chernoff_radius(lam, privacy_scale, alpha_p)
+        y_low = float(mu @ b_tilde) - directional_laplace_chernoff_radius(mu, privacy_scale, alpha_p)
+        upper = dual_pair.nu_upper + kl_upper_confidence_bound(
+            y_up, float(g_up.min()), float(g_up.max()), sample_size, alpha_s)
+        lower = dual_pair.eta_lower + kl_lower_confidence_bound(
+            y_low, float(g_low.min()), float(g_low.max()), sample_size, alpha_s)
+    else:
+        raise ValueError(
+            f"bound must be 'hoeffding_bernstein' or 'kl_chernoff', got {bound!r}."
+        )
+    return float(lower), float(upper)
 
 
 def find_canonical_dual_directions(

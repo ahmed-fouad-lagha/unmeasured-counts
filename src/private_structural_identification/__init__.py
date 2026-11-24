@@ -35,9 +35,13 @@ from .sampling import (
 from .target_aware import (
     DualDirectionPair,
     TargetAwareCertificationResult,
+    directional_endpoints,
+    directional_laplace_chernoff_radius,
     directional_laplace_radius,
     directional_sampling_radius,
     find_canonical_dual_directions,
+    kl_lower_confidence_bound,
+    kl_upper_confidence_bound,
     target_aware_structural_certificate,
 )
 from .uncertainty import IntervalWorkload
@@ -64,6 +68,8 @@ __all__ = [
     "box_confidence_region",
     "box_radii",
     "canonical_workload_scopes",
+    "directional_endpoints",
+    "directional_laplace_chernoff_radius",
     "directional_laplace_radius",
     "directional_sampling_radius",
     "evaluate_workload",
@@ -71,6 +77,8 @@ __all__ = [
     "finite_group_integrity_functional",
     "hoeffding_simultaneous_radius",
     "interval_structural_bounds",
+    "kl_lower_confidence_bound",
+    "kl_upper_confidence_bound",
     "laplace_simultaneous_radius",
     "laplace_structural_certificate",
     "linear_structural_interval",
