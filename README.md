@@ -126,7 +126,7 @@ shared-release study:
   intervals and LP projection (Moon, 2026), an external baseline;
 - FACE-UNIFORM-KL and REF-UNIFORM-KL: the FACE and REF uniform-reference
   directions certified with the one-sided KL-Chernoff endpoints of
-  `directional_endpoints(..., bound="kl_chernoff")`.
+  `directional_endpoints(..., bound="one_sided_kl")`.
 
 ```bash
 .venv/bin/python experiments/11_shared_release_extensions.py --output-dir /tmp/shared-release-extensions-check

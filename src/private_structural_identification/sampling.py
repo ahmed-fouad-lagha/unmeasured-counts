@@ -66,6 +66,7 @@ from private_structural_identification.bounds import (
     interval_structural_bounds,
 )
 from private_structural_identification.domains import Domain
+from private_structural_identification.gaussian import gaussian_simultaneous_radius
 from private_structural_identification.laplace import (
     LaplacePrivacyAccounting,
     laplace_simultaneous_radius,
@@ -166,23 +167,41 @@ def sample_empirical_distribution(
     return counts.astype(np.float64) / float(n)
 
 
+NoiseDistribution = Literal["laplace", "gaussian"]
+
+
+def simultaneous_privacy_radius(
+    scale: float,
+    num_queries: int,
+    alpha: float,
+    noise: NoiseDistribution = "laplace",
+) -> float:
+    """Exact radius r with Pr[max_j |Z_j| <= r] >= 1 - alpha for k i.i.d. noise coordinates."""
+    if noise == "laplace":
+        return laplace_simultaneous_radius(
+            scale=scale, num_queries=num_queries, alpha=alpha, method="exact_iid",
+        )
+    if noise == "gaussian":
+        return gaussian_simultaneous_radius(scale, num_queries, alpha)
+    raise ValueError(f"noise must be 'laplace' or 'gaussian', got {noise!r}.")
+
+
 def box_radii(
     num_queries: int,
     sample_size: int,
     privacy_scale: float,
     alpha_samp: float = 0.025,
     alpha_priv: float = 0.025,
+    noise: NoiseDistribution = "laplace",
 ) -> tuple[float, float]:
     """Simultaneous BOX radii (r_samp, r_priv) over k queries.
 
     r_samp is the Hoeffding union-bound radius at ``alpha_samp`` and r_priv the
-    exact i.i.d. Laplace radius at ``alpha_priv``; the workload box
+    exact i.i.d. radius of the release noise at ``alpha_priv``; the workload box
     b_tilde +/- (r_samp + r_priv) fails with probability at most their sum.
     """
     r_samp = hoeffding_simultaneous_radius(num_queries, sample_size, alpha_samp)
-    r_priv = laplace_simultaneous_radius(
-        scale=privacy_scale, num_queries=num_queries, alpha=alpha_priv, method="exact_iid",
-    )
+    r_priv = simultaneous_privacy_radius(privacy_scale, num_queries, alpha_priv, noise)
     return r_samp, r_priv
 
 
@@ -211,11 +230,13 @@ def box_confidence_region(
     budget: JointSamplingPrivacyBudget | None = None,
     sampling_bound: SamplingBound = "hoeffding",
     domain: Domain | None = None,
+    noise: NoiseDistribution = "laplace",
 ) -> IntervalWorkload:
     """Simultaneous confidence region for the population workload (BOX).
 
-    The privacy component always uses the exact i.i.d. Laplace radius r_priv at
-    ``budget.alpha_priv``. The sampling component is either
+    The privacy component always uses the exact i.i.d. radius r_priv of the
+    release noise (Laplace or Gaussian) at ``budget.alpha_priv``. The sampling
+    component is either
 
     - ``"hoeffding"``: the symmetric radius r_samp at ``budget.alpha_samp``,
       giving b_tilde +/- (r_samp + r_priv); valid for any [0, 1] queries.
@@ -234,7 +255,9 @@ def box_confidence_region(
         budget = JointSamplingPrivacyBudget.equal_split(0.05)
     b_tilde = np.asarray(noisy_workload, dtype=np.float64).ravel()
     k = b_tilde.size
-    r_samp, r_priv = box_radii(k, sample_size, privacy_scale, budget.alpha_samp, budget.alpha_priv)
+    r_samp, r_priv = box_radii(
+        k, sample_size, privacy_scale, budget.alpha_samp, budget.alpha_priv, noise,
+    )
 
     if sampling_bound == "hoeffding":
         r_total = r_samp + r_priv

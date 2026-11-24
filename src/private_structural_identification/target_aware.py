@@ -30,7 +30,7 @@ Combined Target-Aware Certificate:
     U_S^{TA} = lambda^T b_tilde + nu + R_total(lambda)
     L_S^{TA} = mu^T b_tilde + eta - R_total(mu)
 
-Tighter certificate (``directional_endpoints(..., bound="kl_chernoff")``):
+Tighter certificate (``directional_endpoints(..., bound="one_sided_kl")``):
     Each endpoint needs only one tail of each error source. The privacy term uses
     the one-sided Chernoff radius of the exact Laplace moment generating function,
     and the sampling term inverts Hoeffding's (1963, Theorem 1) Bernoulli-KL bound
@@ -48,9 +48,11 @@ import numpy as np
 from scipy.optimize import brentq, linprog, minimize_scalar
 
 from private_structural_identification.domains import Domain
+from private_structural_identification.gaussian import directional_gaussian_radius
 from private_structural_identification.laplace import LaplacePrivacyAccounting
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
+    NoiseDistribution,
     sample_empirical_distribution,
 )
 
@@ -259,7 +261,31 @@ class DualDirectionPair:
     is_exact_identification: bool
 
 
-DirectionalBound = Literal["hoeffding_bernstein", "kl_chernoff"]
+DirectionalBound = Literal["two_sided_radius", "one_sided_kl"]
+
+
+def _directional_privacy_radius(
+    direction: np.ndarray,
+    scale: float,
+    alpha: float,
+    noise: NoiseDistribution,
+    bound: DirectionalBound,
+) -> float:
+    """Privacy radius r with Pr[lambda^T Z <= -r] <= alpha for one endpoint.
+
+    ``two_sided_radius`` keeps the original two-sided calibration at ``alpha``
+    (Bernstein for Laplace, exact for Gaussian); ``one_sided_kl`` uses the
+    tightest valid one-sided tail (exact-MGF Chernoff for Laplace, exact for
+    Gaussian).
+    """
+    if noise == "laplace":
+        if bound == "two_sided_radius":
+            return directional_laplace_radius(direction, scale, alpha)
+        return directional_laplace_chernoff_radius(direction, scale, alpha)
+    if noise == "gaussian":
+        return directional_gaussian_radius(
+            direction, scale, alpha / 2.0 if bound == "two_sided_radius" else alpha)
+    raise ValueError(f"noise must be 'laplace' or 'gaussian', got {noise!r}.")
 
 
 def directional_endpoints(
@@ -269,7 +295,8 @@ def directional_endpoints(
     sample_size: int,
     privacy_scale: float,
     budget: JointSamplingPrivacyBudget | None = None,
-    bound: DirectionalBound = "hoeffding_bernstein",
+    bound: DirectionalBound = "two_sided_radius",
+    noise: NoiseDistribution = "laplace",
 ) -> tuple[float, float]:
     """Raw (unclipped) target-aware endpoints (L, U) from a noisy release.
 
@@ -279,40 +306,42 @@ def directional_endpoints(
     1 - alpha_samp - alpha_priv, provided the directions are fixed independently of
     the certification sample and noise.
 
-    - ``"hoeffding_bernstein"``: U = lambda^T b_tilde + nu + R_samp + R_priv with the
-      two-sided Hoeffding and Bernstein radii (the original certificate).
-    - ``"kl_chernoff"``: one-sided bounds at the same levels. On the privacy event
-      lambda^T Z >= -r (Chernoff radius r), lambda^T b_hat <= lambda^T b_tilde + r, and
-      the KL bound for the mean lambda^T b_star of the i.i.d. values (A^T lambda)_{X_i}
+    - ``"two_sided_radius"``: U = lambda^T b_tilde + nu + R_samp + R_priv with the
+      two-sided Hoeffding radius and the two-sided privacy radius of the noise
+      (Bernstein for Laplace, exact for Gaussian); the original certificate.
+    - ``"one_sided_kl"``: one-sided bounds at the same levels. On the privacy event
+      lambda^T Z >= -r, with r the one-sided privacy radius (exact-MGF Chernoff for
+      Laplace, exact for Gaussian), lambda^T b_hat <= lambda^T b_tilde + r, and the
+      KL bound for the mean lambda^T b_star of the i.i.d. values (A^T lambda)_{X_i}
       in [min A^T lambda, max A^T lambda] gives U = nu + K(lambda^T b_tilde + r).
       The lower endpoint is symmetric.
     """
     if budget is None:
         budget = JointSamplingPrivacyBudget.equal_split(0.05)
+    if bound not in ("two_sided_radius", "one_sided_kl"):
+        raise ValueError(
+            f"bound must be 'two_sided_radius' or 'one_sided_kl', got {bound!r}."
+        )
     A_arr = np.asarray(A, dtype=np.float64)
     b_tilde = np.asarray(noisy_workload, dtype=np.float64).ravel()
     lam, mu = dual_pair.lambda_upper, dual_pair.mu_lower
     alpha_s, alpha_p = budget.alpha_samp / 2.0, budget.alpha_priv / 2.0
+    r_priv_up = _directional_privacy_radius(lam, privacy_scale, alpha_p, noise, bound)
+    r_priv_low = _directional_privacy_radius(mu, privacy_scale, alpha_p, noise, bound)
 
-    if bound == "hoeffding_bernstein":
-        r_up = (directional_sampling_radius(A_arr, lam, sample_size, alpha_s)
-                + directional_laplace_radius(lam, privacy_scale, alpha_p))
-        r_low = (directional_sampling_radius(A_arr, mu, sample_size, alpha_s)
-                 + directional_laplace_radius(mu, privacy_scale, alpha_p))
-        upper = float(lam @ b_tilde + dual_pair.nu_upper + r_up)
-        lower = float(mu @ b_tilde + dual_pair.eta_lower - r_low)
-    elif bound == "kl_chernoff":
-        g_up, g_low = A_arr.T @ lam, A_arr.T @ mu
-        y_up = float(lam @ b_tilde) + directional_laplace_chernoff_radius(lam, privacy_scale, alpha_p)
-        y_low = float(mu @ b_tilde) - directional_laplace_chernoff_radius(mu, privacy_scale, alpha_p)
-        upper = dual_pair.nu_upper + kl_upper_confidence_bound(
-            y_up, float(g_up.min()), float(g_up.max()), sample_size, alpha_s)
-        lower = dual_pair.eta_lower + kl_lower_confidence_bound(
-            y_low, float(g_low.min()), float(g_low.max()), sample_size, alpha_s)
+    if bound == "two_sided_radius":
+        upper = float(lam @ b_tilde + dual_pair.nu_upper
+                      + (directional_sampling_radius(A_arr, lam, sample_size, alpha_s) + r_priv_up))
+        lower = float(mu @ b_tilde + dual_pair.eta_lower
+                      - (directional_sampling_radius(A_arr, mu, sample_size, alpha_s) + r_priv_low))
     else:
-        raise ValueError(
-            f"bound must be 'hoeffding_bernstein' or 'kl_chernoff', got {bound!r}."
-        )
+        g_up, g_low = A_arr.T @ lam, A_arr.T @ mu
+        upper = dual_pair.nu_upper + kl_upper_confidence_bound(
+            float(lam @ b_tilde) + r_priv_up, float(g_up.min()), float(g_up.max()),
+            sample_size, alpha_s)
+        lower = dual_pair.eta_lower + kl_lower_confidence_bound(
+            float(mu @ b_tilde) - r_priv_low, float(g_low.min()), float(g_low.max()),
+            sample_size, alpha_s)
     return float(lower), float(upper)
 
 

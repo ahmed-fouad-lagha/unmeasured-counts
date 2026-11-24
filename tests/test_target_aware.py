@@ -329,7 +329,7 @@ def test_directional_endpoints_rejects_unknown_bound():
         directional_endpoints(A, pair, A @ np.full(4, 0.25), 100, 0.01, bound="normal")
 
 
-def test_kl_chernoff_endpoints_are_narrower_and_cover_identified_interval():
+def test_one_sided_kl_endpoints_are_narrower_and_cover_identified_interval():
     rng = np.random.default_rng(4)
     domain = Domain([2, 2, 2])
     A = marginal_operator(domain, [(0, 1), (1, 2)])
@@ -347,7 +347,35 @@ def test_kl_chernoff_endpoints_are_narrower_and_cover_identified_interval():
     for _ in range(reps):
         release = A @ sample_empirical_distribution(p, n, rng=rng) + rng.laplace(0, scale, size=A.shape[0])
         old_low, old_up = directional_endpoints(A, pair, release, n, scale)
-        low, up = directional_endpoints(A, pair, release, n, scale, bound="kl_chernoff")
+        low, up = directional_endpoints(A, pair, release, n, scale, bound="one_sided_kl")
         assert old_low - 1e-12 <= low and up <= old_up + 1e-12
         covered += bool(low <= id_low + 1e-9 and up >= id_up - 1e-9)
     assert covered / reps >= 0.95 - 3 * np.sqrt(0.95 * 0.05 / reps)
+
+
+@pytest.mark.parametrize("bound", ["two_sided_radius", "one_sided_kl"])
+def test_gaussian_endpoints_cover_identified_interval(bound):
+    rng = np.random.default_rng(7)
+    domain = Domain([2, 2, 2])
+    A = marginal_operator(domain, [(0, 1), (1, 2)])
+    p = rng.dirichlet(np.ones(domain.num_states))
+    c = np.zeros(domain.num_states)
+    c[0] = 1.0
+    pair = find_canonical_dual_directions(A, c, domain=domain, p_ref=np.full(8, 1 / 8))
+    A_eq, b_eq = np.vstack([A, np.ones(8)]), np.append(A @ p, 1)
+    id_low = linprog(c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None), method="highs").fun
+    id_up = -linprog(-c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None), method="highs").fun
+    n, sigma, reps, covered = 400, 0.01, 2000, 0
+    for _ in range(reps):
+        release = A @ sample_empirical_distribution(p, n, rng=rng) + rng.normal(0, sigma, size=A.shape[0])
+        low, up = directional_endpoints(A, pair, release, n, sigma, bound=bound, noise="gaussian")
+        covered += bool(low <= id_low + 1e-9 and up >= id_up - 1e-9)
+    assert covered / reps >= 0.95 - 3 * np.sqrt(0.95 * 0.05 / reps)
+
+
+def test_directional_endpoints_rejects_unknown_noise():
+    domain = Domain([2, 2])
+    A = marginal_operator(domain, [(0,), (1,)])
+    pair = find_canonical_dual_directions(A, np.array([1.0, 0, 0, 0]), domain=domain)
+    with pytest.raises(ValueError):
+        directional_endpoints(A, pair, A @ np.full(4, 0.25), 100, 0.01, noise="poisson")

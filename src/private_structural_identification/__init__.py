@@ -36,6 +36,7 @@ from .sampling import (
     hoeffding_simultaneous_radius,
     population_structural_certificate,
     sample_empirical_distribution,
+    simultaneous_privacy_radius,
 )
 from .target_aware import (
     DualDirectionPair,
@@ -93,6 +94,7 @@ __all__ = [
     "marginal_operator",
     "population_structural_certificate",
     "sample_empirical_distribution",
+    "simultaneous_privacy_radius",
     "state_indicator_functional",
     "target_aware_structural_certificate",
     "total_variation_distance",

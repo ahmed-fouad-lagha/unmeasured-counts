@@ -16,6 +16,7 @@ from private_structural_identification.sampling import (
     hoeffding_simultaneous_radius,
     population_structural_certificate,
     sample_empirical_distribution,
+    simultaneous_privacy_radius,
 )
 from private_structural_identification.workloads import (
     marginal_operator,
@@ -227,3 +228,29 @@ def test_box_radii_components():
     r_samp, r_priv = box_radii(k, n, scale, 0.02, 0.03)
     assert r_samp == hoeffding_simultaneous_radius(k, n, 0.02)
     assert r_priv == laplace_simultaneous_radius(scale, k, 0.03, method="exact_iid")
+
+
+def test_simultaneous_privacy_radius_dispatches_by_noise():
+    from private_structural_identification.gaussian import gaussian_simultaneous_radius
+    assert simultaneous_privacy_radius(0.01, 20, 0.025) == laplace_simultaneous_radius(
+        0.01, 20, 0.025, method="exact_iid")
+    assert simultaneous_privacy_radius(0.01, 20, 0.025, "gaussian") == gaussian_simultaneous_radius(
+        0.01, 20, 0.025)
+    with pytest.raises(ValueError):
+        simultaneous_privacy_radius(0.01, 20, 0.025, "poisson")
+
+
+@pytest.mark.parametrize("sampling_bound", ["hoeffding", "clopper_pearson"])
+def test_box_region_gaussian_simultaneous_coverage(sampling_bound):
+    rng = np.random.default_rng(8)
+    domain, A = _three_variable_workload()
+    p = rng.dirichlet(np.full(domain.num_states, 0.5))
+    b_star = A @ p
+    k, n, sigma = A.shape[0], 300, 0.02
+    reps, covered = 2000, 0
+    for _ in range(reps):
+        release = A @ sample_empirical_distribution(p, n, rng=rng) + rng.normal(0, sigma, size=k)
+        region = box_confidence_region(A, release, n, sigma, sampling_bound=sampling_bound,
+                                       noise="gaussian")
+        covered += bool(np.all((region.lower <= b_star) & (b_star <= region.upper)))
+    assert covered / reps >= 0.95 - 3 * np.sqrt(0.95 * 0.05 / reps)

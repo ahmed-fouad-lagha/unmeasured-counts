@@ -209,7 +209,7 @@ def run(output_dir: Path) -> None:
                                 raise RuntimeError(f"{stem} replicate {rep}: recomputed {name} "
                                                    "does not reproduce the frozen interval.")
                             *interval, crossed = clip(*directional_endpoints(
-                                A, pair, release, n, scale, bound="kl_chernoff"), c_min, c_max)
+                                A, pair, release, n, scale, bound="one_sided_kl"), c_min, c_max)
                             bounds[f"{name}-KL"][rep] = interval
                             failed[f"{name}-KL"][rep] = crossed
 
