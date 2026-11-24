@@ -1,0 +1,41 @@
+{
+  "method": "BOX-CP",
+  "reference": "Moon (2026): Bonferroni per-statistic intervals and LP projection",
+  "sampling_bound": "clopper_pearson",
+  "alpha_samp": 0.025,
+  "alpha_priv": 0.025,
+  "frozen_study": "results/noise_aware_certification",
+  "seed_namespace": "noise-aware-v1",
+  "sample_sizes": [
+    500,
+    2000,
+    10000
+  ],
+  "epsilons": [
+    0.25,
+    1.0,
+    4.0
+  ],
+  "replicates": 500,
+  "comparators": [
+    "BOX",
+    "FACE-UNIFORM",
+    "REF-UNIFORM"
+  ],
+  "bootstrap_resamples": 1000,
+  "multiplicity_resamples": 2000,
+  "comparison_tolerance": 1e-07,
+  "coverage_failure_convention": "LP failures count as noncoverage with full-support width",
+  "python": "3.12.15",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "source_commit": "21e20b0481d8ad49de367b5303bc44b31f9c2b0c",
+  "source_sha256": {
+    "experiments/11_external_baselines.py": "ea5d89601d1e252eaf2d5279ed02712460fa7c1d6afbe61f8d62c228f17e3c87",
+    "src/private_structural_identification/sampling.py": "0166f283b470e1518494c84d9aa8b58f5b8b60051271d1cea6b5d111ee56d421",
+    "src/private_structural_identification/laplace.py": "a936b3c0bdf104702ac061015811f60119ded4e39f3f5d737306a1fd0088b654",
+    "src/private_structural_identification/bounds.py": "6e30612b17b35887a402d3fe6d0d120a51fbd5d686397425057ad416b6631f90",
+    "src/private_structural_identification/real_data.py": "1f6fb7cae286a71b690e39ff857aee2872cfd13e1b4df66c05de519d57c3ee05",
+    "src/private_structural_identification/seeding.py": "5d3ed4d45e24c98486b1bf6254e084c6ce7c3b89104c4c58edf340f1ba14e7f8"
+  }
+}
