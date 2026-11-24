@@ -15,6 +15,11 @@ from .functionals import (
     state_indicator_functional,
     total_variation_distance,
 )
+from .gaussian import (
+    GaussianPrivacyAccounting,
+    directional_gaussian_radius,
+    gaussian_simultaneous_radius,
+)
 from .laplace import (
     LaplaceCertificationResult,
     LaplacePrivacyAccounting,
@@ -52,6 +57,7 @@ __version__ = "0.1.0"
 __all__ = [
     "Domain",
     "DualDirectionPair",
+    "GaussianPrivacyAccounting",
     "IntervalResult",
     "IntervalStructuralResult",
     "IntervalWorkload",
@@ -69,12 +75,14 @@ __all__ = [
     "box_radii",
     "canonical_workload_scopes",
     "directional_endpoints",
+    "directional_gaussian_radius",
     "directional_laplace_chernoff_radius",
     "directional_laplace_radius",
     "directional_sampling_radius",
     "evaluate_workload",
     "find_canonical_dual_directions",
     "finite_group_integrity_functional",
+    "gaussian_simultaneous_radius",
     "hoeffding_simultaneous_radius",
     "interval_structural_bounds",
     "kl_lower_confidence_bound",
