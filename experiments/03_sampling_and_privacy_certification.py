@@ -19,12 +19,11 @@ from private_structural_identification.bounds import (
     linear_structural_interval,
 )
 from private_structural_identification.domains import Domain
-from private_structural_identification.laplace import (
-    LaplacePrivacyAccounting,
-    laplace_simultaneous_radius,
-)
+from private_structural_identification.laplace import LaplacePrivacyAccounting
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
+    box_confidence_region,
+    box_radii,
     hoeffding_simultaneous_radius,
     sample_empirical_distribution,
 )
@@ -124,16 +123,8 @@ def run_m3_benchmark(
                     neighbor_definition="replacement",
                 )
 
-                r_samp = hoeffding_simultaneous_radius(
-                    num_queries=num_queries,
-                    sample_size=n,
-                    alpha=budget.alpha_samp,
-                )
-                r_priv = laplace_simultaneous_radius(
-                    scale=accounting.scale,
-                    num_queries=num_queries,
-                    alpha=budget.alpha_priv,
-                    method="exact_iid",
+                r_samp, r_priv = box_radii(
+                    num_queries, n, accounting.scale, budget.alpha_samp, budget.alpha_priv,
                 )
                 r_tot = r_samp + r_priv
 
@@ -180,11 +171,8 @@ def run_m3_benchmark(
                         widths_id_samp_pure.append(res_samp_pure.ambiguity)
 
                     # 5. Identification + Sampling + Privacy (combined)
-                    w_combined = IntervalWorkload(
-                        A=A,
-                        lower=b_tilde - r_tot,
-                        upper=b_tilde + r_tot,
-                        domain=domain,
+                    w_combined = box_confidence_region(
+                        A, b_tilde, n, accounting.scale, budget=budget, domain=domain,
                     )
                     res_combined = interval_structural_bounds(w_combined, c_structural)
 

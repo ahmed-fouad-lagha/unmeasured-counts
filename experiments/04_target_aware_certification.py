@@ -15,13 +15,11 @@ import numpy as np
 
 from private_structural_identification.bounds import interval_structural_bounds
 from private_structural_identification.domains import Domain
-from private_structural_identification.laplace import (
-    LaplacePrivacyAccounting,
-    laplace_simultaneous_radius,
-)
+from private_structural_identification.laplace import LaplacePrivacyAccounting
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
-    hoeffding_simultaneous_radius,
+    box_confidence_region,
+    box_radii,
     sample_empirical_distribution,
 )
 from private_structural_identification.target_aware import (
@@ -29,7 +27,6 @@ from private_structural_identification.target_aware import (
     directional_sampling_radius,
     find_canonical_dual_directions,
 )
-from private_structural_identification.uncertainty import IntervalWorkload
 from private_structural_identification.workloads import (
     marginal_operator,
 )
@@ -156,11 +153,8 @@ def run_m4_benchmark(
                 )
 
                 # M3 Box Radii
-                r_samp_box = hoeffding_simultaneous_radius(
-                    num_queries=num_queries, sample_size=n, alpha=budget.alpha_samp
-                )
-                r_priv_box = laplace_simultaneous_radius(
-                    scale=accounting.scale, num_queries=num_queries, alpha=budget.alpha_priv, method="exact_iid"
+                r_samp_box, r_priv_box = box_radii(
+                    num_queries, n, accounting.scale, budget.alpha_samp, budget.alpha_priv
                 )
                 r_tot_box = r_samp_box + r_priv_box
 
@@ -185,11 +179,8 @@ def run_m4_benchmark(
                     b_tilde = b_hat + noise
 
                     # 1. M3 Box Certificate
-                    w_box = IntervalWorkload(
-                        A=A,
-                        lower=b_tilde - r_tot_box,
-                        upper=b_tilde + r_tot_box,
-                        domain=domain,
+                    w_box = box_confidence_region(
+                        A, b_tilde, n, accounting.scale, budget=budget, domain=domain,
                     )
                     res_box = interval_structural_bounds(w_box, c)
                     if res_box.success:
@@ -281,8 +272,9 @@ def run_m4_benchmark(
             neighbor_definition="replacement",
         )
 
-        r_box_s = hoeffding_simultaneous_radius(tot_k, fixed_n, budget.alpha_samp)
-        r_box_p = laplace_simultaneous_radius(acc_scaled.scale, tot_k, budget.alpha_priv, "exact_iid")
+        r_box_s, r_box_p = box_radii(
+            tot_k, fixed_n, acc_scaled.scale, budget.alpha_samp, budget.alpha_priv
+        )
         r_box_tot = r_box_s + r_box_p
 
         dual_p = find_canonical_dual_directions(A=A_scaled, c=c_4var, domain=domain_4var)

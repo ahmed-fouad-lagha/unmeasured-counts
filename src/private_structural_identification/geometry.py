@@ -15,10 +15,9 @@ import numpy as np
 
 from private_structural_identification.bounds import WorkloadPolytope, interval_structural_bounds
 from private_structural_identification.domains import Domain
-from private_structural_identification.laplace import laplace_simultaneous_radius
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
-    hoeffding_simultaneous_radius,
+    box_radii,
 )
 from private_structural_identification.target_aware import (
     directional_laplace_radius,
@@ -130,8 +129,7 @@ def compute_simultaneous_box_radius(
     -------
     (r_samp_box, r_priv_box, r_total_box)
     """
-    r_samp = hoeffding_simultaneous_radius(num_queries=k, sample_size=sample_size, alpha=alpha_samp)
-    r_priv = laplace_simultaneous_radius(scale=scale_priv, num_queries=k, alpha=alpha_priv)
+    r_samp, r_priv = box_radii(k, sample_size, scale_priv, alpha_samp, alpha_priv)
     return r_samp, r_priv, r_samp + r_priv
 
 

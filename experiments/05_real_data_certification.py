@@ -15,10 +15,7 @@ from typing import Any
 import numpy as np
 
 from private_structural_identification.bounds import interval_structural_bounds
-from private_structural_identification.laplace import (
-    LaplacePrivacyAccounting,
-    laplace_simultaneous_radius,
-)
+from private_structural_identification.laplace import LaplacePrivacyAccounting
 from private_structural_identification.real_data import (
     RealDatasetBenchmark,
     load_adult_benchmark,
@@ -27,7 +24,7 @@ from private_structural_identification.real_data import (
 )
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
-    hoeffding_simultaneous_radius,
+    box_confidence_region,
     sample_empirical_distribution,
 )
 from private_structural_identification.target_aware import (
@@ -35,7 +32,6 @@ from private_structural_identification.target_aware import (
     directional_sampling_radius,
     find_canonical_dual_directions,
 )
-from private_structural_identification.uncertainty import IntervalWorkload
 
 
 def wilson_score_interval(
@@ -201,13 +197,7 @@ def run_m5_benchmark(
                     )
                     scale = acc.scale
 
-                    # 1. Radii computation
-                    # BOX simultaneous radii
-                    r_samp_box = hoeffding_simultaneous_radius(num_queries=k, sample_size=n, alpha=budget.alpha_samp)
-                    r_priv_box = laplace_simultaneous_radius(scale=scale, num_queries=k, alpha=budget.alpha_priv, method="exact_iid")
-                    r_tot_box = r_samp_box + r_priv_box
-
-                    # TA directional radii (upper & lower)
+                    # 1. TA directional radii (upper & lower)
                     alpha_s_ta = budget.alpha_samp / 2.0
                     alpha_p_ta = budget.alpha_priv / 2.0
 
@@ -236,11 +226,8 @@ def run_m5_benchmark(
                         b_tilde = b_hat + noise
 
                         # Method 1: BOX (M3 simultaneous interval bounds)
-                        w_box = IntervalWorkload(
-                            A=b.A_workload,
-                            lower=b_tilde - r_tot_box,
-                            upper=b_tilde + r_tot_box,
-                            domain=b.domain,
+                        w_box = box_confidence_region(
+                            b.A_workload, b_tilde, n, scale, budget=budget, domain=b.domain,
                         )
                         res_box = interval_structural_bounds(w_box, c_vec)
                         if res_box.success:

@@ -20,16 +20,14 @@ from scipy.integrate import quad
 from scipy.optimize import brentq
 
 from private_structural_identification.bounds import interval_structural_bounds
-from private_structural_identification.laplace import laplace_simultaneous_radius
 from private_structural_identification.noise_aware import find_noise_aware_dual_directions
 from private_structural_identification.real_data import (
     load_adult_benchmark,
     load_bank_benchmark,
     load_credit_benchmark,
 )
-from private_structural_identification.sampling import hoeffding_simultaneous_radius
+from private_structural_identification.sampling import box_confidence_region
 from private_structural_identification.seeding import stable_seed
-from private_structural_identification.uncertainty import IntervalWorkload
 
 ROOT = Path(__file__).resolve().parents[1]
 SUMMARY = ROOT / "results/noise_aware_certification/summary.csv"
@@ -228,9 +226,7 @@ def runtime() -> pd.DataFrame:
         A, p = benchmark.A_workload, benchmark.P_pop
         k = A.shape[0]
         scale = 2 * benchmark.num_scopes / (2000 * 1.0)
-        radius = (hoeffding_simultaneous_radius(k, 2000, .025)
-                  + laplace_simultaneous_radius(scale, k, .025))
-        release = A @ p
+        region = box_confidence_region(A, A @ p, 2000, scale, domain=benchmark.domain)
         uniform = np.full(len(p), 1 / len(p))
         for target, c in benchmark.target_vectors.items():
             find_noise_aware_dual_directions(
@@ -242,8 +238,7 @@ def runtime() -> pd.DataFrame:
                     A, c, 2000, scale, uniform, selection="reference_optimal")
                 selection_times.append(perf_counter() - started)
                 started = perf_counter()
-                interval_structural_bounds(IntervalWorkload(
-                    A, release - radius, release + radius, benchmark.domain), c)
+                interval_structural_bounds(region, c)
                 box_times.append(perf_counter() - started)
             rows.append({
                 "dataset": benchmark.name, "target": target, "k": k, "m": len(p),

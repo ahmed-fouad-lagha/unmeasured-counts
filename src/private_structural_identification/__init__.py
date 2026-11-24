@@ -26,6 +26,8 @@ from .laplace import (
 from .sampling import (
     JointSamplingPrivacyBudget,
     PopulationCertificationResult,
+    box_confidence_region,
+    box_radii,
     hoeffding_simultaneous_radius,
     population_structural_certificate,
     sample_empirical_distribution,
@@ -59,6 +61,8 @@ __all__ = [
     "PopulationCertificationResult",
     "TargetAwareCertificationResult",
     "WorkloadPolytope",
+    "box_confidence_region",
+    "box_radii",
     "canonical_workload_scopes",
     "directional_laplace_radius",
     "directional_sampling_radius",

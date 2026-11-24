@@ -1,7 +1,6 @@
 """Shared-release evaluation of fixed, offline noise-aware dual certificates.
 
 This adds missing controls without rerunning the adaptive reference experiments.
-See reports/noise_aware_protocol.md for the pre-specified analysis protocol.
 """
 
 from __future__ import annotations
@@ -22,7 +21,6 @@ import pandas as pd
 import scipy
 
 from private_structural_identification.bounds import WorkloadPolytope, interval_structural_bounds
-from private_structural_identification.laplace import laplace_simultaneous_radius
 from private_structural_identification.noise_aware import find_noise_aware_dual_directions
 from private_structural_identification.real_data import (
     load_adult_benchmark,
@@ -30,7 +28,7 @@ from private_structural_identification.real_data import (
     load_credit_benchmark,
 )
 from private_structural_identification.sampling import (
-    hoeffding_simultaneous_radius,
+    box_confidence_region,
     sample_empirical_distribution,
 )
 from private_structural_identification.seeding import stable_seed
@@ -39,7 +37,6 @@ from private_structural_identification.target_aware import (
     directional_sampling_radius,
     find_canonical_dual_directions,
 )
-from private_structural_identification.uncertainty import IntervalWorkload
 
 METHODS = ("BOX", "TA-UNIFORM", "FACE-UNIFORM", "REF-UNIFORM",
            "TA-ORACLE", "FACE-ORACLE", "REF-ORACLE")
@@ -105,8 +102,6 @@ def run(output_dir: Path, grid: str, replicates: int) -> None:
                 for epsilon in config["epsilons"]:
                     condition = {"dataset": benchmark.name, "target": target, "n": n, "epsilon": epsilon}
                     scale = 2 * benchmark.num_scopes / (n * epsilon)
-                    r_box = (hoeffding_simultaneous_radius(k, n, .025)
-                             + laplace_simultaneous_radius(scale, k, .025))
                     directions = {}
 
                     def radius(v):
@@ -150,8 +145,8 @@ def run(output_dir: Path, grid: str, replicates: int) -> None:
                             "noise-aware-v1", benchmark.name, target, n, epsilon, rep))
                         sample = sample_empirical_distribution(p, n, rng=rng)
                         release = A @ sample + rng.laplace(0, scale, size=k)
-                        box = interval_structural_bounds(IntervalWorkload(
-                            A, release - r_box, release + r_box, benchmark.domain), c)
+                        box = interval_structural_bounds(box_confidence_region(
+                            A, release, n, scale, domain=benchmark.domain), c)
                         if box.success:
                             endpoints["BOX"][rep] = box.lower, box.upper, box.lower, box.upper
                         else:

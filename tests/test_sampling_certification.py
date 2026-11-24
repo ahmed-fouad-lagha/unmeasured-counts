@@ -2,11 +2,17 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from scipy.stats import binomtest
 
 from private_structural_identification.domains import Domain
-from private_structural_identification.laplace import LaplacePrivacyAccounting
+from private_structural_identification.laplace import (
+    LaplacePrivacyAccounting,
+    laplace_simultaneous_radius,
+)
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
+    box_confidence_region,
+    box_radii,
     hoeffding_simultaneous_radius,
     population_structural_certificate,
     sample_empirical_distribution,
@@ -146,3 +152,78 @@ def test_sampling_privacy_certification_reproducibility():
         assert item["population_structural_coverage"] >= item["population_workload_coverage"] - 1e-9
         # Decomposition relationship: A_ID <= A_ID_SAMP <= A_ID_SAMP_DP (up to sample noise)
         assert item["A_ID"] <= item["A_ID_SAMP"] + 1e-5
+
+
+def _three_variable_workload():
+    domain = Domain([2, 3, 2])
+    A = marginal_operator(domain, [(0,), (1,), (2,), (0, 1), (1, 2)])
+    return domain, A
+
+
+def test_box_region_hoeffding_matches_symmetric_radius():
+    _, A = _three_variable_workload()
+    k, n, scale = A.shape[0], 1000, 0.01
+    budget = JointSamplingPrivacyBudget.equal_split(0.05)
+    b_tilde = np.linspace(0.05, 0.6, k)
+    region = box_confidence_region(A, b_tilde, n, scale, budget=budget)
+    r_total = (hoeffding_simultaneous_radius(k, n, budget.alpha_samp)
+               + laplace_simultaneous_radius(scale, k, budget.alpha_priv))
+    np.testing.assert_array_equal(region.lower, b_tilde - r_total)
+    np.testing.assert_array_equal(region.upper, b_tilde + r_total)
+
+
+def test_box_region_clopper_pearson_matches_scipy_at_count_range_ends():
+    _, A = _three_variable_workload()
+    k, n, scale = A.shape[0], 400, 1e-5
+    budget = JointSamplingPrivacyBudget.equal_split(0.05)
+    counts = np.arange(k) * 7
+    # Releases halfway between counts with n * r_priv < 1/2 admit exactly the
+    # counts x and x + 1, so the bounds are CP_lower(x) and CP_upper(x + 1).
+    assert n * laplace_simultaneous_radius(scale, k, budget.alpha_priv) < 0.5
+    region = box_confidence_region(A, (counts + 0.5) / n, n, scale, budget=budget,
+                                   sampling_bound="clopper_pearson")
+    level = 1 - budget.alpha_samp / k
+    for x, lo, hi in zip(counts, region.lower, region.upper):
+        ci_low = binomtest(int(x), n).proportion_ci(confidence_level=level, method="exact")
+        ci_high = binomtest(int(x) + 1, n).proportion_ci(confidence_level=level, method="exact")
+        assert lo == pytest.approx(ci_low.low, abs=1e-10)
+        assert hi == pytest.approx(ci_high.high, abs=1e-10)
+
+
+def test_box_region_clopper_pearson_is_narrower_for_rare_cells():
+    _, A = _three_variable_workload()
+    k, n, scale = A.shape[0], 2000, 0.005
+    b_tilde = np.full(k, 0.01)
+    exact = box_confidence_region(A, b_tilde, n, scale, sampling_bound="clopper_pearson")
+    hoeffding = box_confidence_region(A, b_tilde, n, scale)
+    assert np.all(exact.upper - exact.lower < hoeffding.upper - hoeffding.lower)
+    assert np.all(exact.lower >= 0.0) and np.all(exact.upper <= 1.0)
+
+
+def test_box_region_rejects_unknown_sampling_bound():
+    _, A = _three_variable_workload()
+    with pytest.raises(ValueError):
+        box_confidence_region(A, np.full(A.shape[0], 0.1), 100, 0.01, sampling_bound="normal")
+
+
+@pytest.mark.parametrize("sampling_bound", ["hoeffding", "clopper_pearson"])
+def test_box_region_simultaneous_coverage(sampling_bound):
+    rng = np.random.default_rng(20261124)
+    domain, A = _three_variable_workload()
+    p = rng.dirichlet(np.full(domain.num_states, 0.5))
+    b_star = A @ p
+    k, n, scale = A.shape[0], 300, 2 * 5 / 300
+    reps, covered = 2000, 0
+    for _ in range(reps):
+        release = A @ sample_empirical_distribution(p, n, rng=rng) + rng.laplace(0, scale, size=k)
+        region = box_confidence_region(A, release, n, scale, sampling_bound=sampling_bound)
+        covered += bool(np.all((region.lower <= b_star) & (b_star <= region.upper)))
+    # Nominal level 0.95; allow three Monte Carlo standard errors.
+    assert covered / reps >= 0.95 - 3 * np.sqrt(0.95 * 0.05 / reps)
+
+
+def test_box_radii_components():
+    k, n, scale = 50, 2000, 0.01
+    r_samp, r_priv = box_radii(k, n, scale, 0.02, 0.03)
+    assert r_samp == hoeffding_simultaneous_radius(k, n, 0.02)
+    assert r_priv == laplace_simultaneous_radius(scale, k, 0.03, method="exact_iid")

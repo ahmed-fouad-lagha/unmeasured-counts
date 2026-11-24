@@ -24,6 +24,10 @@ A normalized linear query operator A_W in R^{k x d} defines the true population 
    Guaranteed distribution-free without coordinate independence:
        Pr_{X_{1:n}}[ max_j |b_hat_j - b_j| <= r_samp ] >= 1 - alpha_samp
 
+   Alternatively, when every query is a single marginal cell, n * b_hat_j is
+   Binomial(n, b_j) and exact Clopper-Pearson intervals at level alpha_samp / k
+   replace the Hoeffding radius (Moon, 2026). See ``box_confidence_region``.
+
 2. Differential Privacy Mechanism:
    For privacy budget epsilon > 0 and sample size n, the Laplace mechanism
    adds independent noise Z_j ~ Laplace(0, s) with scale s = Delta_1 / epsilon:
@@ -52,8 +56,10 @@ A normalized linear query operator A_W in R^{k x d} defines the true population 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
+from scipy.stats import beta
 
 from private_structural_identification.bounds import (
     IntervalStructuralResult,
@@ -158,6 +164,94 @@ def sample_empirical_distribution(
     # Draw multinomial counts
     counts = generator.multinomial(n, P_arr)
     return counts.astype(np.float64) / float(n)
+
+
+def box_radii(
+    num_queries: int,
+    sample_size: int,
+    privacy_scale: float,
+    alpha_samp: float = 0.025,
+    alpha_priv: float = 0.025,
+) -> tuple[float, float]:
+    """Simultaneous BOX radii (r_samp, r_priv) over k queries.
+
+    r_samp is the Hoeffding union-bound radius at ``alpha_samp`` and r_priv the
+    exact i.i.d. Laplace radius at ``alpha_priv``; the workload box
+    b_tilde +/- (r_samp + r_priv) fails with probability at most their sum.
+    """
+    r_samp = hoeffding_simultaneous_radius(num_queries, sample_size, alpha_samp)
+    r_priv = laplace_simultaneous_radius(
+        scale=privacy_scale, num_queries=num_queries, alpha=alpha_priv, method="exact_iid",
+    )
+    return r_samp, r_priv
+
+
+SamplingBound = Literal["hoeffding", "clopper_pearson"]
+
+
+def _clopper_pearson_bounds(
+    counts: np.ndarray,
+    sample_size: int,
+    alpha: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Two-sided exact Clopper-Pearson bounds at confidence 1 - alpha for integer counts."""
+    x = counts.astype(np.float64)
+    n = float(sample_size)
+    with np.errstate(invalid="ignore"):
+        lower = np.where(x > 0, beta.ppf(alpha / 2.0, x, n - x + 1.0), 0.0)
+        upper = np.where(x < n, beta.ppf(1.0 - alpha / 2.0, x + 1.0, n - x), 1.0)
+    return lower, upper
+
+
+def box_confidence_region(
+    A: np.ndarray,
+    noisy_workload: np.ndarray,
+    sample_size: int,
+    privacy_scale: float,
+    budget: JointSamplingPrivacyBudget | None = None,
+    sampling_bound: SamplingBound = "hoeffding",
+    domain: Domain | None = None,
+) -> IntervalWorkload:
+    """Simultaneous confidence region for the population workload (BOX).
+
+    The privacy component always uses the exact i.i.d. Laplace radius r_priv at
+    ``budget.alpha_priv``. The sampling component is either
+
+    - ``"hoeffding"``: the symmetric radius r_samp at ``budget.alpha_samp``,
+      giving b_tilde +/- (r_samp + r_priv); valid for any [0, 1] queries.
+    - ``"clopper_pearson"``: exact binomial intervals at ``alpha_samp / k``.
+      Requires each query to be a single marginal cell, so that n * b_hat_j is
+      Binomial(n, b_j). On the privacy event, n * b_hat_j lies in
+      [floor(n (b_tilde_j - r_priv)), ceil(n (b_tilde_j + r_priv))]; because
+      Clopper-Pearson endpoints are nondecreasing in the count, evaluating them
+      at the ends of that range contains b_j whenever the interval at the
+      realized count does.
+
+    In both cases ell <= A p_star <= u holds simultaneously with probability at
+    least 1 - alpha_samp - alpha_priv.
+    """
+    if budget is None:
+        budget = JointSamplingPrivacyBudget.equal_split(0.05)
+    b_tilde = np.asarray(noisy_workload, dtype=np.float64).ravel()
+    k = b_tilde.size
+    r_samp, r_priv = box_radii(k, sample_size, privacy_scale, budget.alpha_samp, budget.alpha_priv)
+
+    if sampling_bound == "hoeffding":
+        r_total = r_samp + r_priv
+        lower, upper = b_tilde - r_total, b_tilde + r_total
+    elif sampling_bound == "clopper_pearson":
+        n = int(sample_size)
+        # Plain floor/ceil: floating-point error can only widen the count range.
+        count_low = np.clip(np.floor(n * (b_tilde - r_priv)), 0, n).astype(np.int64)
+        count_high = np.clip(np.ceil(n * (b_tilde + r_priv)), 0, n).astype(np.int64)
+        alpha_cell = budget.alpha_samp / k
+        lower, _ = _clopper_pearson_bounds(count_low, n, alpha_cell)
+        _, upper = _clopper_pearson_bounds(count_high, n, alpha_cell)
+    else:
+        raise ValueError(
+            f"sampling_bound must be 'hoeffding' or 'clopper_pearson', got {sampling_bound!r}."
+        )
+    return IntervalWorkload(A=A, lower=lower, upper=upper, domain=domain)
 
 
 @dataclass(frozen=True)
@@ -277,16 +371,8 @@ def population_structural_certificate(
     b_tilde = b_hat + noise
 
     # 4. Radii computation
-    r_samp = hoeffding_simultaneous_radius(
-        num_queries=num_queries,
-        sample_size=sample_size,
-        alpha=budget.alpha_samp,
-    )
-    r_priv = laplace_simultaneous_radius(
-        scale=scale,
-        num_queries=num_queries,
-        alpha=budget.alpha_priv,
-        method="exact_iid",
+    r_samp, r_priv = box_radii(
+        num_queries, sample_size, scale, budget.alpha_samp, budget.alpha_priv,
     )
     r_total = r_samp + r_priv
 
@@ -296,11 +382,8 @@ def population_structural_certificate(
     pop_w_cov = bool(np.all(np.abs(b_tilde - b_pop) <= r_total + 1e-14))
 
     # 6. Structural bounding over combined uncertainty region
-    interval_workload = IntervalWorkload(
-        A=A_arr,
-        lower=b_tilde - r_total,
-        upper=b_tilde + r_total,
-        domain=domain,
+    interval_workload = box_confidence_region(
+        A_arr, b_tilde, sample_size, scale, budget=budget, domain=domain,
     )
     struct_res = interval_structural_bounds(interval_workload, c_arr, tol=tol)
 

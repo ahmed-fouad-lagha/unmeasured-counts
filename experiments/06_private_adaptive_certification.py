@@ -18,9 +18,6 @@ from private_structural_identification.bounds import (
     interval_structural_bounds,
 )
 from private_structural_identification.domains import Domain
-from private_structural_identification.laplace import (
-    laplace_simultaneous_radius,
-)
 from private_structural_identification.private_reference import (
     check_point_identification_dispatch,
     construct_product_reference,
@@ -33,7 +30,7 @@ from private_structural_identification.real_data import (
 )
 from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
-    hoeffding_simultaneous_radius,
+    box_confidence_region,
     sample_empirical_distribution,
 )
 from private_structural_identification.seeding import stable_seed
@@ -42,7 +39,6 @@ from private_structural_identification.target_aware import (
     directional_sampling_radius,
     find_canonical_dual_directions,
 )
-from private_structural_identification.uncertainty import IntervalWorkload
 from private_structural_identification.workloads import marginal_operator
 
 
@@ -303,12 +299,9 @@ def run_real_data_benchmark(
                     alpha_s = budget_5pct.alpha_samp / 2.0
                     alpha_p = budget_5pct.alpha_priv / 2.0
 
-                    # Pre-calculate Box radii for full epsilon
+                    # Laplace scale of the full-budget workload release
                     delta_1_full = 2.0 * float(num_scopes) / float(n)
                     scale_full = delta_1_full / eps
-                    r_priv_box = laplace_simultaneous_radius(scale_full, k, alpha=budget_5pct.alpha_priv)
-                    r_samp_box = hoeffding_simultaneous_radius(sample_size=n, num_queries=k, alpha=budget_5pct.alpha_samp)
-                    r_tot_box = r_priv_box + r_samp_box
 
                     # Precompute directional radii for fixed dual directions
                     # 1. TA-UNIFORM radii (uses scale_full)
@@ -344,11 +337,8 @@ def run_real_data_benchmark(
                         # 1. BOX baseline (M3 / M5)
                         noise_box = rng.laplace(0.0, scale_full, size=k)
                         b_tilde_box = b_hat + noise_box
-                        w_box = IntervalWorkload(
-                            A=A_W,
-                            lower=b_tilde_box - r_tot_box,
-                            upper=b_tilde_box + r_tot_box,
-                            domain=b.domain,
+                        w_box = box_confidence_region(
+                            A_W, b_tilde_box, n, scale_full, budget=budget_5pct, domain=b.domain,
                         )
                         res_box = interval_structural_bounds(w_box, c)
                         if res_box.success:

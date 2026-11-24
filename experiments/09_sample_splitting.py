@@ -32,7 +32,6 @@ from private_structural_identification.bounds import (
     WorkloadPolytope,
     interval_structural_bounds,
 )
-from private_structural_identification.laplace import laplace_simultaneous_radius
 from private_structural_identification.noise_aware import find_noise_aware_dual_directions
 from private_structural_identification.private_reference import construct_product_reference
 from private_structural_identification.real_data import (
@@ -41,7 +40,7 @@ from private_structural_identification.real_data import (
     load_credit_benchmark,
 )
 from private_structural_identification.sampling import (
-    hoeffding_simultaneous_radius,
+    box_confidence_region,
     sample_empirical_distribution,
 )
 from private_structural_identification.seeding import stable_seed
@@ -50,7 +49,6 @@ from private_structural_identification.target_aware import (
     directional_sampling_radius,
     find_canonical_dual_directions,
 )
-from private_structural_identification.uncertainty import IntervalWorkload
 from private_structural_identification.workloads import marginal_operator
 
 METHODS = ("BOX", "FACE-UNIFORM", "FACE-SPLIT", "TA-SPLIT")
@@ -118,8 +116,6 @@ def run(output_dir: Path, replicates: int, sample_sizes: tuple[int, ...]) -> Non
             for n_cert in sample_sizes:
                 epsilon = 1.0
                 scale = 2 * benchmark.num_scopes / (n_cert * epsilon)
-                r_box = (hoeffding_simultaneous_radius(k, n_cert, .025)
-                         + laplace_simultaneous_radius(scale, k, .025))
                 uniform = np.full(len(p), 1 / len(p))
                 fixed = {}
                 for label, selection in (("FACE-UNIFORM", "face"),):
@@ -157,8 +153,8 @@ def run(output_dir: Path, replicates: int, sample_sizes: tuple[int, ...]) -> Non
                     directions = {"FACE-UNIFORM": fixed["FACE-UNIFORM"],
                                   "FACE-SPLIT": split,
                                   "TA-SPLIT": (ta_ref, ta_up, ta_low)}
-                    box = interval_structural_bounds(IntervalWorkload(
-                        A, release - r_box, release + r_box, domain), c)
+                    box = interval_structural_bounds(box_confidence_region(
+                        A, release, n_cert, scale, domain=domain), c)
                     if box.success:
                         endpoints["BOX"][rep] = box.lower, box.upper, box.lower, box.upper
                     else:
