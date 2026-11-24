@@ -1,6 +1,6 @@
 {
   "source": "frozen results/noise_aware_certification and real_data_benchmark artifacts",
-  "analysis_script_sha256": "f27ffcdb136bfdf78469be84ad1c4ca93cc647a3e7f3cb3cc88010f90d125da5",
+  "analysis_script_sha256": "6ae735e8be8838dd2c010c6575995f1e632f00f9133694598527c9d50bd16ad3",
   "bootstrap_resamples": 2000,
   "multiplicity_family": "54 conditions per method/comparator pair",
   "summary_rows": 15,
@@ -15,11 +15,11 @@
   },
   "directional_calibration_rows": 24,
   "directional_calibration_nonzero_rows": 18,
-  "directional_calibration_min_ratio": 2.9594079688191366,
-  "directional_calibration_max_ratio": 3.0931869815841413,
-  "directional_calibration_mean_ratio": 3.0507823738471327,
+  "directional_calibration_min_ratio": 1.786147621755087,
+  "directional_calibration_max_ratio": 1.8009236875710595,
+  "directional_calibration_mean_ratio": 1.7910584660713214,
   "runtime_median_seconds": {
-    "face_selection": 0.018484622498363024,
-    "box_lp": 0.0051740384951699525
+    "face_selection": 0.020518990499112988,
+    "box_lp": 0.005543211998883635
   }
 }
