@@ -17,6 +17,7 @@ from private_structural_identification.target_aware import (
     directional_laplace_radius,
     directional_sampling_radius,
     find_canonical_dual_directions,
+    intersected_endpoints,
     kl_lower_confidence_bound,
     kl_upper_confidence_bound,
     target_aware_structural_certificate,
@@ -379,3 +380,40 @@ def test_directional_endpoints_rejects_unknown_noise():
     pair = find_canonical_dual_directions(A, np.array([1.0, 0, 0, 0]), domain=domain)
     with pytest.raises(ValueError):
         directional_endpoints(A, pair, A @ np.full(4, 0.25), 100, 0.01, noise="poisson")
+
+
+def test_intersection_of_one_candidate_equals_its_endpoints():
+    domain = Domain([2, 2, 2])
+    A = marginal_operator(domain, [(0, 1), (1, 2)])
+    c = np.eye(8)[0]
+    pair = find_canonical_dual_directions(A, c, domain=domain)
+    release = A @ np.full(8, 1 / 8)
+    for bound in ("two_sided_radius", "one_sided_kl"):
+        assert intersected_endpoints(A, [pair], release, 1000, 0.004, bound=bound) == (
+            directional_endpoints(A, pair, release, 1000, 0.004, bound=bound))
+
+
+def test_intersection_rejects_empty_candidates():
+    domain = Domain([2, 2])
+    A = marginal_operator(domain, [(0,), (1,)])
+    with pytest.raises(ValueError):
+        intersected_endpoints(A, [], A @ np.full(4, 0.25), 100, 0.01)
+
+
+def test_intersection_covers_identified_interval():
+    rng = np.random.default_rng(9)
+    domain = Domain([2, 2, 2])
+    A = marginal_operator(domain, [(0, 1), (1, 2)])
+    p = rng.dirichlet(np.ones(8))
+    c = np.eye(8)[0]
+    pairs = [find_canonical_dual_directions(A, c, domain=domain, p_ref=ref)
+             for ref in (np.full(8, 1 / 8), rng.dirichlet(np.ones(8)), rng.dirichlet(np.ones(8)))]
+    A_eq, b_eq = np.vstack([A, np.ones(8)]), np.append(A @ p, 1)
+    id_low = linprog(c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None), method="highs").fun
+    id_up = -linprog(-c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None), method="highs").fun
+    n, scale, reps, covered = 400, 0.01, 2000, 0
+    for _ in range(reps):
+        release = A @ sample_empirical_distribution(p, n, rng=rng) + rng.laplace(0, scale, size=A.shape[0])
+        low, up = intersected_endpoints(A, pairs, release, n, scale)
+        covered += bool(low <= id_low + 1e-9 and up >= id_up - 1e-9)
+    assert covered / reps >= 0.95 - 3 * np.sqrt(0.95 * 0.05 / reps)

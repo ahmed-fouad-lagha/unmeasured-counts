@@ -41,6 +41,7 @@ Tighter certificate (``directional_endpoints(..., bound="one_sided_kl")``):
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -343,6 +344,42 @@ def directional_endpoints(
             float(mu @ b_tilde) - r_priv_low, float(g_low.min()), float(g_low.max()),
             sample_size, alpha_s)
     return float(lower), float(upper)
+
+
+def intersected_endpoints(
+    A: np.ndarray,
+    dual_pairs: Sequence[DualDirectionPair],
+    noisy_workload: np.ndarray,
+    sample_size: int,
+    privacy_scale: float,
+    budget: JointSamplingPrivacyBudget | None = None,
+    bound: DirectionalBound = "one_sided_kl",
+    noise: NoiseDistribution = "laplace",
+) -> tuple[float, float]:
+    """Raw endpoints (max_i L_i, min_i U_i) over K candidate direction pairs.
+
+    Each candidate is certified by ``directional_endpoints`` with the budget divided
+    by K. A union bound over the K candidates, both endpoints, and both error
+    sources shows that, with probability at least 1 - alpha_samp - alpha_priv,
+    every candidate interval contains the identified interval simultaneously, and
+    hence so does their intersection. The candidates must be fixed before the
+    certification release (see ``candidate_dual_directions``); the intersection
+    itself may use the release.
+    """
+    if budget is None:
+        budget = JointSamplingPrivacyBudget.equal_split(0.05)
+    if len(dual_pairs) == 0:
+        raise ValueError("dual_pairs must contain at least one candidate.")
+    k = len(dual_pairs)
+    share = JointSamplingPrivacyBudget(
+        total_alpha=budget.total_alpha / k,
+        alpha_samp=budget.alpha_samp / k,
+        alpha_priv=budget.alpha_priv / k,
+    )
+    endpoints = [directional_endpoints(A, pair, noisy_workload, sample_size, privacy_scale,
+                                       budget=share, bound=bound, noise=noise)
+                 for pair in dual_pairs]
+    return max(low for low, _ in endpoints), min(up for _, up in endpoints)
 
 
 def find_canonical_dual_directions(

@@ -7,7 +7,10 @@ pytest.importorskip("cvxpy")
 
 from private_structural_identification.domains import Domain
 from private_structural_identification.gaussian import directional_gaussian_radius
-from private_structural_identification.noise_aware import find_noise_aware_dual_directions
+from private_structural_identification.noise_aware import (
+    candidate_dual_directions,
+    find_noise_aware_dual_directions,
+)
 from private_structural_identification.target_aware import (
     directional_laplace_radius,
     directional_sampling_radius,
@@ -167,3 +170,44 @@ def test_selection_rejects_unknown_noise():
     A, p, c = witness()
     with pytest.raises(ValueError):
         find_noise_aware_dual_directions(A, c, 2000, 0.003, p, noise="poisson")
+
+
+def candidate_witness():
+    domain = Domain([2, 3, 2])
+    A = marginal_operator(domain, [(0, 1), (1, 2)])
+    c = np.zeros(domain.num_states)
+    c[0] = 1.0
+    return domain, A, c
+
+
+def test_candidates_start_with_uniform_face_and_are_distinct_and_feasible():
+    domain, A, c = candidate_witness()
+    n, scale = 2000, 0.004
+    candidates = candidate_dual_directions(A, c, n, scale, domain, np.random.default_rng(1),
+                                           num_references=60)
+    uniform = find_noise_aware_dual_directions(A, c, n, scale, np.full(12, 1 / 12)).dual_pair
+    assert np.array_equal(candidates[0].lambda_upper, uniform.lambda_upper)
+    assert np.array_equal(candidates[0].mu_lower, uniform.mu_lower)
+    assert len(candidates) >= 2
+    for i, pair in enumerate(candidates):
+        assert np.all(A.T @ pair.lambda_upper + pair.nu_upper >= c - 1e-12)
+        assert np.all(A.T @ pair.mu_lower + pair.eta_lower <= c + 1e-12)
+        for other in candidates[:i]:
+            assert not (np.allclose(pair.lambda_upper, other.lambda_upper, atol=1e-9)
+                        and np.allclose(pair.mu_lower, other.mu_lower, atol=1e-9))
+
+
+def test_candidates_are_reproducible_from_the_seed():
+    domain, A, c = candidate_witness()
+    first = candidate_dual_directions(A, c, 2000, 0.004, domain, np.random.default_rng(2), 30)
+    second = candidate_dual_directions(A, c, 2000, 0.004, domain, np.random.default_rng(2), 30)
+    assert len(first) == len(second)
+    for a, b in zip(first, second):
+        assert np.array_equal(a.lambda_upper, b.lambda_upper)
+        assert np.array_equal(a.mu_lower, b.mu_lower)
+
+
+def test_candidates_without_random_references_is_uniform_only():
+    domain, A, c = candidate_witness()
+    assert len(candidate_dual_directions(A, c, 2000, 0.004, domain,
+                                         np.random.default_rng(3), num_references=0)) == 1

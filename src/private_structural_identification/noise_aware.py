@@ -20,6 +20,7 @@ import numpy as np
 from scipy.optimize import linprog
 from scipy.stats import norm
 
+from private_structural_identification.domains import Domain
 from private_structural_identification.gaussian import directional_gaussian_radius
 from private_structural_identification.sampling import JointSamplingPrivacyBudget, NoiseDistribution
 from private_structural_identification.target_aware import (
@@ -222,3 +223,52 @@ def find_noise_aware_dual_directions(
         upper_ref, lower_ref, slack_up, slack_low, max(violation_up, violation_low),
         (status_up, status_low), perf_counter() - started,
     )
+
+
+def candidate_dual_directions(
+    A: np.ndarray,
+    c: np.ndarray,
+    sample_size: int,
+    scale_priv: float,
+    domain: Domain,
+    rng: np.random.Generator,
+    num_references: int = 300,
+    concentration: float = 1.0,
+    budget: JointSamplingPrivacyBudget | None = None,
+    noise: NoiseDistribution = "laplace",
+) -> list[DualDirectionPair]:
+    """Distinct FACE direction pairs over a data-independent set of references.
+
+    The uniform reference comes first; ``num_references`` product references
+    follow, with each variable's one-way marginal drawn from a symmetric
+    Dirichlet(``concentration``) using ``rng``. FACE depends on the reference only
+    through its noiseless optimal dual face, of which there are finitely many, so
+    the distinct pairs form a short list. The list must be built before the
+    certification release and from no certification data; ``intersected_endpoints``
+    then certifies all of them simultaneously.
+    """
+    if num_references < 0:
+        raise ValueError(f"num_references must be nonnegative, got {num_references}.")
+    if concentration <= 0:
+        raise ValueError(f"concentration must be positive, got {concentration}.")
+    references = [np.full(domain.num_states, 1.0 / domain.num_states)]
+    for _ in range(num_references):
+        reference = np.ones(1)
+        for cardinality in domain.cardinalities:
+            reference = np.kron(reference, rng.dirichlet(np.full(cardinality, concentration)))
+        references.append(reference)
+
+    candidates: list[DualDirectionPair] = []
+    for reference in references:
+        pair = find_noise_aware_dual_directions(
+            A, c, sample_size, scale_priv, reference, budget=budget,
+            selection="reference_optimal", noise=noise).dual_pair
+        duplicate = any(
+            np.allclose(pair.lambda_upper, other.lambda_upper, rtol=0, atol=1e-9)
+            and np.allclose(pair.mu_lower, other.mu_lower, rtol=0, atol=1e-9)
+            and abs(pair.nu_upper - other.nu_upper) <= 1e-9
+            and abs(pair.eta_lower - other.eta_lower) <= 1e-9
+            for other in candidates)
+        if not duplicate:
+            candidates.append(pair)
+    return candidates
