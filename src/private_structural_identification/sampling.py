@@ -59,11 +59,12 @@ from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
-from scipy.stats import beta
+from scipy.stats import beta, chi2
 
 from private_structural_identification.bounds import (
     IntervalStructuralResult,
     interval_structural_bounds,
+    workload_least_squares_projection,
 )
 from private_structural_identification.domains import Domain
 from private_structural_identification.gaussian import gaussian_simultaneous_radius
@@ -71,7 +72,7 @@ from private_structural_identification.laplace import (
     LaplacePrivacyAccounting,
     laplace_simultaneous_radius,
 )
-from private_structural_identification.uncertainty import IntervalWorkload
+from private_structural_identification.uncertainty import EllipsoidWorkload, IntervalWorkload
 
 
 def hoeffding_simultaneous_radius(
@@ -276,6 +277,42 @@ def box_confidence_region(
         )
     return IntervalWorkload(A=A, lower=lower, upper=upper, domain=domain)
 
+
+
+def ellipsoid_confidence_region(
+    A: np.ndarray,
+    noisy_workload: np.ndarray,
+    sample_size: int,
+    privacy_scale: float,
+    alpha: float = 0.05,
+    noise: NoiseDistribution = "laplace",
+    domain: Domain | None = None,
+) -> EllipsoidWorkload:
+    """Asymptotic Gaussian ellipsoid for the population workload (strict-bounds baseline).
+
+    Approximates b_tilde - b_star as N(0, Sigma) with the plug-in covariance
+        Sigma = (A diag(p_hat) A^T - A p_hat p_hat^T A^T) / n + v I,
+    where p_hat is a least-squares projection of the release onto the simplex image
+    and v is the noise variance (2 s^2 for Laplace, s^2 for Gaussian), and returns
+    { b : (b - b_tilde)^T Sigma^{-1} (b - b_tilde) <= chi2_{k, 1 - alpha} }, as in the
+    simultaneous strict bounds used by Stanley, Patil and Kuusela (2022). Coverage is
+    asymptotic and relies on the plug-in; unlike ``box_confidence_region`` this is
+    not a finite-sample guarantee.
+    """
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
+    if noise not in ("laplace", "gaussian"):
+        raise ValueError(f"noise must be 'laplace' or 'gaussian', got {noise!r}.")
+    A_arr = np.asarray(A, dtype=np.float64)
+    b_tilde = np.asarray(noisy_workload, dtype=np.float64).ravel()
+    p_hat = workload_least_squares_projection(A_arr, b_tilde)
+    b_hat = A_arr @ p_hat
+    sampling_covariance = (A_arr @ (p_hat[:, None] * A_arr.T) - np.outer(b_hat, b_hat)) / sample_size
+    variance = 2.0 * privacy_scale ** 2 if noise == "laplace" else privacy_scale ** 2
+    covariance = sampling_covariance + variance * np.eye(b_tilde.size)
+    covariance = (covariance + covariance.T) / 2.0
+    return EllipsoidWorkload(A=A_arr, center=b_tilde, covariance=covariance,
+                             threshold=float(chi2.ppf(1.0 - alpha, b_tilde.size)), domain=domain)
 
 @dataclass(frozen=True)
 class PopulationCertificationResult:

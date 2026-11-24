@@ -277,3 +277,44 @@ def test_three_case_benchmark_reproducibility():
     assert verifs["case_c_strictly_greater_ambiguity"]
     assert verifs["all_witnesses_valid"]
 
+
+
+def _ellipsoid_witness():
+    from private_structural_identification.workloads import marginal_operator as _marginal
+    domain = Domain([2, 2, 2])
+    A = _marginal(domain, [(0, 1), (1, 2)])
+    p = np.array([0.2, 0.05, 0.1, 0.15, 0.05, 0.2, 0.1, 0.15])
+    return domain, A, p, np.eye(8)[0]
+
+
+def test_least_squares_projection_recovers_attainable_workload():
+    from private_structural_identification.bounds import workload_least_squares_projection
+    _, A, p, _ = _ellipsoid_witness()
+    projected = workload_least_squares_projection(A, A @ p)
+    assert projected.min() >= 0 and projected.sum() == pytest.approx(1.0)
+    np.testing.assert_allclose(A @ projected, A @ p, atol=1e-6)
+
+
+def test_ellipsoid_bounds_shrink_to_identified_interval():
+    from private_structural_identification.bounds import ellipsoid_structural_bounds
+    from private_structural_identification.uncertainty import EllipsoidWorkload
+    domain, A, p, c = _ellipsoid_witness()
+    exact = linear_structural_interval(WorkloadPolytope(A, A @ p, domain=domain), c)
+    tight = ellipsoid_structural_bounds(EllipsoidWorkload(A, A @ p, 1e-10 * np.eye(A.shape[0]), 1.0), c)
+    assert tight.success
+    assert tight.lower == pytest.approx(exact.lower, abs=1e-4)
+    assert tight.upper == pytest.approx(exact.upper, abs=1e-4)
+    wide = ellipsoid_structural_bounds(EllipsoidWorkload(A, A @ p, 1e-4 * np.eye(A.shape[0]), 9.0), c)
+    assert wide.lower <= tight.lower + 1e-7 and wide.upper >= tight.upper - 1e-7
+
+
+def test_ellipsoid_workload_rejects_invalid_shape_matrix():
+    from private_structural_identification.uncertainty import EllipsoidWorkload
+    _, A, p, _ = _ellipsoid_witness()
+    k = A.shape[0]
+    with pytest.raises(ValueError):
+        EllipsoidWorkload(A, A @ p, -np.eye(k), 1.0)
+    with pytest.raises(ValueError):
+        EllipsoidWorkload(A, A @ p, np.eye(k + 1), 1.0)
+    with pytest.raises(ValueError):
+        EllipsoidWorkload(A, A @ p, np.eye(k), 0.0)

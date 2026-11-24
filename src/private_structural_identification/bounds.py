@@ -7,7 +7,7 @@ import numpy as np
 from scipy.optimize import linprog
 
 from private_structural_identification.domains import Domain
-from private_structural_identification.uncertainty import IntervalWorkload
+from private_structural_identification.uncertainty import EllipsoidWorkload, IntervalWorkload
 
 
 @dataclass(frozen=True)
@@ -559,3 +559,62 @@ def interval_structural_bounds(
         is_valid=is_valid,
         solver_metadata=solver_metadata,
     )
+
+
+def _require_cvxpy():
+    try:
+        import cvxpy as cp
+    except ImportError as exc:
+        raise ImportError("Install the optimization extra: pip install -e '.[optimization]'.") from exc
+    return cp
+
+
+def workload_least_squares_projection(A: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """A distribution p in the simplex minimizing ||A p - b||_2 (a minimizer, not unique)."""
+    cp = _require_cvxpy()
+    A_arr = np.asarray(A, dtype=np.float64)
+    b_arr = np.asarray(b, dtype=np.float64).ravel()
+    p = cp.Variable(A_arr.shape[1], nonneg=True)
+    problem = cp.Problem(cp.Minimize(cp.sum_squares(A_arr @ p - b_arr)), [cp.sum(p) == 1])
+    problem.solve(solver="CLARABEL")
+    if problem.status != cp.OPTIMAL or p.value is None:
+        raise RuntimeError(f"Least-squares workload projection failed: {problem.status}.")
+    projected = np.maximum(np.asarray(p.value, dtype=np.float64).ravel(), 0.0)
+    return projected / projected.sum()
+
+
+@dataclass(frozen=True)
+class EllipsoidStructuralResult:
+    """Bounds of c^T p over an ellipsoidal workload region intersected with the simplex."""
+
+    lower: float
+    upper: float
+    success: bool
+    status: str
+
+
+def ellipsoid_structural_bounds(region: EllipsoidWorkload, c: np.ndarray) -> EllipsoidStructuralResult:
+    """Solve min / max c^T p over { p in Delta : ||L^{-1}(A p - center)||_2 <= sqrt(threshold) }.
+
+    L is the Cholesky factor of the region covariance, so the constraint is the
+    ellipsoid of ``EllipsoidWorkload``; both problems are second-order cone programs
+    solved by CLARABEL with gap and feasibility tolerances 1e-8.
+    """
+    cp = _require_cvxpy()
+    c_arr = np.asarray(c, dtype=np.float64).ravel()
+    if c_arr.shape != (region.A.shape[1],):
+        raise ValueError("c must match the number of domain states.")
+    factor = np.linalg.cholesky(region.covariance)
+    whitened_A = np.linalg.solve(factor, region.A)
+    whitened_center = np.linalg.solve(factor, region.center)
+    p = cp.Variable(region.A.shape[1], nonneg=True)
+    constraints = [cp.sum(p) == 1,
+                   cp.norm(whitened_A @ p - whitened_center, 2) <= np.sqrt(region.threshold)]
+    values, statuses = [], []
+    for sense in (cp.Minimize, cp.Maximize):
+        problem = cp.Problem(sense(c_arr @ p), constraints)
+        problem.solve(solver="CLARABEL", tol_gap_abs=1e-8, tol_gap_rel=1e-8, tol_feas=1e-8)
+        statuses.append(str(problem.status))
+        values.append(float(problem.value) if problem.status == cp.OPTIMAL else np.nan)
+    success = all(status == cp.OPTIMAL for status in statuses)
+    return EllipsoidStructuralResult(values[0], values[1], success, "/".join(statuses))

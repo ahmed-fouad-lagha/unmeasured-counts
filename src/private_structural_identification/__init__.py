@@ -1,13 +1,16 @@
 """Private Structural Identification package."""
 
 from .bounds import (
+    EllipsoidStructuralResult,
     IntervalResult,
     IntervalStructuralResult,
     IntervalWorkloadPolytope,
     OptimizationResult,
     WorkloadPolytope,
+    ellipsoid_structural_bounds,
     interval_structural_bounds,
     linear_structural_interval,
+    workload_least_squares_projection,
 )
 from .domains import Domain
 from .functionals import (
@@ -33,6 +36,7 @@ from .sampling import (
     PopulationCertificationResult,
     box_confidence_region,
     box_radii,
+    ellipsoid_confidence_region,
     hoeffding_simultaneous_radius,
     population_structural_certificate,
     sample_empirical_distribution,
@@ -51,7 +55,7 @@ from .target_aware import (
     kl_upper_confidence_bound,
     target_aware_structural_certificate,
 )
-from .uncertainty import IntervalWorkload
+from .uncertainty import EllipsoidWorkload, IntervalWorkload
 from .workloads import canonical_workload_scopes, evaluate_workload, marginal_operator
 
 __version__ = "0.1.0"
@@ -59,6 +63,8 @@ __version__ = "0.1.0"
 __all__ = [
     "Domain",
     "DualDirectionPair",
+    "EllipsoidStructuralResult",
+    "EllipsoidWorkload",
     "GaussianPrivacyAccounting",
     "IntervalResult",
     "IntervalStructuralResult",
@@ -81,6 +87,8 @@ __all__ = [
     "directional_laplace_chernoff_radius",
     "directional_laplace_radius",
     "directional_sampling_radius",
+    "ellipsoid_confidence_region",
+    "ellipsoid_structural_bounds",
     "evaluate_workload",
     "find_canonical_dual_directions",
     "finite_group_integrity_functional",
@@ -100,4 +108,5 @@ __all__ = [
     "state_indicator_functional",
     "target_aware_structural_certificate",
     "total_variation_distance",
+    "workload_least_squares_projection",
 ]

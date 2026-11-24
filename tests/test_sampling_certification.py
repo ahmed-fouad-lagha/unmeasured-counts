@@ -13,6 +13,7 @@ from private_structural_identification.sampling import (
     JointSamplingPrivacyBudget,
     box_confidence_region,
     box_radii,
+    ellipsoid_confidence_region,
     hoeffding_simultaneous_radius,
     population_structural_certificate,
     sample_empirical_distribution,
@@ -254,3 +255,18 @@ def test_box_region_gaussian_simultaneous_coverage(sampling_bound):
                                        noise="gaussian")
         covered += bool(np.all((region.lower <= b_star) & (b_star <= region.upper)))
     assert covered / reps >= 0.95 - 3 * np.sqrt(0.95 * 0.05 / reps)
+
+
+def test_ellipsoid_region_covers_population_workload_asymptotically():
+    rng = np.random.default_rng(10)
+    domain, A = _three_variable_workload()
+    p = rng.dirichlet(np.full(domain.num_states, 2.0))
+    b_star = A @ p
+    k, n, sigma, reps, covered = A.shape[0], 2000, 0.005, 300, 0
+    for _ in range(reps):
+        release = A @ sample_empirical_distribution(p, n, rng=rng) + rng.normal(0, sigma, size=k)
+        region = ellipsoid_confidence_region(A, release, n, sigma, noise="gaussian")
+        gap = b_star - region.center
+        covered += bool(gap @ np.linalg.solve(region.covariance, gap) <= region.threshold)
+    # Asymptotic plug-in region: check approximate, not exact, nominal coverage.
+    assert covered / reps >= 0.90

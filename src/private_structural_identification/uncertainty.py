@@ -192,3 +192,59 @@ class IntervalWorkload:
             and max_workload_viol <= tol
         )
         return is_valid, max_workload_viol, norm_res, min_p
+
+
+@dataclass(frozen=True)
+class EllipsoidWorkload:
+    """Ellipsoidal workload uncertainty region
+
+        { p in Delta : (A p - center)^T covariance^{-1} (A p - center) <= threshold }.
+
+    Attributes
+    ----------
+    A:
+        Measurement operator matrix of shape (k, d).
+    center:
+        Ellipsoid center of length k (typically the noisy release).
+    covariance:
+        Symmetric positive definite (k, k) shape matrix.
+    threshold:
+        Positive radius-squared bound, e.g. a chi-square quantile.
+    domain:
+        Optional Domain object associated with the input dimension d.
+    """
+
+    A: np.ndarray
+    center: np.ndarray
+    covariance: np.ndarray
+    threshold: float
+    domain: Domain | None = None
+
+    def __post_init__(self) -> None:
+        A_arr = np.asarray(self.A, dtype=np.float64)
+        center = np.asarray(self.center, dtype=np.float64).ravel()
+        covariance = np.asarray(self.covariance, dtype=np.float64)
+        if A_arr.ndim != 2:
+            raise ValueError(f"Measurement matrix A must be 2D, got shape {A_arr.shape}.")
+        k, d = A_arr.shape
+        if center.shape != (k,) or covariance.shape != (k, k):
+            raise ValueError("center and covariance must match the number of queries.")
+        if not (np.isfinite(A_arr).all() and np.isfinite(center).all()
+                and np.isfinite(covariance).all()):
+            raise ValueError("A, center, and covariance must be finite.")
+        if not np.allclose(covariance, covariance.T, rtol=0, atol=1e-12):
+            raise ValueError("covariance must be symmetric.")
+        try:
+            np.linalg.cholesky(covariance)
+        except np.linalg.LinAlgError as exc:
+            raise ValueError("covariance must be positive definite.") from exc
+        if not (np.isfinite(self.threshold) and self.threshold > 0):
+            raise ValueError(f"threshold must be positive and finite, got {self.threshold}.")
+        if self.domain is not None and d != self.domain.num_states:
+            raise ValueError("Measurement matrix column dimension does not match domain states.")
+        for array in (A_arr, center, covariance):
+            array.setflags(write=False)
+        object.__setattr__(self, "A", A_arr)
+        object.__setattr__(self, "center", center)
+        object.__setattr__(self, "covariance", covariance)
+        object.__setattr__(self, "threshold", float(self.threshold))
