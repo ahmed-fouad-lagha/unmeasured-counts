@@ -134,6 +134,37 @@ Both studies write into `results/` and refuse to overwrite nonempty output
 directories. Copy the frozen artifacts before running them if they must be
 preserved.
 
+## Provenance of frozen results
+
+Each frozen study records SHA-256 hashes of the source files that produced it.
+Some source files were edited after the studies ran (input validation, import
+style, a crossing fallback that the shared-release and sample-splitting code
+paths handle separately, and moving BOX region construction into
+`box_confidence_region`). The edits do not change any reported number; the
+refactored BOX code reproduces every saved BOX endpoint exactly,
+but the current files no longer match the recorded hashes. The table lists the
+commit at which every recorded hash matches.
+
+| Results directory | Producing code | Recorded hashes match at |
+|---|---|---|
+| `results/noise_aware_certification/` | `experiments/08_noise_aware_certification.py` | `a9f5fb9` (also stored as `source_commit`) |
+| `results/sample_splitting/` | `experiments/09_sample_splitting.py` | `f9135a6` |
+| `results/threshold_decisions/` | `scripts/analyze_threshold_decisions.py` | `a9f5fb9` |
+| `results/benchmark_sensitivity_analysis/` | `experiments/10_benchmark_sensitivity_analysis.py` | `3c79020` |
+
+Notes:
+
+- The 54 trial files in `results/noise_aware_certification/trials/` match the
+  hashes recorded by the threshold analysis. Its `config.json` and
+  `manifest.json` differ from those hashes only by the later addition of the
+  `source_commit` field.
+- `results/threshold_decisions/manifest.json` also hashes
+  `reports/threshold_decision_protocol.md`. That planning note is not included
+  in this artifact.
+- The audit commands above (`scripts/analyze_noise_aware.py` and
+  `scripts/analyze_threshold_decisions.py`) run against the current code. The
+  threshold analysis reproduces `rates.csv` byte for byte.
+
 ## License and data
 
 The original code and manuscript source in this repository are available under
