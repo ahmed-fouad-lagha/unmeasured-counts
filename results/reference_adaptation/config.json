@@ -1,0 +1,56 @@
+{
+  "method": "FACE-UNION-KL",
+  "candidates": "uniform reference plus product references with Dirichlet one-way marginals",
+  "num_references": 300,
+  "concentration": 1.0,
+  "candidate_seed_namespace": "reference-candidates-v1",
+  "certificate": "one-sided KL endpoints at alpha / K per candidate, intersected",
+  "mechanisms": {
+    "laplace": {
+      "seed_namespace": "noise-aware-v1",
+      "box_trials": "results/noise_aware_certification/trials",
+      "comparator_trials": "results/shared_release_extensions/trials"
+    },
+    "gaussian": {
+      "seed_namespace": "gaussian-release-v1",
+      "box_trials": "results/gaussian_releases/trials",
+      "comparator_trials": "results/gaussian_releases/trials"
+    }
+  },
+  "sample_sizes": [
+    500,
+    2000,
+    10000
+  ],
+  "epsilons": [
+    0.25,
+    1.0,
+    4.0
+  ],
+  "replicates": 500,
+  "alpha_samp": 0.025,
+  "alpha_priv": 0.025,
+  "comparators": [
+    "BOX",
+    "BOX-CP",
+    "FACE-UNIFORM-KL"
+  ],
+  "bootstrap_resamples": 1000,
+  "multiplicity_resamples": 2000,
+  "comparison_tolerance": 1e-07,
+  "python": "3.12.15",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "source_commit": "b4c93c93cdf930c994cbaae6382f690fdf5e9453",
+  "source_sha256": {
+    "experiments/13_reference_adaptation.py": "65e28ae48eed4779fbe473ef882a6e6798fd03bd0edfbd0c4cd369b5eb8a9568",
+    "experiments/study_tools.py": "5b02522de47ea248617bea13364bb4ddc077ad9ba5fd039edb606ffd640bdaad",
+    "src/private_structural_identification/noise_aware.py": "a21e25290260c3c83fbf2b51b10a3b0d971757377973fa35362f68b1fd702177",
+    "src/private_structural_identification/target_aware.py": "7f1ab821cf68b186dd79a0f4903770c7ec101e103da81320c293a952a676743e",
+    "src/private_structural_identification/gaussian.py": "e4925ee6f50f41650a6ccaca52a851d8e13f70020570c1d46a71e04e17e6af28",
+    "src/private_structural_identification/sampling.py": "80773240f35a30806c00076663e8ad4a454b2e383b16c969f0cacae3892bf971",
+    "src/private_structural_identification/bounds.py": "6e30612b17b35887a402d3fe6d0d120a51fbd5d686397425057ad416b6631f90",
+    "src/private_structural_identification/real_data.py": "1f6fb7cae286a71b690e39ff857aee2872cfd13e1b4df66c05de519d57c3ee05",
+    "src/private_structural_identification/seeding.py": "5d3ed4d45e24c98486b1bf6254e084c6ce7c3b89104c4c58edf340f1ba14e7f8"
+  }
+}

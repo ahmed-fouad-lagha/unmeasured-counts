@@ -154,6 +154,24 @@ Laplace study.
 
 It takes about six minutes.
 
+## Reference adaptation (FACE-UNION-KL)
+
+`results/reference_adaptation/` evaluates jointly certified reference
+adaptation on both release studies. Before any certification data, each
+condition collects the distinct FACE direction pairs over the uniform
+reference and 300 product references with Dirichlet(1) one-way marginals;
+FACE-UNION-KL certifies all K candidates at alpha / K with one-sided KL
+endpoints and reports their intersection, which remains valid by a union
+bound.
+
+```bash
+.venv/bin/python experiments/13_reference_adaptation.py --output-dir /tmp/reference-adaptation-check
+```
+
+It regenerates the Laplace and Gaussian releases, stops unless each
+reproduces the saved BOX interval exactly, compares with the saved BOX,
+BOX-CP, and FACE-UNIFORM-KL trials, and takes about 25 minutes.
+
 ## Expensive experiments (run only deliberately)
 
 These commands regenerate Monte Carlo studies and are not needed to validate
@@ -190,6 +208,7 @@ commit at which every recorded hash matches.
 | `results/benchmark_sensitivity_analysis/` | `experiments/10_benchmark_sensitivity_analysis.py` | `cdf8498` |
 | `results/shared_release_extensions/` | `experiments/11_shared_release_extensions.py` | `ac6a093` (also stored as `source_commit`) |
 | `results/gaussian_releases/` | `experiments/12_gaussian_releases.py` | `ac4c26d` (also stored as `source_commit`) |
+| `results/reference_adaptation/` | `experiments/13_reference_adaptation.py` | `b4c93c9` (also stored as `source_commit`) |
 
 Notes:
 
