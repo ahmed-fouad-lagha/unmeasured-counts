@@ -22,7 +22,6 @@ import argparse
 import hashlib
 import json
 import platform
-import subprocess
 from pathlib import Path
 from time import perf_counter
 
@@ -44,6 +43,15 @@ from private_structural_identification.sampling import (
 from private_structural_identification.seeding import stable_seed
 from private_structural_identification.target_aware import directional_endpoints
 
+from study_tools import (
+    COMPARISON_TOLERANCE,
+    bootstrap_p_value,
+    clip,
+    holm_adjust,
+    paired_summary,
+    source_commit,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
 FROZEN = ROOT / "results/noise_aware_certification"
 DIRECTIONAL = {"FACE": "reference_optimal", "REF": "reference_radius"}
@@ -53,11 +61,11 @@ COMPARATORS = {
     "REF-UNIFORM-KL": ("BOX", "BOX-CP", "REF-UNIFORM"),
 }
 METHODS = tuple(COMPARATORS)
-COMPARISON_TOLERANCE = 1e-7
 BOOTSTRAP_RESAMPLES = 1000
 MULTIPLICITY_RESAMPLES = 2000
 SOURCE_PATHS = (
     "experiments/11_shared_release_extensions.py",
+    "experiments/study_tools.py",
     "src/private_structural_identification/sampling.py",
     "src/private_structural_identification/target_aware.py",
     "src/private_structural_identification/noise_aware.py",
@@ -66,55 +74,6 @@ SOURCE_PATHS = (
     "src/private_structural_identification/real_data.py",
     "src/private_structural_identification/seeding.py",
 )
-
-
-def paired_summary(differences: np.ndarray, indices: np.ndarray) -> dict[str, float]:
-    """Mean paired difference, percentile bootstrap interval, win and tie rates."""
-    means = differences[indices].mean(axis=1)
-    return {
-        "mean_difference": float(differences.mean()),
-        "ci_lower": float(np.quantile(means, .025)),
-        "ci_upper": float(np.quantile(means, .975)),
-        "win_rate": float(np.mean(differences < -COMPARISON_TOLERANCE)),
-        "tie_rate": float(np.mean(np.abs(differences) <= COMPARISON_TOLERANCE)),
-    }
-
-
-def bootstrap_p_value(differences: np.ndarray, indices: np.ndarray) -> float:
-    """Two-sided paired bootstrap p-value, floored at the resolution 1 / B."""
-    means = differences[indices].mean(axis=1)
-    p_value = 2 * min(float((means >= 0).mean()), float((means <= 0).mean()))
-    return min(1.0, max(p_value, 1 / len(indices)))
-
-
-def holm_adjust(comparisons: pd.DataFrame) -> pd.DataFrame:
-    """Holm step-down adjustment within each method-comparator family."""
-    adjusted = comparisons.copy()
-    for _, group in adjusted.groupby(["method", "comparator"], sort=False):
-        order = group.p_value.sort_values().index
-        m = len(order)
-        values = np.maximum.accumulate(
-            np.minimum(1.0, (m - np.arange(m)) * adjusted.loc[order, "p_value"].values))
-        adjusted.loc[order, "holm_adjusted_p"] = values
-        adjusted.loc[order, "reject_holm_05"] = values <= .05
-    return adjusted
-
-
-def source_commit() -> str:
-    """Current commit, marked dirty when tracked files differ from it."""
-    def git(*args: str) -> str:
-        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True,
-                              text=True, check=True).stdout.strip()
-    commit = git("rev-parse", "HEAD")
-    return commit + ("-dirty" if git("status", "--porcelain", "--untracked-files=no") else "")
-
-
-def clip(lower: float, upper: float, c_min: float, c_max: float) -> tuple[float, float, bool]:
-    """Range clipping with the frozen study's crossed-endpoint failure convention."""
-    lower, upper = max(c_min, lower), min(c_max, upper)
-    if lower > upper:
-        return c_min, c_max, True
-    return lower, upper, False
 
 
 def run(output_dir: Path) -> None:
