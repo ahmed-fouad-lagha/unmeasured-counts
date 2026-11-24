@@ -1,0 +1,42 @@
+{
+  "completed": true,
+  "conditions": 54,
+  "releases": 27000,
+  "elapsed_seconds": 349.282883519998,
+  "minimum_point_coverage": {
+    "BOX": 1.0,
+    "BOX-CP": 0.998,
+    "FACE-UNIFORM": 1.0,
+    "FACE-UNIFORM-KL": 0.996,
+    "REF-UNIFORM": 1.0,
+    "REF-UNIFORM-KL": 0.996
+  },
+  "minimum_identified_set_coverage": {
+    "BOX": 1.0,
+    "BOX-CP": 0.998,
+    "FACE-UNIFORM": 1.0,
+    "FACE-UNIFORM-KL": 0.996,
+    "REF-UNIFORM": 1.0,
+    "REF-UNIFORM-KL": 0.996
+  },
+  "total_failures": {
+    "BOX": 0,
+    "BOX-CP": 0,
+    "FACE-UNIFORM": 0,
+    "FACE-UNIFORM-KL": 0,
+    "REF-UNIFORM": 0,
+    "REF-UNIFORM-KL": 0
+  },
+  "source_commit": "ac4c26d9e79721551dd3d1930d12781465e5ce4a",
+  "source_sha256": {
+    "experiments/12_gaussian_releases.py": "216bd6b6f66f21641b7c7c604dbb7122b4174724e69333516dade65b880d4ed1",
+    "experiments/study_tools.py": "5b02522de47ea248617bea13364bb4ddc077ad9ba5fd039edb606ffd640bdaad",
+    "src/private_structural_identification/gaussian.py": "e4925ee6f50f41650a6ccaca52a851d8e13f70020570c1d46a71e04e17e6af28",
+    "src/private_structural_identification/sampling.py": "80773240f35a30806c00076663e8ad4a454b2e383b16c969f0cacae3892bf971",
+    "src/private_structural_identification/target_aware.py": "3b5b7f8a64fc0b15e8a8fad8aaf77bd0489422596350e9cd8583e9e6893df6c6",
+    "src/private_structural_identification/noise_aware.py": "c3974125f0e3c444c3c2faddc59fa15bd164ab4d87b73ca518228bc733cd417c",
+    "src/private_structural_identification/bounds.py": "6e30612b17b35887a402d3fe6d0d120a51fbd5d686397425057ad416b6631f90",
+    "src/private_structural_identification/real_data.py": "1f6fb7cae286a71b690e39ff857aee2872cfd13e1b4df66c05de519d57c3ee05",
+    "src/private_structural_identification/seeding.py": "5d3ed4d45e24c98486b1bf6254e084c6ce7c3b89104c4c58edf340f1ba14e7f8"
+  }
+}

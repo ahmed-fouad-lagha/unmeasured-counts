@@ -139,6 +139,21 @@ a Holm adjustment per method and comparator compare the new methods with BOX,
 BOX-CP, and the original directional certificates. It reads the frozen study
 without modifying it and takes about ten minutes.
 
+## Gaussian-release benchmark (zCDP)
+
+`results/gaussian_releases/` repeats the 54-condition shared-release benchmark
+with Gaussian noise at rho = epsilon^2 / 2 (sigma = sqrt(M / rho) / n), comparing
+BOX, BOX-CP, and FACE/REF uniform-reference certificates selected for Gaussian
+noise with two-sided and one-sided KL endpoints. rho-zCDP is weaker than pure
+epsilon-DP, so these results are not a like-for-like comparison with the
+Laplace study.
+
+```bash
+.venv/bin/python experiments/12_gaussian_releases.py --output-dir /tmp/gaussian-releases-check
+```
+
+It takes about six minutes.
+
 ## Expensive experiments (run only deliberately)
 
 These commands regenerate Monte Carlo studies and are not needed to validate
@@ -174,6 +189,7 @@ commit at which every recorded hash matches.
 | `results/threshold_decisions/` | `scripts/analyze_threshold_decisions.py` | `a9f5fb9` |
 | `results/benchmark_sensitivity_analysis/` | `experiments/10_benchmark_sensitivity_analysis.py` | `cdf8498` |
 | `results/shared_release_extensions/` | `experiments/11_shared_release_extensions.py` | `ac6a093` (also stored as `source_commit`) |
+| `results/gaussian_releases/` | `experiments/12_gaussian_releases.py` | `ac4c26d` (also stored as `source_commit`) |
 
 Notes:
 
