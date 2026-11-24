@@ -1,0 +1,24 @@
+{
+  "completed": true,
+  "conditions_per_mechanism": 54,
+  "releases": 54000,
+  "saved_box_reproduced_on_every_release": true,
+  "elapsed_seconds": 380.7982443560031,
+  "mean_absolute_error": {
+    "gaussian": 0.009154449404249615,
+    "laplace": 0.017870144848632592
+  },
+  "minimum_inside_identified_interval": {
+    "gaussian": 0.518,
+    "laplace": 0.112
+  },
+  "source_commit": "d381154d4942564380bff9ac034507d4d079a754",
+  "source_sha256": {
+    "experiments/15_private_pgm_baseline.py": "d3963efeba565a3ef6dc085db39570a4045c12261b1ece983f6bf61488087417",
+    "experiments/study_tools.py": "5b02522de47ea248617bea13364bb4ddc077ad9ba5fd039edb606ffd640bdaad",
+    "src/private_structural_identification/sampling.py": "bbe948a33d097c0a829ba5ec915d02d28be1712861ae61ad9267567863ad5b95",
+    "src/private_structural_identification/gaussian.py": "e4925ee6f50f41650a6ccaca52a851d8e13f70020570c1d46a71e04e17e6af28",
+    "src/private_structural_identification/real_data.py": "1f6fb7cae286a71b690e39ff857aee2872cfd13e1b4df66c05de519d57c3ee05",
+    "src/private_structural_identification/seeding.py": "5d3ed4d45e24c98486b1bf6254e084c6ce7c3b89104c4c58edf340f1ba14e7f8"
+  }
+}

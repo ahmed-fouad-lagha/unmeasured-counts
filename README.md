@@ -189,6 +189,23 @@ the saved BOX interval exactly, and compares with the saved BOX, BOX-CP,
 FACE-UNIFORM-KL, and FACE-UNION-KL trials. With 8 workers it takes about
 fifteen minutes; results do not depend on the worker count.
 
+## Private-PGM point-estimate baseline
+
+`results/private_pgm_baseline/` fits Private-PGM (the `mbi` package, optional
+`baselines` extra) to every release of both studies and reports the target
+estimate c^T p_hat: its bias, absolute error, and RMSE, and, for partially
+identified targets, how often it falls inside the identified interval, beside
+the saved FACE-UNION-KL coverage.
+
+```bash
+uv sync --extra baselines
+OMP_NUM_THREADS=1 .venv/bin/python experiments/15_private_pgm_baseline.py --workers 8 --output-dir /tmp/private-pgm-check
+```
+
+It regenerates the Laplace and Gaussian releases and stops unless each
+reproduces the saved BOX interval exactly. With 8 workers it takes about ten
+minutes.
+
 ## Expensive experiments (run only deliberately)
 
 These commands regenerate Monte Carlo studies and are not needed to validate
@@ -227,6 +244,7 @@ commit at which every recorded hash matches.
 | `results/gaussian_releases/` | `experiments/12_gaussian_releases.py` | `ac4c26d` (also stored as `source_commit`) |
 | `results/reference_adaptation/` | `experiments/13_reference_adaptation.py` | `b4c93c9` (also stored as `source_commit`) |
 | `results/ellipsoid_baseline/` | `experiments/14_ellipsoid_baseline.py` | `59337cb` (also stored as `source_commit`) |
+| `results/private_pgm_baseline/` | `experiments/15_private_pgm_baseline.py` | `d381154` (also stored as `source_commit`) |
 
 Notes:
 
