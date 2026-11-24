@@ -28,6 +28,7 @@ from private_structural_identification.real_data import (
 )
 from private_structural_identification.sampling import box_confidence_region
 from private_structural_identification.seeding import stable_seed
+from private_structural_identification.target_aware import directional_laplace_radius
 
 ROOT = Path(__file__).resolve().parents[1]
 SUMMARY = ROOT / "results/noise_aware_certification/summary.csv"
@@ -200,10 +201,13 @@ def directional_calibration(alpha: float = .0125) -> pd.DataFrame:
                     uniform,
                     selection=selection,
                 )
-                for endpoint, direction, bernstein in (
-                    ("upper", selected.dual_pair.lambda_upper, selected.radius_upper),
-                    ("lower", selected.dual_pair.mu_lower, selected.radius_lower),
+                for endpoint, direction in (
+                    ("upper", selected.dual_pair.lambda_upper),
+                    ("lower", selected.dual_pair.mu_lower),
                 ):
+                    # Privacy term only: the selected radius also contains the
+                    # sampling term, which the exact quantile does not model.
+                    bernstein = directional_laplace_radius(direction, scale, alpha)
                     exact = exact_laplace_sum_quantile(direction, scale, alpha)
                     rows.append({
                         "dataset": benchmark.name,
