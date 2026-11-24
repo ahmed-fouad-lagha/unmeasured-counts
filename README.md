@@ -117,21 +117,27 @@ directions. The calibration output is diagnostic: it quantifies the
 conservatism of the Bernstein radius and does not replace the valid
 finite-sample radius used by the certificates.
 
-## External baseline (BOX-CP)
+## Shared-release extensions (BOX-CP and KL-Chernoff certificates)
 
-`results/external_baselines/` evaluates BOX-CP, the simultaneous workload box
-with exact Clopper-Pearson sampling intervals and LP projection (Moon, 2026),
-on the frozen shared-release study:
+`results/shared_release_extensions/` evaluates three methods on the frozen
+shared-release study:
+
+- BOX-CP: the simultaneous workload box with exact Clopper-Pearson sampling
+  intervals and LP projection (Moon, 2026), an external baseline;
+- FACE-UNIFORM-KL and REF-UNIFORM-KL: the FACE and REF uniform-reference
+  directions certified with the one-sided KL-Chernoff endpoints of
+  `directional_endpoints(..., bound="kl_chernoff")`.
 
 ```bash
-.venv/bin/python experiments/11_external_baselines.py --output-dir /tmp/external-baselines-check
+.venv/bin/python experiments/11_shared_release_extensions.py --output-dir /tmp/shared-release-extensions-check
 ```
 
 It regenerates the releases of `results/noise_aware_certification/` from
-their seeds, stops unless every regenerated release reproduces the frozen BOX
-interval exactly, and compares BOX-CP with BOX, FACE-UNIFORM, and REF-UNIFORM
-using paired bootstrap intervals and a Holm adjustment per comparator. It
-reads the frozen study without modifying it and takes about ten minutes.
+their seeds and stops unless every release reproduces the frozen BOX,
+FACE-UNIFORM, and REF-UNIFORM intervals exactly. Paired bootstrap intervals and
+a Holm adjustment per method and comparator compare the new methods with BOX,
+BOX-CP, and the original directional certificates. It reads the frozen study
+without modifying it and takes about ten minutes.
 
 ## Expensive experiments (run only deliberately)
 
@@ -167,7 +173,7 @@ commit at which every recorded hash matches.
 | `results/sample_splitting/` | `experiments/09_sample_splitting.py` | `f9135a6` |
 | `results/threshold_decisions/` | `scripts/analyze_threshold_decisions.py` | `a9f5fb9` |
 | `results/benchmark_sensitivity_analysis/` | `experiments/10_benchmark_sensitivity_analysis.py` | `cdf8498` |
-| `results/external_baselines/` | `experiments/11_external_baselines.py` | `21e20b0` (also stored as `source_commit`) |
+| `results/shared_release_extensions/` | `experiments/11_shared_release_extensions.py` | `ac6a093` (also stored as `source_commit`) |
 
 Notes:
 
