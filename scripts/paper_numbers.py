@@ -33,6 +33,7 @@ DISPLAY_NAMES = {
     "FACE-UNIFORM-KL": "FACE-KL",
     "FACE-UNIFORM": "FACE (Hoeffding--Bernstein)",
     "REF-UNIFORM-KL": "REF-KL",
+    "FACE-REF-JOINT-KL": "FACE+REF-JOINT-KL",
 }
 TRIALS = {
     "laplace": {"FACE-UNION-KL": "reference_adaptation/laplace/trials",
@@ -68,6 +69,7 @@ def summaries() -> pd.DataFrame:
         load("gaussian_releases/summary.csv", "gaussian"),
         load("reference_adaptation/summary.csv"),
         load("ellipsoid_baseline/summary.csv"),
+        load("reference_adaptation_ref/summary.csv"),
     ]
     columns = KEYS + ["method", "A_ID", "mean_width", "identified_set_coverage", "failures"]
     frame = pd.concat([f[columns] for f in frames], ignore_index=True)
@@ -82,6 +84,7 @@ def comparisons() -> pd.DataFrame:
         load("gaussian_releases/paired_comparison.csv", "gaussian"),
         load("reference_adaptation/paired_comparison.csv"),
         load("ellipsoid_baseline/paired_comparison.csv"),
+        load("reference_adaptation_ref/paired_comparison.csv"),
     ]
     columns = KEYS + ["method", "comparator", "mean_difference", "reject_holm_05"]
     return pd.concat([f[columns] for f in frames], ignore_index=True)
@@ -166,6 +169,9 @@ def main() -> None:
         ("FACE-UNION-KL", "FACE-UNIFORM-KL", "reference_adaptation/paired_comparison.csv"),
         ("ELLIPSOID", "FACE-UNION-KL", "ellipsoid_baseline/paired_comparison.csv"),
         ("ELLIPSOID", "BOX-CP", "ellipsoid_baseline/paired_comparison.csv"),
+        ("FACE-REF-JOINT-KL", "FACE-UNION-KL", "reference_adaptation_ref/paired_comparison.csv"),
+        ("FACE-REF-JOINT-KL", "REF-UNIFORM-KL", "reference_adaptation_ref/paired_comparison.csv"),
+        ("FACE-REF-JOINT-KL", "BOX-CP", "reference_adaptation_ref/paired_comparison.csv"),
         ("BOX-CP", "BOX", None),
     ]
     for mechanism in MECHANISMS:
