@@ -322,3 +322,54 @@ def test_opposite_orderings_under_current_certificates():
     box2, ta2 = _current_widths(A2, p2, c2, pair2, 10000, 2 * 3 / (10000 * 4), d2)
     assert box2 == pytest.approx(0.3506, abs=5e-5) and ta2 == pytest.approx(0.3522, abs=5e-5)
     assert box2 < ta2
+
+
+def test_running_example_values():
+    """Numbers quoted by the manuscript's running example (Sections 3, 4, and 6.3)."""
+    from private_structural_identification.bounds import (
+        WorkloadPolytope,
+        interval_structural_bounds,
+    )
+    from private_structural_identification.noise_aware import (
+        candidate_dual_directions,
+        find_noise_aware_dual_directions,
+    )
+    from private_structural_identification.sampling import box_confidence_region
+    from private_structural_identification.seeding import stable_seed
+    from private_structural_identification.target_aware import (
+        directional_endpoints,
+        intersected_endpoints,
+    )
+
+    pytest.importorskip("cvxpy")
+    domain = Domain([2, 2, 2])
+    A = marginal_operator(domain, [(0,), (1,), (2,)])
+    p = np.kron(np.kron([0.9, 0.1], [0.8, 0.2]), [0.7, 0.3])
+    c = np.eye(8)[0]
+    b = A @ p
+    n, scale = 2000, 2 * 3 / 2000
+    identified = WorkloadPolytope(A, b)
+    assert identified.minimize(c).fun == pytest.approx(0.4, abs=1e-9)
+    assert identified.maximize(c).fun == pytest.approx(0.7, abs=1e-9)
+
+    def width(lower, upper):
+        return min(1.0, upper) - max(0.0, lower)
+
+    widths = {}
+    for name, bound in (("BOX", "hoeffding"), ("BOX-CP", "clopper_pearson")):
+        r = interval_structural_bounds(
+            box_confidence_region(A, b, n, scale, sampling_bound=bound, domain=domain), c)
+        widths[name] = r.upper - r.lower
+    for name, reference in (("FACE-KL uniform", np.full(8, 1 / 8)), ("FACE-KL population", p)):
+        pair = find_noise_aware_dual_directions(A, c, n, scale, reference).dual_pair
+        widths[name] = width(*directional_endpoints(A, pair, b, n, scale, bound="one_sided_kl"))
+    candidates = candidate_dual_directions(
+        A, c, n, scale, domain, np.random.default_rng(stable_seed("running-example-v1")),
+        num_references=300)
+    widths["FACE-JOINT-KL"] = width(*intersected_endpoints(A, candidates, b, n, scale))
+
+    expected = {"BOX": 0.5228, "BOX-CP": 0.4744, "FACE-KL uniform": 0.8311,
+                "FACE-KL population": 0.4418, "FACE-JOINT-KL": 0.4731}
+    for name, value in expected.items():
+        assert widths[name] == pytest.approx(value, abs=5e-5), name
+    assert len(candidates) == 7
