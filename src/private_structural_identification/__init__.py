@@ -10,6 +10,7 @@ from .bounds import (
     ellipsoid_structural_bounds,
     interval_structural_bounds,
     linear_structural_interval,
+    plugin_identified_interval,
     workload_least_squares_projection,
 )
 from .domains import Domain
@@ -102,6 +103,7 @@ __all__ = [
     "laplace_structural_certificate",
     "linear_structural_interval",
     "marginal_operator",
+    "plugin_identified_interval",
     "population_structural_certificate",
     "sample_empirical_distribution",
     "simultaneous_privacy_radius",

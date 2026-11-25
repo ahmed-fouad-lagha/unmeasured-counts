@@ -318,3 +318,22 @@ def test_ellipsoid_workload_rejects_invalid_shape_matrix():
         EllipsoidWorkload(A, A @ p, np.eye(k + 1), 1.0)
     with pytest.raises(ValueError):
         EllipsoidWorkload(A, A @ p, np.eye(k), 0.0)
+
+
+def test_plugin_identified_interval_matches_exact_interval_when_feasible():
+    from private_structural_identification.bounds import plugin_identified_interval
+    domain, A, p, c = _ellipsoid_witness()
+    exact = linear_structural_interval(WorkloadPolytope(A, A @ p, domain=domain), c)
+    lower, upper, fitted = plugin_identified_interval(A, A @ p, c)
+    assert lower == pytest.approx(exact.lower, abs=1e-7)
+    assert upper == pytest.approx(exact.upper, abs=1e-7)
+    assert fitted.min() >= 0 and fitted.sum() == pytest.approx(1.0)
+
+
+def test_plugin_identified_interval_handles_infeasible_workload():
+    from private_structural_identification.bounds import plugin_identified_interval
+    _, A, p, c = _ellipsoid_witness()
+    noisy = A @ p + np.array([0.03, -0.02, 0.01, 0.0, -0.04, 0.02, 0.0, 0.01])
+    lower, upper, fitted = plugin_identified_interval(A, noisy, c)
+    assert 0.0 <= lower <= upper <= 1.0
+    assert np.isclose(fitted.sum(), 1.0)

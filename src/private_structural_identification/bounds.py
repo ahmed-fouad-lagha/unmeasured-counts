@@ -618,3 +618,47 @@ def ellipsoid_structural_bounds(region: EllipsoidWorkload, c: np.ndarray) -> Ell
         values.append(float(problem.value) if problem.status == cp.OPTIMAL else np.nan)
     success = all(status == cp.OPTIMAL for status in statuses)
     return EllipsoidStructuralResult(values[0], values[1], success, "/".join(statuses))
+
+
+def plugin_identified_interval(
+    A: np.ndarray,
+    b: np.ndarray,
+    c: np.ndarray,
+) -> tuple[float, float, np.ndarray]:
+    """Plug-in identified interval of c^T p from a possibly infeasible workload b.
+
+    Let d* = min over p in the simplex of ||A p - b||_inf. Returns the minimum and
+    maximum of c^T p over { p in simplex : ||A p - b||_inf <= d* } and a
+    distribution attaining d*. When b is attainable, d* = 0 and the interval is
+    the identified interval I_ID(b). This is a point estimate of the identified
+    interval without uncertainty; it underlies the parametric-bootstrap baseline.
+    """
+    A_arr = np.asarray(A, dtype=np.float64)
+    b_arr = np.asarray(b, dtype=np.float64).ravel()
+    c_arr = np.asarray(c, dtype=np.float64).ravel()
+    k, m = A_arr.shape
+    # Variables (p, d): minimize d subject to -d <= A p - b <= d, p in the simplex.
+    objective = np.r_[np.zeros(m), 1.0]
+    ones = np.ones((k, 1))
+    A_ub = np.block([[A_arr, -ones], [-A_arr, -ones]])
+    b_ub = np.r_[b_arr, -b_arr]
+    A_eq = np.r_[np.ones(m), 0.0][None, :]
+    fit = linprog(objective, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=[1.0],
+                  bounds=[(0, None)] * m + [(0, None)], method="highs")
+    if not fit.success:
+        raise RuntimeError(f"Plug-in fit failed: {fit.message}")
+    distance = float(fit.x[-1])
+    fitted = np.maximum(fit.x[:m], 0.0)
+    fitted /= fitted.sum()
+    # Slack by a small multiple of the solver tolerance keeps the bound problems feasible.
+    radius = distance + 1e-9
+    values = []
+    for sign in (1.0, -1.0):
+        res = linprog(sign * c_arr, A_ub=np.vstack([A_arr, -A_arr]),
+                      b_ub=np.r_[b_arr + radius, -(b_arr - radius)],
+                      A_eq=np.ones((1, m)), b_eq=[1.0], bounds=[(0, None)] * m,
+                      method="highs")
+        if not res.success:
+            raise RuntimeError(f"Plug-in bound failed: {res.message}")
+        values.append(sign * float(res.fun))
+    return values[0], values[1], fitted
