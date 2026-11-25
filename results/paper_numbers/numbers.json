@@ -20,6 +20,11 @@
       "conditions_below_095": 0,
       "failures": 0
     },
+    "REF-UNIFORM-KL (laplace)": {
+      "minimum_identified_set_coverage": 0.998,
+      "conditions_below_095": 0,
+      "failures": 0
+    },
     "FACE-UNION-KL (laplace)": {
       "minimum_identified_set_coverage": 0.996,
       "conditions_below_095": 0,
@@ -41,6 +46,11 @@
       "failures": 1
     },
     "FACE-UNIFORM-KL (gaussian)": {
+      "minimum_identified_set_coverage": 0.996,
+      "conditions_below_095": 0,
+      "failures": 0
+    },
+    "REF-UNIFORM-KL (gaussian)": {
       "minimum_identified_set_coverage": 0.996,
       "conditions_below_095": 0,
       "failures": 0
@@ -710,6 +720,351 @@
       "mean_difference": -0.057536403772240875,
       "losses": [],
       "source": "shared_release_extensions/paired_comparison.csv"
+    },
+    "REF-UNIFORM-KL vs BOX-CP (laplace)": {
+      "narrower": 47,
+      "conditions": 54,
+      "narrower_T1": 27,
+      "narrower_T2": 20,
+      "holm_favor": 47,
+      "holm_oppose": 7,
+      "holm_not_rejected": 0,
+      "mean_difference": -0.08984554929681593,
+      "losses": [
+        {
+          "target": "Bank-T2",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.0731
+        },
+        {
+          "target": "Bank-T2",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0751
+        },
+        {
+          "target": "Bank-T2",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.1069
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0825
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.1065
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.1126
+        },
+        {
+          "target": "Credit-T2",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0135
+        }
+      ],
+      "source": "shared_release_extensions/paired_comparison.csv"
+    },
+    "REF-UNIFORM-KL vs FACE-UNIFORM-KL (laplace)": {
+      "narrower": 33,
+      "conditions": 54,
+      "narrower_T1": 13,
+      "narrower_T2": 20,
+      "holm_favor": 33,
+      "holm_oppose": 19,
+      "holm_not_rejected": 2,
+      "mean_difference": -0.025217036125537322,
+      "losses": [
+        {
+          "target": "Adult-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0461
+        },
+        {
+          "target": "Adult-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0589
+        },
+        {
+          "target": "Adult-T1",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.002
+        },
+        {
+          "target": "Bank-T1",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0026
+        },
+        {
+          "target": "Bank-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0004
+        },
+        {
+          "target": "Credit-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0001
+        },
+        {
+          "target": "Credit-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T2",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        }
+      ],
+      "source": "trial files (paper_numbers.py)"
+    },
+    "REF-UNIFORM-KL vs FACE-UNION-KL (laplace)": {
+      "narrower": 31,
+      "conditions": 54,
+      "narrower_T1": 13,
+      "narrower_T2": 18,
+      "holm_favor": 30,
+      "holm_oppose": 21,
+      "holm_not_rejected": 3,
+      "mean_difference": -0.012229724467772396,
+      "losses": [
+        {
+          "target": "Adult-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0461
+        },
+        {
+          "target": "Adult-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0589
+        },
+        {
+          "target": "Adult-T1",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0005
+        },
+        {
+          "target": "Adult-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0013
+        },
+        {
+          "target": "Adult-T2",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0006
+        },
+        {
+          "target": "Bank-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.002
+        },
+        {
+          "target": "Bank-T1",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0026
+        },
+        {
+          "target": "Bank-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T2",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.1014
+        },
+        {
+          "target": "Bank-T2",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.1047
+        },
+        {
+          "target": "Bank-T2",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.1145
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.1062
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.1117
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.1129
+        },
+        {
+          "target": "Credit-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0004
+        },
+        {
+          "target": "Credit-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0001
+        },
+        {
+          "target": "Credit-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        }
+      ],
+      "source": "trial files (paper_numbers.py)"
     },
     "FACE-UNION-KL vs BOX-CP (gaussian)": {
       "narrower": 47,
@@ -1693,6 +2048,633 @@
       "mean_difference": -0.02320475448878767,
       "losses": [],
       "source": "gaussian_releases/paired_comparison.csv"
+    },
+    "REF-UNIFORM-KL vs BOX-CP (gaussian)": {
+      "narrower": 40,
+      "conditions": 54,
+      "narrower_T1": 27,
+      "narrower_T2": 13,
+      "holm_favor": 39,
+      "holm_oppose": 14,
+      "holm_not_rejected": 1,
+      "mean_difference": -0.0013050832034626342,
+      "losses": [
+        {
+          "target": "Adult-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0009
+        },
+        {
+          "target": "Adult-T2",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0015
+        },
+        {
+          "target": "Bank-T2",
+          "n": 500,
+          "epsilon": 0.25,
+          "mean_difference": 0.0417
+        },
+        {
+          "target": "Bank-T2",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.1
+        },
+        {
+          "target": "Bank-T2",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.1171
+        },
+        {
+          "target": "Bank-T2",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0992
+        },
+        {
+          "target": "Bank-T2",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.1126
+        },
+        {
+          "target": "Bank-T2",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.1164
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.1114
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.1138
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.1146
+        },
+        {
+          "target": "Credit-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0076
+        },
+        {
+          "target": "Credit-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0189
+        },
+        {
+          "target": "Credit-T2",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0221
+        }
+      ],
+      "source": "gaussian_releases/paired_comparison.csv"
+    },
+    "REF-UNIFORM-KL vs FACE-UNIFORM-KL (gaussian)": {
+      "narrower": 12,
+      "conditions": 54,
+      "narrower_T1": 0,
+      "narrower_T2": 12,
+      "holm_favor": 12,
+      "holm_oppose": 42,
+      "holm_not_rejected": 0,
+      "mean_difference": -0.00027061953449490167,
+      "losses": [
+        {
+          "target": "Adult-T1",
+          "n": 500,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 500,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 500,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T2",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T2",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T2",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T2",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        }
+      ],
+      "source": "trial files (paper_numbers.py)"
+    },
+    "REF-UNIFORM-KL vs FACE-UNION-KL (gaussian)": {
+      "narrower": 12,
+      "conditions": 54,
+      "narrower_T1": 0,
+      "narrower_T2": 12,
+      "holm_favor": 10,
+      "holm_oppose": 42,
+      "holm_not_rejected": 2,
+      "mean_difference": 0.017651004178091893,
+      "losses": [
+        {
+          "target": "Adult-T1",
+          "n": 500,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T1",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Adult-T2",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.002
+        },
+        {
+          "target": "Adult-T2",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0012
+        },
+        {
+          "target": "Adult-T2",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0019
+        },
+        {
+          "target": "Adult-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0017
+        },
+        {
+          "target": "Adult-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0023
+        },
+        {
+          "target": "Bank-T1",
+          "n": 500,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T1",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Bank-T2",
+          "n": 500,
+          "epsilon": 0.25,
+          "mean_difference": 0.0882
+        },
+        {
+          "target": "Bank-T2",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.1136
+        },
+        {
+          "target": "Bank-T2",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.1206
+        },
+        {
+          "target": "Bank-T2",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.1116
+        },
+        {
+          "target": "Bank-T2",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.1155
+        },
+        {
+          "target": "Bank-T2",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.1164
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.1136
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.1141
+        },
+        {
+          "target": "Bank-T2",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.1139
+        },
+        {
+          "target": "Credit-T1",
+          "n": 500,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 500,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 500,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 2000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 2000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 2000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 10000,
+          "epsilon": 0.25,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 10000,
+          "epsilon": 1.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T1",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0
+        },
+        {
+          "target": "Credit-T2",
+          "n": 10000,
+          "epsilon": 4.0,
+          "mean_difference": 0.0005
+        }
+      ],
+      "source": "trial files (paper_numbers.py)"
     }
   },
   "candidates": {
@@ -1747,6 +2729,7 @@
   "display_names": {
     "FACE-UNION-KL": "FACE-JOINT-KL",
     "FACE-UNIFORM-KL": "FACE-KL",
-    "FACE-UNIFORM": "FACE (Hoeffding--Bernstein)"
+    "FACE-UNIFORM": "FACE (Hoeffding--Bernstein)",
+    "REF-UNIFORM-KL": "REF-KL"
   }
 }

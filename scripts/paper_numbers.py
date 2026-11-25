@@ -9,10 +9,16 @@ manuscript copies these by hand; this script never writes into ``manuscript/``.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from private_structural_identification.seeding import stable_seed
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
+from study_tools import bootstrap_p_value, holm_adjust
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
@@ -26,7 +32,15 @@ DISPLAY_NAMES = {
     "FACE-UNION-KL": "FACE-JOINT-KL",
     "FACE-UNIFORM-KL": "FACE-KL",
     "FACE-UNIFORM": "FACE (Hoeffding--Bernstein)",
+    "REF-UNIFORM-KL": "REF-KL",
 }
+TRIALS = {
+    "laplace": {"FACE-UNION-KL": "reference_adaptation/laplace/trials",
+                "default": "shared_release_extensions/trials"},
+    "gaussian": {"FACE-UNION-KL": "reference_adaptation/gaussian/trials",
+                 "default": "gaussian_releases/trials"},
+}
+PAIRED_RESAMPLES = 2000
 
 
 def display(method: str) -> str:
@@ -73,6 +87,36 @@ def comparisons() -> pd.DataFrame:
     return pd.concat([f[columns] for f in frames], ignore_index=True)
 
 
+def trial_widths(mechanism: str, method: str, stem: str) -> np.ndarray:
+    """Per-release widths of a method from the committed trial file of one condition."""
+    folder = TRIALS[mechanism].get(method, TRIALS[mechanism]["default"])
+    frame = pd.read_csv(RESULTS / folder / f"{stem}.csv.gz")
+    return (frame[f"{method}:upper"] - frame[f"{method}:lower"]).to_numpy()
+
+
+def paired_from_trials(method: str, comparator: str, mechanism: str) -> pd.DataFrame:
+    """Paired bootstrap comparisons over the 54 conditions, from committed trials only."""
+    rows = []
+    for dataset, targets in (("adult", ("Adult-T1", "Adult-T2")), ("bank", ("Bank-T1", "Bank-T2")),
+                             ("credit", ("Credit-T1", "Credit-T2"))):
+        for target in targets:
+            for n in (500, 2000, 10000):
+                for epsilon in (0.25, 1.0, 4.0):
+                    stem = f"{dataset}-{target}-{n}-{epsilon:g}"
+                    differences = (trial_widths(mechanism, method, stem)
+                                   - trial_widths(mechanism, comparator, stem))
+                    rng = np.random.default_rng(stable_seed(
+                        "paper-numbers-paired-v1", mechanism, stem, method, comparator))
+                    indices = rng.integers(0, len(differences),
+                                           size=(PAIRED_RESAMPLES, len(differences)))
+                    rows.append({"mechanism": mechanism, "dataset": dataset, "target": target,
+                                 "n": n, "epsilon": epsilon, "method": method,
+                                 "comparator": comparator,
+                                 "mean_difference": float(differences.mean()),
+                                 "p_value": bootstrap_p_value(differences, indices)})
+    return holm_adjust(pd.DataFrame(rows))
+
+
 def comparison_counts(paired: pd.DataFrame, strata: pd.Series, method: str,
                       comparator: str, mechanism: str, source: str) -> dict:
     rows = paired[(paired.method == method) & (paired.comparator == comparator)
@@ -99,10 +143,14 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     summary, paired = summaries(), comparisons()
     strata = summary.drop_duplicates(KEYS).set_index(KEYS).stratum
+    trial_pairs = [("REF-UNIFORM-KL", "FACE-UNIFORM-KL"), ("REF-UNIFORM-KL", "FACE-UNION-KL")]
+    paired = pd.concat([paired] + [paired_from_trials(m, c, mech) for mech in MECHANISMS
+                                   for m, c in trial_pairs], ignore_index=True)
     numbers: dict = {"coverage": {}, "comparisons": {}}
 
     for mechanism in MECHANISMS:
-        for method in ("BOX", "BOX-CP", "ELLIPSOID", "FACE-UNIFORM-KL", "FACE-UNION-KL"):
+        for method in ("BOX", "BOX-CP", "ELLIPSOID", "FACE-UNIFORM-KL", "REF-UNIFORM-KL",
+                       "FACE-UNION-KL"):
             rows = summary[(summary.mechanism == mechanism) & (summary.method == method)]
             if len(rows) != 54:
                 raise RuntimeError(f"{method} ({mechanism}): {len(rows)} summary rows, expected 54.")
@@ -124,7 +172,10 @@ def main() -> None:
         local = {"laplace": "shared_release_extensions/paired_comparison.csv",
                  "gaussian": "gaussian_releases/paired_comparison.csv"}[mechanism]
         for method, comparator, source in pairs + [
-                ("FACE-UNIFORM-KL", "BOX-CP", None), ("FACE-UNIFORM-KL", "FACE-UNIFORM", None)]:
+                ("FACE-UNIFORM-KL", "BOX-CP", None), ("FACE-UNIFORM-KL", "FACE-UNIFORM", None),
+                ("REF-UNIFORM-KL", "BOX-CP", None),
+                ("REF-UNIFORM-KL", "FACE-UNIFORM-KL", "trial files (paper_numbers.py)"),
+                ("REF-UNIFORM-KL", "FACE-UNION-KL", "trial files (paper_numbers.py)")]:
             numbers["comparisons"][f"{method} vs {comparator} ({mechanism})"] = comparison_counts(
                 paired, strata, method, comparator, mechanism, source or local)
 
@@ -163,22 +214,27 @@ def main() -> None:
         for key in ("directional_calibration_min_ratio", "directional_calibration_max_ratio")}
 
     # Representative-condition widths, n = 2000 and epsilon (equivalent) = 1.
-    methods = ["BOX", "BOX-CP", "ELLIPSOID", "FACE-UNIFORM-KL", "FACE-UNION-KL"]
+    methods = ["BOX", "BOX-CP", "ELLIPSOID", "FACE-UNIFORM-KL", "REF-UNIFORM-KL", "FACE-UNION-KL"]
     rep = summary[(summary.n == REPRESENTATIVE["n"]) & (summary.epsilon == REPRESENTATIVE["epsilon"])]
     lines = []
     for mechanism in MECHANISMS:
-        lines.append(rf"\multicolumn{{6}}{{l}}{{\emph{{{mechanism.capitalize()}}}}} \\")
+        lines.append(rf"\multicolumn{{7}}{{l}}{{\emph{{{mechanism.capitalize()}}}}} \\")
         for target in TARGETS:
             values = [float(rep[(rep.mechanism == mechanism) & (rep.target == target)
                                 & (rep.method == m)].mean_width.iloc[0]) for m in methods]
-            best = min(values)
-            cells = [rf"\textbf{{{v:.3f}}}" if v == best else f"{v:.3f}" for v in values]
+            # Bold every entry that displays as the minimum at three decimals.
+            shown = [f"{v:.3f}" for v in values]
+            best = min(shown, key=float)
+            cells = [rf"\textbf{{{x}}}" if x == best else x for x in shown]
             lines.append(f"{target} & " + " & ".join(cells) + r" \\")
         lines.append(r"\midrule")
     (OUT / "table_widths.tex").write_text("\n".join(lines[:-1]) + "\n")
 
     rows = []
-    for method, comparator in (("FACE-UNION-KL", "BOX-CP"), ("FACE-UNION-KL", "FACE-UNIFORM-KL"),
+    for method, comparator in (("FACE-UNION-KL", "BOX-CP"), ("REF-UNIFORM-KL", "BOX-CP"),
+                               ("FACE-UNION-KL", "FACE-UNIFORM-KL"),
+                               ("REF-UNIFORM-KL", "FACE-UNIFORM-KL"),
+                               ("REF-UNIFORM-KL", "FACE-UNION-KL"),
                                ("FACE-UNIFORM-KL", "FACE-UNIFORM"), ("ELLIPSOID", "FACE-UNION-KL")):
         cells = []
         for mechanism in MECHANISMS:
