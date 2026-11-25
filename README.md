@@ -42,7 +42,9 @@ radius checks, and runtime diagnostic:
 .venv/bin/python experiments/10_benchmark_sensitivity_analysis.py
 ```
 
-The outputs are written to `results/benchmark_sensitivity_analysis/`.
+The outputs are written to `results/benchmark_sensitivity_analysis/`. All of them
+are reproduced byte for byte except `runtime.csv` and the runtime medians in
+`manifest.json`, which are wall-clock timings and vary with the machine and its load.
 
 The full PA-TA benchmark is intentionally not run as part of normal validation:
 it uses 500 Monte Carlo replicates for every dataset, target, sample-size,

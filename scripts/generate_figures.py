@@ -144,7 +144,7 @@ def generate_fig3():
 
     plt.tight_layout()
     OUTPUT_PATH.parent.mkdir(exist_ok=True)
-    fig.savefig(OUTPUT_PATH, bbox_inches="tight")
+    fig.savefig(OUTPUT_PATH, bbox_inches="tight", metadata={"CreationDate": None})
     plt.close()
     print(f"Saved {OUTPUT_PATH}")
 
@@ -214,7 +214,7 @@ def generate_regime_figure():
                bbox_to_anchor=(0.5, 1.02))
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     REGIME_OUTPUT.parent.mkdir(exist_ok=True)
-    fig.savefig(REGIME_OUTPUT, bbox_inches="tight")
+    fig.savefig(REGIME_OUTPUT, bbox_inches="tight", metadata={"CreationDate": None})
     plt.close(fig)
     print(f"Saved {REGIME_OUTPUT}")
 
