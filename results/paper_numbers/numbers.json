@@ -3802,6 +3802,99 @@
     },
     "source": "private_pgm_baseline/summary.csv"
   },
+  "finite_population": {
+    "coverage": {
+      "BOX (gaussian)": {
+        "minimum": 0.992,
+        "conditions_below_095": 0,
+        "all_clopper_pearson_upper_at_least_095": true,
+        "failures": 6
+      },
+      "FACE-KL (gaussian)": {
+        "minimum": 0.942,
+        "conditions_below_095": 2,
+        "all_clopper_pearson_upper_at_least_095": true,
+        "failures": 0
+      },
+      "FACE-JOINT-KL (gaussian)": {
+        "minimum": 0.942,
+        "conditions_below_095": 2,
+        "all_clopper_pearson_upper_at_least_095": true,
+        "failures": 0
+      },
+      "BOX (laplace)": {
+        "minimum": 0.996,
+        "conditions_below_095": 0,
+        "all_clopper_pearson_upper_at_least_095": true,
+        "failures": 5
+      },
+      "FACE-KL (laplace)": {
+        "minimum": 0.99,
+        "conditions_below_095": 0,
+        "all_clopper_pearson_upper_at_least_095": true,
+        "failures": 0
+      },
+      "FACE-JOINT-KL (laplace)": {
+        "minimum": 0.99,
+        "conditions_below_095": 0,
+        "all_clopper_pearson_upper_at_least_095": true,
+        "failures": 0
+      }
+    },
+    "comparisons": {
+      "FACE-KL vs BOX (gaussian)": {
+        "narrower": 9,
+        "conditions": 18,
+        "holm_favor": 9,
+        "holm_oppose": 9,
+        "mean_difference": 0.024163044564435986
+      },
+      "FACE-JOINT-KL vs BOX (gaussian)": {
+        "narrower": 18,
+        "conditions": 18,
+        "holm_favor": 18,
+        "holm_oppose": 0,
+        "mean_difference": -0.0013955967710380425
+      },
+      "FACE-JOINT-KL vs FACE-KL (gaussian)": {
+        "narrower": 9,
+        "conditions": 18,
+        "holm_favor": 9,
+        "holm_oppose": 0,
+        "mean_difference": -0.025558641335474024
+      },
+      "FACE-KL vs BOX (laplace)": {
+        "narrower": 11,
+        "conditions": 18,
+        "holm_favor": 11,
+        "holm_oppose": 7,
+        "mean_difference": 0.017097814852595077
+      },
+      "FACE-JOINT-KL vs BOX (laplace)": {
+        "narrower": 18,
+        "conditions": 18,
+        "holm_favor": 18,
+        "holm_oppose": 0,
+        "mean_difference": -0.0070590249713381615
+      },
+      "FACE-JOINT-KL vs FACE-KL (laplace)": {
+        "narrower": 9,
+        "conditions": 18,
+        "holm_favor": 9,
+        "holm_oppose": 0,
+        "mean_difference": -0.024156839823933234
+      }
+    },
+    "mean_excess_width_over_A_ID_T2": {
+      "BOX (gaussian)": 0.0019219234179625139,
+      "FACE-KL (gaussian)": 0.05178969390344009,
+      "FACE-JOINT-KL (gaussian)": 0.000672411232492035,
+      "BOX (laplace)": 0.012768676972362232,
+      "FACE-KL (laplace)": 0.05483701827308686,
+      "FACE-JOINT-KL (laplace)": 0.006523338625220395
+    },
+    "source": "finite_population/{summary,paired_comparison}.csv"
+  },
   "calibration_ratio": {
     "directional_calibration_min_ratio": 1.786147621755087,
     "directional_calibration_max_ratio": 1.8009236875710595

@@ -142,6 +142,41 @@ def comparison_counts(paired: pd.DataFrame, strata: pd.Series, method: str,
     }
 
 
+def finite_population_numbers() -> dict:
+    """Coverage and width summaries of the finite-population study (experiment 16)."""
+    from scipy.stats import beta
+
+    summary = pd.read_csv(RESULTS / "finite_population/summary.csv")
+    paired = pd.read_csv(RESULTS / "finite_population/paired_comparison.csv")
+    summary["stratum"] = np.where(summary.A_ID > 1e-9, "T2", "T1")
+    replicates = 500
+    coverage = {}
+    for (mechanism, method), rows in summary.groupby(["mechanism", "method"]):
+        hits = np.round(rows.identified_set_coverage * replicates).astype(int)
+        upper = [beta.ppf(0.975, h + 1, replicates - h) if h < replicates else 1.0 for h in hits]
+        coverage[f"{display(method)} ({mechanism})"] = {
+            "minimum": float(rows.identified_set_coverage.min()),
+            "conditions_below_095": int((rows.identified_set_coverage < 0.95).sum()),
+            "all_clopper_pearson_upper_at_least_095": bool(min(upper) >= 0.95),
+            "failures": int(rows.failures.sum()),
+        }
+    comparisons = {}
+    for (mechanism, method, comparator), rows in paired.groupby(["mechanism", "method", "comparator"]):
+        wins = rows.mean_difference < 0
+        comparisons[f"{display(method)} vs {display(comparator)} ({mechanism})"] = {
+            "narrower": int(wins.sum()), "conditions": len(rows),
+            "holm_favor": int((rows.reject_holm_05 & wins).sum()),
+            "holm_oppose": int((rows.reject_holm_05 & (rows.mean_difference > 0)).sum()),
+            "mean_difference": float(rows.mean_difference.mean()),
+        }
+    t2 = summary[summary.stratum == "T2"].assign(excess=lambda f: f.mean_width - f.A_ID)
+    excess = {f"{display(m)} ({mech})": float(v)
+              for (mech, m), v in t2.groupby(["mechanism", "method"]).excess.mean().items()}
+    return {"coverage": coverage, "comparisons": comparisons,
+            "mean_excess_width_over_A_ID_T2": excess,
+            "source": "finite_population/{summary,paired_comparison}.csv"}
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     summary, paired = summaries(), comparisons()
@@ -215,6 +250,7 @@ def main() -> None:
                                 "mean_absolute_error", "relative_mae")},
         "source": "private_pgm_baseline/summary.csv",
     }
+    numbers["finite_population"] = finite_population_numbers()
     numbers["calibration_ratio"] = {
         key: json.loads((RESULTS / "benchmark_sensitivity_analysis/manifest.json").read_text())[key]
         for key in ("directional_calibration_min_ratio", "directional_calibration_max_ratio")}
