@@ -17,6 +17,7 @@ from private_structural_identification.geometry import (
     evaluate_exact_box_width,
 )
 from private_structural_identification.target_aware import (
+    DualDirectionPair,
     directional_laplace_radius,
     directional_sampling_radius,
     find_canonical_dual_directions,
@@ -282,3 +283,42 @@ def test_multifacet_structural_width_reduction_witness():
     # Under fixed radius r, TA on W1 has width 0.94, while on W2 with full oracle directions it is 0.34
     assert witness["W1_TA"] > 0.90
     assert witness["W2_TA"] < 0.40
+
+
+def _current_widths(A, p, c, pair, n, scale, domain):
+    """BOX-CP and one-sided KL target-aware widths at the population release."""
+    from private_structural_identification.bounds import interval_structural_bounds
+    from private_structural_identification.sampling import box_confidence_region
+    from private_structural_identification.target_aware import directional_endpoints
+
+    b = A @ p
+    box = interval_structural_bounds(
+        box_confidence_region(A, b, n, scale, sampling_bound="clopper_pearson", domain=domain), c)
+    lower, upper = directional_endpoints(A, pair, b, n, scale, bound="one_sided_kl")
+    return box.upper - box.lower, min(c.max(), upper) - max(c.min(), lower)
+
+
+def test_opposite_orderings_under_current_certificates():
+    """Witnesses for the appendix proposition: neither family dominates."""
+    # Item 1: directional advantage with the minimum-norm affine representation.
+    d1 = Domain([2, 8])
+    A1 = marginal_operator(d1, [(0,), (1,)])
+    c1 = np.zeros(16)
+    c1[:8] = 1.0
+    solution = np.linalg.lstsq(np.column_stack((A1.T, np.ones(16))), c1, rcond=None)[0]
+    pair1 = DualDirectionPair(solution[:-1], float(solution[-1]), solution[:-1],
+                              float(solution[-1]), True)
+    box1, ta1 = _current_widths(A1, np.full(16, 1 / 16), c1, pair1, 2000, 2 * 2 / 2000, d1)
+    assert ta1 == pytest.approx(0.0842, abs=5e-5) and box1 == pytest.approx(0.0919, abs=5e-5)
+    assert ta1 < box1
+
+    # Item 2: simultaneous advantage where sampling error dominates (n = 10000, epsilon = 4).
+    d2 = Domain([2, 2, 2])
+    A2 = marginal_operator(d2, [(0,), (1,), (2,)])
+    p2 = np.kron(np.kron([0.9, 0.1], [0.8, 0.2]), [0.7, 0.3])
+    c2 = np.eye(8)[0]
+    pair2 = DualDirectionPair(np.array([0, 0, 1, 1, 0, -1.0]), 0.0,
+                              np.array([1, 0, 0, -1, 0, -1.0]), 0.0, False)
+    box2, ta2 = _current_widths(A2, p2, c2, pair2, 10000, 2 * 3 / (10000 * 4), d2)
+    assert box2 == pytest.approx(0.3506, abs=5e-5) and ta2 == pytest.approx(0.3522, abs=5e-5)
+    assert box2 < ta2
