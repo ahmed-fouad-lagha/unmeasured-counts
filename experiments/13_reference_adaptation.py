@@ -5,7 +5,9 @@ direction pairs are collected over the uniform reference and 300 product
 references with Dirichlet(1) one-way marginals (``candidate_dual_directions``).
 FACE-UNION-KL certifies all K candidates at alpha / K each with one-sided KL
 endpoints and reports their intersection (``intersected_endpoints``), which stays
-valid by a union bound while adapting to the release.
+valid by a union bound while adapting to the release. With ``--include-ref``, the
+REF pair selected at the uniform reference joins the candidates
+(FACE-REF-JOINT-KL), combining REF's smaller radius with reference adaptation.
 
 The method is evaluated on the releases of both shared-release studies,
 regenerated from their seeds: the Laplace releases of
@@ -29,7 +31,10 @@ import scipy
 
 from private_structural_identification.bounds import interval_structural_bounds
 from private_structural_identification.gaussian import GaussianPrivacyAccounting
-from private_structural_identification.noise_aware import candidate_dual_directions
+from private_structural_identification.noise_aware import (
+    candidate_dual_directions,
+    find_noise_aware_dual_directions,
+)
 from private_structural_identification.real_data import (
     load_adult_benchmark,
     load_bank_benchmark,
@@ -53,6 +58,7 @@ from study_tools import (
 
 ROOT = Path(__file__).resolve().parents[1]
 METHOD = "FACE-UNION-KL"
+REF_METHOD = "FACE-REF-JOINT-KL"
 NUM_REFERENCES = 300
 CONCENTRATION = 1.0
 SAMPLE_SIZES = (500, 2000, 10000)
@@ -63,14 +69,17 @@ MECHANISMS = {
         "seed_namespace": "noise-aware-v1",
         "box_trials": ROOT / "results/noise_aware_certification/trials",
         "comparator_trials": ROOT / "results/shared_release_extensions/trials",
+        "union_trials": ROOT / "results/reference_adaptation/laplace/trials",
     },
     "gaussian": {
         "seed_namespace": "gaussian-release-v1",
         "box_trials": ROOT / "results/gaussian_releases/trials",
         "comparator_trials": ROOT / "results/gaussian_releases/trials",
+        "union_trials": ROOT / "results/reference_adaptation/gaussian/trials",
     },
 }
 COMPARATORS = ("BOX", "BOX-CP", "FACE-UNIFORM-KL")
+REF_COMPARATORS = COMPARATORS + ("REF-UNIFORM-KL", "FACE-UNION-KL")
 BOOTSTRAP_RESAMPLES = 1000
 MULTIPLICITY_RESAMPLES = 2000
 SOURCE_PATHS = (
@@ -100,13 +109,23 @@ def draw_noise(mechanism: str, rng: np.random.Generator, scale: float, k: int) -
     return rng.normal(0.0, scale, size=k)
 
 
-def run(output_dir: Path) -> None:
+def same_pair(first, second) -> bool:
+    """True when two dual pairs coincide up to solver tolerance."""
+    return (np.allclose(first.lambda_upper, second.lambda_upper, rtol=0, atol=1e-9)
+            and np.allclose(first.mu_lower, second.mu_lower, rtol=0, atol=1e-9)
+            and abs(first.nu_upper - second.nu_upper) <= 1e-9
+            and abs(first.eta_lower - second.eta_lower) <= 1e-9)
+
+
+def run(output_dir: Path, include_ref: bool = False) -> None:
+    method = REF_METHOD if include_ref else METHOD
+    comparators = REF_COMPARATORS if include_ref else COMPARATORS
     if output_dir.exists() and any(output_dir.iterdir()):
         raise FileExistsError(f"Refusing to overwrite a nonempty study directory: {output_dir}")
     output_dir.mkdir(parents=True, exist_ok=True)
     started = perf_counter()
     config = {
-        "method": METHOD,
+        "method": method, "include_ref": include_ref,
         "candidates": "uniform reference plus product references with Dirichlet one-way marginals",
         "num_references": NUM_REFERENCES, "concentration": CONCENTRATION,
         "candidate_seed_namespace": "reference-candidates-v1",
@@ -117,7 +136,7 @@ def run(output_dir: Path) -> None:
                        for name, spec in MECHANISMS.items()},
         "sample_sizes": list(SAMPLE_SIZES), "epsilons": list(EPSILONS),
         "replicates": REPLICATES, "alpha_samp": .025, "alpha_priv": .025,
-        "comparators": list(COMPARATORS),
+        "comparators": list(comparators),
         "bootstrap_resamples": BOOTSTRAP_RESAMPLES,
         "multiplicity_resamples": MULTIPLICITY_RESAMPLES,
         "comparison_tolerance": COMPARISON_TOLERANCE,
@@ -141,8 +160,8 @@ def run(output_dir: Path) -> None:
                 for n in SAMPLE_SIZES:
                     for epsilon in EPSILONS:
                         stem = f"{benchmark.name}-{target}-{n}-{epsilon:g}"
-                        saved_box = pd.read_csv(spec["box_trials"] / f"{stem}.csv.gz")
-                        saved = pd.read_csv(spec["comparator_trials"] / f"{stem}.csv.gz")
+                        saved_box = pd.read_csv(spec["box_trials"] / f"{stem}.csv.gz").iloc[:REPLICATES]
+                        saved = pd.read_csv(spec["comparator_trials"] / f"{stem}.csv.gz").iloc[:REPLICATES]
                         scale = noise_scale(mechanism, benchmark.num_scopes, n, epsilon)
                         # Candidates are fixed before any certification data is drawn.
                         candidates = candidate_dual_directions(
@@ -152,6 +171,12 @@ def run(output_dir: Path) -> None:
                                 target, n, epsilon)),
                             num_references=NUM_REFERENCES, concentration=CONCENTRATION,
                             noise=mechanism)
+                        if include_ref:
+                            ref_pair = find_noise_aware_dual_directions(
+                                A, c, n, scale, np.full(len(p), 1 / len(p)),
+                                selection="reference_radius", noise=mechanism).dual_pair
+                            if not any(same_pair(ref_pair, pair) for pair in candidates):
+                                candidates.append(ref_pair)
 
                         bounds = np.empty((REPLICATES, 2))
                         failed = np.zeros(REPLICATES, dtype=bool)
@@ -186,7 +211,7 @@ def run(output_dir: Path) -> None:
                         condition = {"mechanism": mechanism, "dataset": benchmark.name,
                                      "target": target, "n": n, "epsilon": epsilon}
                         summaries.append({
-                            **condition, "method": METHOD, "candidates": len(candidates),
+                            **condition, "method": method, "candidates": len(candidates),
                             "replicates": REPLICATES, "A_ID": float(id_up[0] - id_low[0]),
                             "mean_width": float(width.mean()),
                             "median_width": float(np.median(width)),
@@ -195,13 +220,15 @@ def run(output_dir: Path) -> None:
                             "failures": int(failed.sum()),
                         })
                         pd.DataFrame({
-                            "replicate": np.arange(REPLICATES), f"{METHOD}:lower": lower,
-                            f"{METHOD}:upper": upper, f"{METHOD}:failed": failed,
+                            "replicate": np.arange(REPLICATES), f"{method}:lower": lower,
+                            f"{method}:upper": upper, f"{method}:failed": failed,
                         }).to_csv(trials_dir / f"{stem}.csv.gz", index=False,
                                   compression={"method": "gzip", "mtime": 0})
 
-                        for comparator in COMPARATORS:
-                            source = saved_box if comparator == "BOX" else saved
+                        for comparator in comparators:
+                            source = (saved_box if comparator == "BOX" else
+                                      pd.read_csv(spec["union_trials"] / f"{stem}.csv.gz").iloc[:REPLICATES]
+                                      if comparator == "FACE-UNION-KL" else saved)
                             differences = width - (source[f"{comparator}:upper"]
                                                    - source[f"{comparator}:lower"]).values
                             rng = np.random.default_rng(stable_seed(
@@ -214,13 +241,13 @@ def run(output_dir: Path) -> None:
                             p_indices = rng.integers(0, REPLICATES,
                                                      size=(MULTIPLICITY_RESAMPLES, REPLICATES))
                             comparisons.append({
-                                **condition, "method": f"{METHOD} ({mechanism})",
+                                **condition, "method": f"{method} ({mechanism})",
                                 "comparator": comparator,
                                 **paired_summary(differences, indices),
                                 "p_value": bootstrap_p_value(differences, p_indices),
                             })
                         print(f"{mechanism} {stem}: K={len(candidates)} "
-                              f"{METHOD}={width.mean():.4f} set_coverage={set_covered.mean():.3f}",
+                              f"{method}={width.mean():.4f} set_coverage={set_covered.mean():.3f}",
                               flush=True)
 
     summary = pd.DataFrame(summaries)
@@ -246,5 +273,9 @@ def run(output_dir: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "results/reference_adaptation")
-    run(parser.parse_args().output_dir)
+    parser.add_argument("--output-dir", type=Path, default=None)
+    parser.add_argument("--include-ref", action="store_true",
+                        help="add the uniform-reference REF pair to the candidates")
+    args = parser.parse_args()
+    default = "reference_adaptation_ref" if args.include_ref else "reference_adaptation"
+    run(args.output_dir or ROOT / "results" / default, args.include_ref)
