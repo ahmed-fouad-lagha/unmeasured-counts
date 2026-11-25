@@ -20,9 +20,9 @@ identified interval of a linear target from a differentially private marginal
 release: simultaneous boxes (BOX, BOX-CP), target-aware certificates with
 one-sided Kullback-Leibler and Chernoff (or exact Gaussian) tails, direction
 selection by second-order cone programs, and jointly certified reference
-adaptation. The experiments compare these with an asymptotic ellipsoid baseline
-and with Private-PGM point estimates on 54,000 Laplace and Gaussian releases
-from three public benchmarks.
+adaptation. The experiments compare these with an asymptotic ellipsoid baseline,
+a parametric bootstrap, and Private-PGM point estimates on 54,000 Laplace and
+Gaussian releases from three public benchmarks.
 
 ### Security/Privacy Issues and Ethical Concerns
 
@@ -117,7 +117,8 @@ mechanism, and the opposite-ordering witnesses of the paper's appendix.
 Every finite-sample certificate contains the identified interval in at least
 99.2% of releases in every condition, for Laplace and Gaussian releases, while
 the asymptotic ellipsoid falls to 65.4% (Gaussian, Adult-T2, n=10000) and has
-194 empty regions under Laplace noise (Section 7.2). Supported by Experiments 2
+194 empty regions under Laplace noise, and the parametric bootstrap falls to 89%,
+significantly below 95% in five Gaussian conditions (Section 7.2). Supported by Experiments 2
 and 3.
 
 #### Main Result 2: Widths against the strongest simultaneous baseline
@@ -142,14 +143,14 @@ Experiments 2 and 3.
 
 Private-PGM point estimates have median absolute errors of 36% of the target at
 Laplace epsilon=0.25, and for partially identified targets fall outside the
-identified interval in up to 89% of releases in one condition (Section 7.4).
+identified interval in up to 89% of releases in one condition (Section 7.5).
 Supported by Experiments 2 and 3.
 
 #### Main Result 5: Neither certificate family dominates
 
 On two small instances, the target-aware certificate is narrower than BOX-CP
 (0.0842 against 0.0919) and BOX-CP is narrower than the target-aware certificate
-(0.3506 against 0.3522) (Appendix A, Proposition). Supported by Experiment 1.
+(0.3506 against 0.3522) (Appendix A.1, Example 6). Supported by Experiment 1.
 
 ### Experiments
 
