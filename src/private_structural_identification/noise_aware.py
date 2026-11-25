@@ -80,7 +80,8 @@ def find_noise_aware_dual_directions(
     The radius is the two-sided Hoeffding term plus the two-sided privacy term of
     the release noise: the Bernstein radius for ``noise="laplace"`` and the exact
     radius sigma ||v||_2 Phi^{-1}(1 - alpha_p / 2) for ``noise="gaussian"``. Both are
-    second-order cone representable.
+    second-order cone representable. With a finite-population budget (``alpha_samp = 0``)
+    the sampling term is dropped, matching the finite-population certificate.
 
     CLARABEL is run with absolute/relative gap and feasibility tolerances 1e-8.
     Returned intercepts are recomputed outward from the structural constraints;
@@ -139,7 +140,8 @@ def find_noise_aware_dual_directions(
     affine = np.column_stack((A.T, np.ones(m)))
     reconstruction = affine @ np.linalg.lstsq(affine, c, rcond=None)[0]
     identified = np.max(np.abs(reconstruction - c)) <= 1e-10 * target_scale
-    h = float(np.sqrt(np.log(2 / alpha_s) / (2 * sample_size)))
+    # A finite-population budget (alpha_samp = 0) has no sampling term to select for.
+    h = 0.0 if alpha_s == 0 else float(np.sqrt(np.log(2 / alpha_s) / (2 * sample_size)))
     gamma = float(np.log(2 / alpha_p))
     z_gauss = float(norm.isf(alpha_p / 2))
 
@@ -216,7 +218,8 @@ def find_noise_aware_dual_directions(
     def actual_radius(v):
         privacy = (directional_laplace_radius(v, scale_priv, alpha_p) if noise == "laplace"
                    else directional_gaussian_radius(v, scale_priv, alpha_p / 2))
-        return directional_sampling_radius(A, v, sample_size, alpha_s) + privacy
+        sampling = 0.0 if alpha_s == 0 else directional_sampling_radius(A, v, sample_size, alpha_s)
+        return sampling + privacy
 
     return NoiseAwareDirectionResult(
         pair, selection, actual_radius(lam), actual_radius(mu), ref_up, ref_low,
