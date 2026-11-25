@@ -270,3 +270,39 @@ def test_ellipsoid_region_covers_population_workload_asymptotically():
         covered += bool(gap @ np.linalg.solve(region.covariance, gap) <= region.threshold)
     # Asymptotic plug-in region: check approximate, not exact, nominal coverage.
     assert covered / reps >= 0.90
+
+
+def test_finite_population_budget_rules():
+    budget = JointSamplingPrivacyBudget.finite_population(0.05)
+    assert budget.alpha_samp == 0.0 and budget.alpha_priv == 0.05
+    with pytest.raises(ValueError):
+        JointSamplingPrivacyBudget(total_alpha=0.05, alpha_samp=-0.01, alpha_priv=0.05)
+    with pytest.raises(ValueError):
+        JointSamplingPrivacyBudget(total_alpha=0.05, alpha_samp=0.05, alpha_priv=0.0)
+
+
+def test_box_region_without_sampling_term():
+    _, A = _three_variable_workload()
+    k, scale = A.shape[0], 0.01
+    budget = JointSamplingPrivacyBudget.finite_population(0.05)
+    b_tilde = np.linspace(0.05, 0.6, k)
+    region = box_confidence_region(A, b_tilde, 1000, scale, budget=budget, sampling_bound="none")
+    r_priv = laplace_simultaneous_radius(scale, k, 0.05, method="exact_iid")
+    np.testing.assert_array_equal(region.lower, b_tilde - r_priv)
+    np.testing.assert_array_equal(region.upper, b_tilde + r_priv)
+    with pytest.raises(ValueError):
+        box_confidence_region(A, b_tilde, 1000, scale, budget=budget)
+
+
+def test_finite_population_box_covers_population_workload():
+    rng = np.random.default_rng(11)
+    domain, A = _three_variable_workload()
+    p = rng.dirichlet(np.full(domain.num_states, 0.5))
+    b_star = A @ p
+    k, scale, reps, covered = A.shape[0], 0.01, 2000, 0
+    budget = JointSamplingPrivacyBudget.finite_population(0.05)
+    for _ in range(reps):
+        release = b_star + rng.laplace(0, scale, size=k)
+        region = box_confidence_region(A, release, 1, scale, budget=budget, sampling_bound="none")
+        covered += bool(np.all((region.lower <= b_star) & (b_star <= region.upper)))
+    assert covered / reps >= 0.95 - 3 * np.sqrt(0.95 * 0.05 / reps)

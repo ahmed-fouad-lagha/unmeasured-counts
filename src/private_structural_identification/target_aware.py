@@ -298,6 +298,7 @@ def directional_endpoints(
     budget: JointSamplingPrivacyBudget | None = None,
     bound: DirectionalBound = "two_sided_radius",
     noise: NoiseDistribution = "laplace",
+    finite_population: bool = False,
 ) -> tuple[float, float]:
     """Raw (unclipped) target-aware endpoints (L, U) from a noisy release.
 
@@ -316,9 +317,17 @@ def directional_endpoints(
       KL bound for the mean lambda^T b_star of the i.i.d. values (A^T lambda)_{X_i}
       in [min A^T lambda, max A^T lambda] gives U = nu + K(lambda^T b_tilde + r).
       The lower endpoint is symmetric.
+
+    With ``finite_population=True`` the release covers the whole population, so
+    lambda^T b_hat = lambda^T b_star and only the privacy term remains:
+    U = nu + min(lambda^T b_tilde + r, max A^T lambda). Use a budget with
+    ``alpha_samp = 0`` (``JointSamplingPrivacyBudget.finite_population``).
     """
     if budget is None:
-        budget = JointSamplingPrivacyBudget.equal_split(0.05)
+        budget = (JointSamplingPrivacyBudget.finite_population(0.05) if finite_population
+                  else JointSamplingPrivacyBudget.equal_split(0.05))
+    if not finite_population and budget.alpha_samp <= 0:
+        raise ValueError("A sampled release needs alpha_samp > 0; set finite_population=True.")
     if bound not in ("two_sided_radius", "one_sided_kl"):
         raise ValueError(
             f"bound must be 'two_sided_radius' or 'one_sided_kl', got {bound!r}."
@@ -330,7 +339,11 @@ def directional_endpoints(
     r_priv_up = _directional_privacy_radius(lam, privacy_scale, alpha_p, noise, bound)
     r_priv_low = _directional_privacy_radius(mu, privacy_scale, alpha_p, noise, bound)
 
-    if bound == "two_sided_radius":
+    if finite_population:
+        g_up, g_low = A_arr.T @ lam, A_arr.T @ mu
+        upper = dual_pair.nu_upper + min(float(lam @ b_tilde) + r_priv_up, float(g_up.max()))
+        lower = dual_pair.eta_lower + max(float(mu @ b_tilde) - r_priv_low, float(g_low.min()))
+    elif bound == "two_sided_radius":
         upper = float(lam @ b_tilde + dual_pair.nu_upper
                       + (directional_sampling_radius(A_arr, lam, sample_size, alpha_s) + r_priv_up))
         lower = float(mu @ b_tilde + dual_pair.eta_lower
@@ -355,6 +368,7 @@ def intersected_endpoints(
     budget: JointSamplingPrivacyBudget | None = None,
     bound: DirectionalBound = "one_sided_kl",
     noise: NoiseDistribution = "laplace",
+    finite_population: bool = False,
 ) -> tuple[float, float]:
     """Raw endpoints (max_i L_i, min_i U_i) over K candidate direction pairs.
 
@@ -367,7 +381,8 @@ def intersected_endpoints(
     itself may use the release.
     """
     if budget is None:
-        budget = JointSamplingPrivacyBudget.equal_split(0.05)
+        budget = (JointSamplingPrivacyBudget.finite_population(0.05) if finite_population
+                  else JointSamplingPrivacyBudget.equal_split(0.05))
     if len(dual_pairs) == 0:
         raise ValueError("dual_pairs must contain at least one candidate.")
     k = len(dual_pairs)
@@ -377,7 +392,8 @@ def intersected_endpoints(
         alpha_priv=budget.alpha_priv / k,
     )
     endpoints = [directional_endpoints(A, pair, noisy_workload, sample_size, privacy_scale,
-                                       budget=share, bound=bound, noise=noise)
+                                       budget=share, bound=bound, noise=noise,
+                                       finite_population=finite_population)
                  for pair in dual_pairs]
     return max(low for low, _ in endpoints), min(up for _, up in endpoints)
 

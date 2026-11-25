@@ -128,8 +128,11 @@ class JointSamplingPrivacyBudget:
     def __post_init__(self) -> None:
         if not (0.0 < self.total_alpha < 1.0):
             raise ValueError(f"total_alpha must be in (0, 1), got {self.total_alpha}.")
-        if self.alpha_samp <= 0 or self.alpha_priv <= 0:
-            raise ValueError("alpha_samp and alpha_priv must be strictly positive.")
+        if self.alpha_samp < 0 or self.alpha_priv <= 0:
+            raise ValueError(
+                "alpha_samp must be nonnegative and alpha_priv strictly positive "
+                "(alpha_samp = 0 only for finite-population releases)."
+            )
         if self.alpha_samp + self.alpha_priv > self.total_alpha + 1e-12:
             raise ValueError(
                 f"Sum of alpha_samp ({self.alpha_samp}) and alpha_priv ({self.alpha_priv}) "
@@ -141,6 +144,11 @@ class JointSamplingPrivacyBudget:
         """Create equal split alpha_samp = alpha_priv = total_alpha / 2."""
         half = total_alpha / 2.0
         return cls(total_alpha=total_alpha, alpha_samp=half, alpha_priv=half)
+
+    @classmethod
+    def finite_population(cls, total_alpha: float = 0.05) -> JointSamplingPrivacyBudget:
+        """All of alpha to privacy noise, for releases of the whole population (b_hat = b_star)."""
+        return cls(total_alpha=total_alpha, alpha_samp=0.0, alpha_priv=total_alpha)
 
 
 def sample_empirical_distribution(
@@ -206,7 +214,7 @@ def box_radii(
     return r_samp, r_priv
 
 
-SamplingBound = Literal["hoeffding", "clopper_pearson"]
+SamplingBound = Literal["hoeffding", "clopper_pearson", "none"]
 
 
 def _clopper_pearson_bounds(
@@ -248,21 +256,26 @@ def box_confidence_region(
       Clopper-Pearson endpoints are nondecreasing in the count, evaluating them
       at the ends of that range contains b_j whenever the interval at the
       realized count does.
+    - ``"none"``: the release covers the whole population, so b_hat = b_star and
+      the region is b_tilde +/- r_priv; use with ``alpha_samp = 0``
+      (``JointSamplingPrivacyBudget.finite_population``).
 
-    In both cases ell <= A p_star <= u holds simultaneously with probability at
+    In every case ell <= A p_star <= u holds simultaneously with probability at
     least 1 - alpha_samp - alpha_priv.
     """
     if budget is None:
         budget = JointSamplingPrivacyBudget.equal_split(0.05)
     b_tilde = np.asarray(noisy_workload, dtype=np.float64).ravel()
     k = b_tilde.size
-    r_samp, r_priv = box_radii(
-        k, sample_size, privacy_scale, budget.alpha_samp, budget.alpha_priv, noise,
-    )
+    r_priv = simultaneous_privacy_radius(privacy_scale, k, budget.alpha_priv, noise)
+    if sampling_bound != "none" and budget.alpha_samp <= 0:
+        raise ValueError("A sampling bound needs alpha_samp > 0; use 'none' for a full population.")
 
     if sampling_bound == "hoeffding":
-        r_total = r_samp + r_priv
+        r_total = hoeffding_simultaneous_radius(k, sample_size, budget.alpha_samp) + r_priv
         lower, upper = b_tilde - r_total, b_tilde + r_total
+    elif sampling_bound == "none":
+        lower, upper = b_tilde - r_priv, b_tilde + r_priv
     elif sampling_bound == "clopper_pearson":
         n = int(sample_size)
         # Plain floor/ceil: floating-point error can only widen the count range.
@@ -273,7 +286,8 @@ def box_confidence_region(
         _, upper = _clopper_pearson_bounds(count_high, n, alpha_cell)
     else:
         raise ValueError(
-            f"sampling_bound must be 'hoeffding' or 'clopper_pearson', got {sampling_bound!r}."
+            "sampling_bound must be 'hoeffding', 'clopper_pearson', or 'none', "
+            f"got {sampling_bound!r}."
         )
     return IntervalWorkload(A=A, lower=lower, upper=upper, domain=domain)
 

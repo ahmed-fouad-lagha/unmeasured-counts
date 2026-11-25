@@ -417,3 +417,34 @@ def test_intersection_covers_identified_interval():
         low, up = intersected_endpoints(A, pairs, release, n, scale)
         covered += bool(low <= id_low + 1e-9 and up >= id_up - 1e-9)
     assert covered / reps >= 0.95 - 3 * np.sqrt(0.95 * 0.05 / reps)
+
+
+def test_finite_population_endpoints_cover_and_beat_sampled_endpoints():
+    rng = np.random.default_rng(12)
+    domain = Domain([2, 2, 2])
+    A = marginal_operator(domain, [(0, 1), (1, 2)])
+    p = rng.dirichlet(np.ones(8))
+    c = np.eye(8)[0]
+    pair = find_canonical_dual_directions(A, c, domain=domain, p_ref=np.full(8, 1 / 8))
+    A_eq, b_eq = np.vstack([A, np.ones(8)]), np.append(A @ p, 1)
+    id_low = linprog(c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None), method="highs").fun
+    id_up = -linprog(-c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None), method="highs").fun
+    budget = JointSamplingPrivacyBudget.finite_population(0.05)
+    scale, reps, covered = 0.01, 2000, 0
+    for _ in range(reps):
+        release = A @ p + rng.laplace(0, scale, size=A.shape[0])
+        low, up = directional_endpoints(A, pair, release, 1000, scale, budget=budget,
+                                        bound="one_sided_kl", finite_population=True)
+        sampled = directional_endpoints(A, pair, release, 1000, scale, bound="one_sided_kl")
+        assert sampled[0] - 1e-12 <= low and up <= sampled[1] + 1e-12
+        covered += bool(low <= id_low + 1e-9 and up >= id_up - 1e-9)
+    assert covered / reps >= 0.95 - 3 * np.sqrt(0.95 * 0.05 / reps)
+
+
+def test_sampled_endpoints_reject_zero_sampling_budget():
+    domain = Domain([2, 2])
+    A = marginal_operator(domain, [(0,), (1,)])
+    pair = find_canonical_dual_directions(A, np.array([1.0, 0, 0, 0]), domain=domain)
+    with pytest.raises(ValueError):
+        directional_endpoints(A, pair, A @ np.full(4, 0.25), 100, 0.01,
+                              budget=JointSamplingPrivacyBudget.finite_population(0.05))
