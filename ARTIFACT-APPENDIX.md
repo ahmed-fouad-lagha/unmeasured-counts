@@ -117,32 +117,33 @@ mechanism, and the opposite-ordering witnesses of the paper's appendix.
 Every finite-sample certificate contains the identified interval in at least
 99.2% of releases in every condition, for Laplace and Gaussian releases, while
 the asymptotic ellipsoid falls to 65.4% (Gaussian, Adult-T2, n=10000) and has
-194 empty regions under Laplace noise, and the parametric bootstrap falls to 89%,
-significantly below 95% in five Gaussian conditions (Section 7.2). Supported by Experiments 2
+194 empty regions under Laplace noise. The parametric bootstrap, which has no
+finite-sample guarantee, stays consistent with 95% after Holm's correction
+(lowest condition 89%, pooled 94.8% or higher) (Section 7.2). Supported by Experiments 2
 and 3.
 
 #### Main Result 2: Widths against the strongest simultaneous baseline
 
 The adapted target-aware certificate (FACE-JOINT-KL; labelled `FACE-UNION-KL`
 in the result files) is narrower than BOX-CP in
-53 of 54 Laplace and 47 of 54 Gaussian conditions (Table 3, Figure 2), with the
+53 of 54 Laplace and 47 of 54 Gaussian conditions (Table 2, Figure 2), with the
 remaining losses where sampling error dominates. The independent variables are
 the sample size n and privacy level epsilon; the dependent variable is the mean
-interval width over 500 releases (Table 2) and its ratio to BOX-CP (Figure 2).
+interval width over 500 releases (Table 3) and its ratio to BOX-CP (Figure 2).
 Supported by Experiments 2 and 3.
 
 #### Main Result 3: Tightened certificates
 
 The one-sided KL and Chernoff (or exact Gaussian) certificate is narrower than
 the Hoeffding-Bernstein certificate in all 54 conditions under both noise laws
-(Table 3), and the selection radius's Bernstein privacy term is 1.79 to 1.80
+(Table 2), and the selection radius's Bernstein privacy term is 1.79 to 1.80
 times the numerical Laplace-sum quantile (Section 5.3). Supported by
 Experiments 2 and 3.
 
 #### Main Result 4: Reconstruction gives false precision
 
-Private-PGM point estimates have median absolute errors of 36% of the target at
-Laplace epsilon=0.25, and for partially identified targets fall outside the
+Private-PGM point estimates have mean absolute errors of 36% of the target at
+Laplace epsilon=0.25 (median over conditions), and for partially identified targets fall outside the
 identified interval in up to 89% of releases in one condition (Section 7.5).
 Supported by Experiments 2 and 3.
 
@@ -177,7 +178,7 @@ git status --short
 
 `paper_numbers.py` writes `results/paper_numbers/numbers.json`, with the source
 file of every number quoted in the paper's experiments section, and the bodies of
-Tables 2 and 3 (`table_widths.tex`, `table_comparisons.tex`).
+Tables 2 and 3 (`table_comparisons.tex`, `table_widths.tex`).
 `generate_figures.py` writes Figure 2 (`figures/regime_widths.pdf`). Expected:
 `git status` shows no changes except `results/benchmark_sensitivity_analysis/`
 runtime fields, which are wall-clock timings; every other output is reproduced
