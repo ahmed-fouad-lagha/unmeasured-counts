@@ -3900,42 +3900,36 @@
       "gaussian": {
         "minimum": 0.89,
         "conditions_below_095": 18,
-        "significantly_below_095": 5,
-        "significant_conditions": [
-          {
-            "target": "Adult-T2",
-            "n": 500,
-            "epsilon": 1.0
+        "unadjusted_p_below_0025": 5,
+        "holm_significant_below_095": 0,
+        "minimum_holm_p_value": 0.6195101436441759,
+        "pooled_by_stratum": {
+          "T1": {
+            "coverage": 0.9637037037037037,
+            "p_value_below_095": 0.9997326756585494
           },
-          {
-            "target": "Credit-T2",
-            "n": 500,
-            "epsilon": 1.0
-          },
-          {
-            "target": "Credit-T2",
-            "n": 500,
-            "epsilon": 4.0
-          },
-          {
-            "target": "Credit-T2",
-            "n": 2000,
-            "epsilon": 4.0
-          },
-          {
-            "target": "Credit-T2",
-            "n": 10000,
-            "epsilon": 4.0
+          "T2": {
+            "coverage": 0.9477777777777778,
+            "p_value_below_095": 0.31003587558661383
           }
-        ],
-        "minimum_point_coverage_in_significant": 0.99
+        }
       },
       "laplace": {
         "minimum": 0.92,
         "conditions_below_095": 6,
-        "significantly_below_095": 0,
-        "significant_conditions": [],
-        "minimum_point_coverage_in_significant": null
+        "unadjusted_p_below_0025": 0,
+        "holm_significant_below_095": 0,
+        "minimum_holm_p_value": 1.0,
+        "pooled_by_stratum": {
+          "T1": {
+            "coverage": 0.9855555555555555,
+            "p_value_below_095": 1.0
+          },
+          "T2": {
+            "coverage": 0.9781481481481481,
+            "p_value_below_095": 0.9999999999999802
+          }
+        }
       }
     },
     "comparisons": {
@@ -3969,7 +3963,13 @@
       }
     },
     "releases_per_condition": 100,
-    "source": "parametric_bootstrap/{summary,paired_comparison}.csv"
+    "source": "parametric_bootstrap/{summary,paired_comparison}.csv",
+    "width_table_rows_narrower_than_all": {
+      "rows": 11,
+      "of": 12,
+      "n": 2000,
+      "epsilon": 1.0
+    }
   },
   "calibration_ratio": {
     "directional_calibration_min_ratio": 1.786147621755087,

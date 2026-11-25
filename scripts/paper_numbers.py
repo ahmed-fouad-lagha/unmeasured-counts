@@ -42,6 +42,7 @@ TRIALS = {
                  "default": "gaussian_releases/trials"},
 }
 PAIRED_RESAMPLES = 2000
+NOMINAL_COVERAGE = 0.95
 
 
 def display(method: str) -> str:
@@ -178,8 +179,14 @@ def finite_population_numbers() -> dict:
 
 
 def parametric_bootstrap_numbers() -> dict:
-    """Coverage and width summaries of the parametric-bootstrap study (experiment 17)."""
-    from scipy.stats import beta
+    """Coverage and width summaries of the parametric-bootstrap study (experiment 17).
+
+    A condition's shortfall below 0.95 is tested by the exact one-sided binomial
+    p-value P(X <= hits | Binomial(releases, 0.95)), adjusted by Holm's procedure
+    over the conditions of each noise law, as for the width comparisons. Coverage
+    pooled over the conditions of each target stratum is tested the same way.
+    """
+    from scipy.stats import binom
 
     summary = pd.read_csv(RESULTS / "parametric_bootstrap/summary.csv")
     paired = load("parametric_bootstrap/paired_comparison.csv")
@@ -187,16 +194,24 @@ def parametric_bootstrap_numbers() -> dict:
     coverage = {}
     for mechanism, rows in summary.groupby("mechanism"):
         hits = np.round(rows.identified_set_coverage * rows.replicates).astype(int)
-        upper = np.array([beta.ppf(0.975, h + 1, r - h) if h < r else 1.0
-                          for h, r in zip(hits, rows.replicates)])
-        significant = rows[upper < 0.95]
+        p_values = binom.cdf(hits, rows.replicates, NOMINAL_COVERAGE)
+        order = np.argsort(p_values)
+        holm = np.empty_like(p_values)
+        holm[order] = np.maximum.accumulate(
+            np.minimum(1.0, p_values[order] * (len(p_values) - np.arange(len(p_values)))))
+        pooled = {}
+        for stratum, group in rows.assign(hits=hits).groupby("stratum"):
+            total, releases = int(group.hits.sum()), int(group.replicates.sum())
+            pooled[stratum] = {"coverage": total / releases,
+                               "p_value_below_095": float(binom.cdf(total, releases,
+                                                                    NOMINAL_COVERAGE))}
         coverage[mechanism] = {
             "minimum": float(rows.identified_set_coverage.min()),
             "conditions_below_095": int((rows.identified_set_coverage < 0.95).sum()),
-            "significantly_below_095": len(significant),
-            "significant_conditions": significant[["target", "n", "epsilon"]].to_dict("records"),
-            "minimum_point_coverage_in_significant": (
-                float(significant.point_coverage.min()) if len(significant) else None),
+            "unadjusted_p_below_0025": int((p_values < 0.025).sum()),
+            "holm_significant_below_095": int((holm < 0.05).sum()),
+            "minimum_holm_p_value": float(holm.min()),
+            "pooled_by_stratum": pooled,
         }
     comparisons = {}
     for (mechanism, comparator), rows in paired.groupby(["mechanism", "comparator"]):
@@ -293,12 +308,20 @@ def main() -> None:
     # Representative-condition widths, n = 2000 and epsilon (equivalent) = 1.
     methods = ["BOX", "BOX-CP", "ELLIPSOID", "FACE-UNIFORM-KL", "REF-UNIFORM-KL", "FACE-UNION-KL"]
     rep = summary[(summary.n == REPRESENTATIVE["n"]) & (summary.epsilon == REPRESENTATIVE["epsilon"])]
+    # PARAM-BOOT is not in the table (100 releases per condition, not 500); count the
+    # rows in which it is narrower than every tabulated method, for the caption.
+    boot = pd.read_csv(RESULTS / "parametric_bootstrap/summary.csv")
+    boot = boot[(boot.n == REPRESENTATIVE["n"]) & (boot.epsilon == REPRESENTATIVE["epsilon"])]
+    boot_narrower = 0
     lines = []
     for mechanism in MECHANISMS:
         lines.append(rf"\multicolumn{{7}}{{l}}{{\emph{{{mechanism.capitalize()}}}}} \\")
         for target in TARGETS:
             values = [float(rep[(rep.mechanism == mechanism) & (rep.target == target)
                                 & (rep.method == m)].mean_width.iloc[0]) for m in methods]
+            boot_width = float(boot[(boot.mechanism == mechanism)
+                                    & (boot.target == target)].mean_width.iloc[0])
+            boot_narrower += boot_width < min(values)
             # Bold every entry that displays as the minimum at three decimals.
             shown = [f"{v:.3f}" for v in values]
             best = min(shown, key=float)
@@ -306,6 +329,8 @@ def main() -> None:
             lines.append(f"{target} & " + " & ".join(cells) + r" \\")
         lines.append(r"\midrule")
     (OUT / "table_widths.tex").write_text("\n".join(lines[:-1]) + "\n")
+    numbers["parametric_bootstrap"]["width_table_rows_narrower_than_all"] = {
+        "rows": boot_narrower, "of": len(MECHANISMS) * len(TARGETS), **REPRESENTATIVE}
 
     rows = []
     for method, comparator in (("FACE-UNION-KL", "BOX-CP"), ("REF-UNIFORM-KL", "BOX-CP"),
@@ -316,8 +341,10 @@ def main() -> None:
         cells = []
         for mechanism in MECHANISMS:
             c = numbers["comparisons"][f"{method} vs {comparator} ({mechanism})"]
+            # A difference that rounds to zero is shown without a sign.
+            difference = c["mean_difference"] if abs(c["mean_difference"]) >= 5e-4 else 0.0
             cells.append(f"{c['narrower_T1']}/27 & {c['narrower_T2']}/27 & {c['narrower']}/54 & "
-                         f"{c['mean_difference']:+.3f}")
+                         + (f"{difference:+.3f}" if difference else "0.000"))
         rows.append(f"{display(method)} vs {display(comparator)} & " + " & ".join(cells) + r" \\")
     (OUT / "table_comparisons.tex").write_text("\n".join(rows) + "\n")
     numbers["display_names"] = DISPLAY_NAMES
