@@ -39,7 +39,7 @@
   "python": "3.12.15",
   "numpy": "2.5.4",
   "scipy": "1.18.1",
-  "source_commit": "12e39fd1d9bb5a8b31647d1f439073ed248448b2",
+  "source_commit": "35435680d9efdb8201c4ee40845dcd84741eb76c",
   "source_sha256": {
     "experiments/17_parametric_bootstrap.py": "3b99bb1f625af444224151d8fad28c4c5e85b441531ccafd5118ede02bc5d516",
     "experiments/study_tools.py": "5b02522de47ea248617bea13364bb4ddc077ad9ba5fd039edb606ffd640bdaad",

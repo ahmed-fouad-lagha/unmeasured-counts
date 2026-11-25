@@ -41,7 +41,7 @@
   "python": "3.12.15",
   "numpy": "2.5.4",
   "scipy": "1.18.1",
-  "source_commit": "b4c93c93cdf930c994cbaae6382f690fdf5e9453",
+  "source_commit": "62cc43cbbed0c09c0f9b75ea2550437289c66732",
   "source_sha256": {
     "experiments/13_reference_adaptation.py": "65e28ae48eed4779fbe473ef882a6e6798fd03bd0edfbd0c4cd369b5eb8a9568",
     "experiments/study_tools.py": "5b02522de47ea248617bea13364bb4ddc077ad9ba5fd039edb606ffd640bdaad",

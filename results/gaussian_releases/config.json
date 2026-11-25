@@ -60,7 +60,7 @@
   "python": "3.12.15",
   "numpy": "2.5.4",
   "scipy": "1.18.1",
-  "source_commit": "ac4c26d9e79721551dd3d1930d12781465e5ce4a",
+  "source_commit": "78b7bca8a23ed9e1908c6ec12c29a4b3c4a4bcc3",
   "source_sha256": {
     "experiments/12_gaussian_releases.py": "216bd6b6f66f21641b7c7c604dbb7122b4174724e69333516dade65b880d4ed1",
     "experiments/study_tools.py": "5b02522de47ea248617bea13364bb4ddc077ad9ba5fd039edb606ffd640bdaad",

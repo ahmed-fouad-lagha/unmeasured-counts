@@ -43,7 +43,7 @@
   "python": "3.12.15",
   "numpy": "2.5.4",
   "scipy": "1.18.1",
-  "source_commit": "ac6a093b0700a782f45d5f5f73051dc4c23302a4",
+  "source_commit": "1defc7e795030eca748e4a09cc558769e60cd1d9",
   "source_sha256": {
     "experiments/11_shared_release_extensions.py": "72f4bb1ab06853c0c3b60bffa0d106b88f8a32b98752b5af997a38fc035b08ff",
     "src/private_structural_identification/sampling.py": "0166f283b470e1518494c84d9aa8b58f5b8b60051271d1cea6b5d111ee56d421",

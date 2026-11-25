@@ -290,16 +290,16 @@ commit at which every recorded hash matches.
 | `results/noise_aware_certification/` | `experiments/08_noise_aware_certification.py` | `a9f5fb9` (also stored as `source_commit`) |
 | `results/sample_splitting/` | `experiments/09_sample_splitting.py` | `f9135a6` |
 | `results/threshold_decisions/` | `scripts/analyze_threshold_decisions.py` | `a9f5fb9` |
-| `results/benchmark_sensitivity_analysis/` | `experiments/10_benchmark_sensitivity_analysis.py` | `cdf8498` |
-| `results/shared_release_extensions/` | `experiments/11_shared_release_extensions.py` | `ac6a093` (also stored as `source_commit`) |
-| `results/gaussian_releases/` | `experiments/12_gaussian_releases.py` | `ac4c26d` (also stored as `source_commit`) |
-| `results/reference_adaptation/` | `experiments/13_reference_adaptation.py` | `b4c93c9` (also stored as `source_commit`) |
-| `results/reference_adaptation_ref/` | `experiments/13_reference_adaptation.py --include-ref` | `fd2c765` (also stored as `source_commit`) |
-| `results/finite_population/` | `experiments/16_finite_population.py` | `03ea8fe` (also stored as `source_commit`) |
-| `results/parametric_bootstrap/` | `experiments/17_parametric_bootstrap.py` | `12e39fd` (also stored as `source_commit`) |
-| `results/parametric_bootstrap/` | `experiments/17_parametric_bootstrap.py` | `12e39fd` (also stored as `source_commit`) |
-| `results/ellipsoid_baseline/` | `experiments/14_ellipsoid_baseline.py` | `59337cb` (also stored as `source_commit`) |
-| `results/private_pgm_baseline/` | `experiments/15_private_pgm_baseline.py` | `d381154` (also stored as `source_commit`) |
+| `results/benchmark_sensitivity_analysis/` | `experiments/10_benchmark_sensitivity_analysis.py` | `8626c6f` |
+| `results/shared_release_extensions/` | `experiments/11_shared_release_extensions.py` | `1defc7e` (also stored as `source_commit`) |
+| `results/gaussian_releases/` | `experiments/12_gaussian_releases.py` | `78b7bca` (also stored as `source_commit`) |
+| `results/reference_adaptation/` | `experiments/13_reference_adaptation.py` | `62cc43c` (also stored as `source_commit`) |
+| `results/reference_adaptation_ref/` | `experiments/13_reference_adaptation.py --include-ref` | `a9b4583` (also stored as `source_commit`) |
+| `results/finite_population/` | `experiments/16_finite_population.py` | `5bbe5ed` (also stored as `source_commit`) |
+| `results/parametric_bootstrap/` | `experiments/17_parametric_bootstrap.py` | `3543568` (also stored as `source_commit`) |
+| `results/parametric_bootstrap/` | `experiments/17_parametric_bootstrap.py` | `3543568` (also stored as `source_commit`) |
+| `results/ellipsoid_baseline/` | `experiments/14_ellipsoid_baseline.py` | `33a5a17` (also stored as `source_commit`) |
+| `results/private_pgm_baseline/` | `experiments/15_private_pgm_baseline.py` | `f4b879b` (also stored as `source_commit`) |
 
 Notes:
 
