@@ -119,7 +119,8 @@ and 3.
 
 #### Main Result 2: Widths against the strongest simultaneous baseline
 
-The adapted target-aware certificate (FACE-UNION-KL) is narrower than BOX-CP in
+The adapted target-aware certificate (FACE-JOINT-KL; labelled `FACE-UNION-KL`
+in the result files) is narrower than BOX-CP in
 53 of 54 Laplace and 47 of 54 Gaussian conditions (Table 3, Figure 2), with the
 remaining losses where sampling error dominates. The independent variables are
 the sample size n and privacy level epsilon; the dependent variable is the mean

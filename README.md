@@ -157,13 +157,14 @@ Laplace study.
 
 It takes about six minutes.
 
-## Reference adaptation (FACE-UNION-KL)
+## Reference adaptation (FACE-JOINT-KL)
 
 `results/reference_adaptation/` evaluates jointly certified reference
 adaptation on both release studies. Before any certification data, each
 condition collects the distinct FACE direction pairs over the uniform
 reference and 300 product references with Dirichlet(1) one-way marginals;
-FACE-UNION-KL certifies all K candidates at alpha / K with one-sided KL
+FACE-JOINT-KL (labelled `FACE-UNION-KL` in the result files) certifies all K
+candidates at alpha / K with one-sided KL
 endpoints and reports their intersection, which remains valid by a union
 bound.
 
