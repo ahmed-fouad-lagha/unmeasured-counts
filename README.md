@@ -213,6 +213,21 @@ It regenerates the Laplace and Gaussian releases and stops unless each
 reproduces the saved BOX interval exactly. With 8 workers it takes about ten
 minutes.
 
+## Finite-population releases
+
+`results/finite_population/` treats each benchmark dataset as the whole
+population of N records (b_hat = b_star), releases its marginals with Laplace or
+Gaussian noise calibrated to N, and compares BOX, FACE-KL, and FACE-JOINT-KL
+(`FACE-UNION-KL` in the result files) with no sampling term:
+
+```bash
+.venv/bin/python experiments/16_finite_population.py --output-dir /tmp/finite-population-check
+```
+
+It takes about ten minutes. With Gaussian noise and a point-identified target the
+directional tail is exact, so containment equals the nominal level and observed
+values scatter around 0.95.
+
 ## Expensive experiments (run only deliberately)
 
 These commands regenerate Monte Carlo studies and are not needed to validate
@@ -251,6 +266,7 @@ commit at which every recorded hash matches.
 | `results/gaussian_releases/` | `experiments/12_gaussian_releases.py` | `ac4c26d` (also stored as `source_commit`) |
 | `results/reference_adaptation/` | `experiments/13_reference_adaptation.py` | `b4c93c9` (also stored as `source_commit`) |
 | `results/reference_adaptation_ref/` | `experiments/13_reference_adaptation.py --include-ref` | `fd2c765` (also stored as `source_commit`) |
+| `results/finite_population/` | `experiments/16_finite_population.py` | `03ea8fe` (also stored as `source_commit`) |
 | `results/ellipsoid_baseline/` | `experiments/14_ellipsoid_baseline.py` | `59337cb` (also stored as `source_commit`) |
 | `results/private_pgm_baseline/` | `experiments/15_private_pgm_baseline.py` | `d381154` (also stored as `source_commit`) |
 
