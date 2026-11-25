@@ -349,20 +349,29 @@ def test_running_example_values():
     b = A @ p
     n, scale = 2000, 2 * 3 / 2000
     identified = WorkloadPolytope(A, b)
+    assert c @ p == pytest.approx(0.504, abs=1e-12)
+    assert scale == pytest.approx(0.003)
     assert identified.minimize(c).fun == pytest.approx(0.4, abs=1e-9)
     assert identified.maximize(c).fun == pytest.approx(0.7, abs=1e-9)
 
     def width(lower, upper):
         return min(1.0, upper) - max(0.0, lower)
 
+    def noiseless_bounds(pair):
+        return pair.mu_lower @ b + pair.eta_lower, pair.lambda_upper @ b + pair.nu_upper
+
     widths = {}
+    endpoints = {}
     for name, bound in (("BOX", "hoeffding"), ("BOX-CP", "clopper_pearson")):
         r = interval_structural_bounds(
             box_confidence_region(A, b, n, scale, sampling_bound=bound, domain=domain), c)
         widths[name] = r.upper - r.lower
+        endpoints[name] = (r.lower, r.upper)
+    pairs = {}
     for name, reference in (("FACE-KL uniform", np.full(8, 1 / 8)), ("FACE-KL population", p)):
-        pair = find_noise_aware_dual_directions(A, c, n, scale, reference).dual_pair
-        widths[name] = width(*directional_endpoints(A, pair, b, n, scale, bound="one_sided_kl"))
+        pairs[name] = find_noise_aware_dual_directions(A, c, n, scale, reference).dual_pair
+        widths[name] = width(*directional_endpoints(A, pairs[name], b, n, scale,
+                                                    bound="one_sided_kl"))
     candidates = candidate_dual_directions(
         A, c, n, scale, domain, np.random.default_rng(stable_seed("running-example-v1")),
         num_references=300)
@@ -372,4 +381,10 @@ def test_running_example_values():
                 "FACE-KL population": 0.4418, "FACE-JOINT-KL": 0.4731}
     for name, value in expected.items():
         assert widths[name] == pytest.approx(value, abs=5e-5), name
+    assert endpoints["BOX"] == pytest.approx((0.233, 0.756), abs=5e-4)
+    assert endpoints["BOX-CP"] == pytest.approx((0.271, 0.745), abs=5e-4)
+    # The uniform reference's FACE pair is poorly matched; one candidate attains I_ID.
+    assert noiseless_bounds(pairs["FACE-KL uniform"]) == pytest.approx((0.0, 0.8), abs=1e-6)
     assert len(candidates) == 7
+    assert any(noiseless_bounds(pair) == pytest.approx((0.4, 0.7), abs=1e-6)
+               for pair in candidates)
