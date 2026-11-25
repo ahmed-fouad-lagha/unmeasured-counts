@@ -176,6 +176,9 @@ It regenerates the Laplace and Gaussian releases, stops unless each
 reproduces the saved BOX interval exactly, compares with the saved BOX,
 BOX-CP, and FACE-UNIFORM-KL trials, and takes about 25 minutes.
 
+With `--include-ref` it also certifies the REF pair selected at the uniform
+reference (FACE-REF-JOINT-KL) and writes `results/reference_adaptation_ref/`.
+
 ## Asymptotic ellipsoid baseline
 
 `results/ellipsoid_baseline/` evaluates ELLIPSOID, the chi-square ellipsoid
@@ -247,6 +250,7 @@ commit at which every recorded hash matches.
 | `results/shared_release_extensions/` | `experiments/11_shared_release_extensions.py` | `ac6a093` (also stored as `source_commit`) |
 | `results/gaussian_releases/` | `experiments/12_gaussian_releases.py` | `ac4c26d` (also stored as `source_commit`) |
 | `results/reference_adaptation/` | `experiments/13_reference_adaptation.py` | `b4c93c9` (also stored as `source_commit`) |
+| `results/reference_adaptation_ref/` | `experiments/13_reference_adaptation.py --include-ref` | `fd2c765` (also stored as `source_commit`) |
 | `results/ellipsoid_baseline/` | `experiments/14_ellipsoid_baseline.py` | `59337cb` (also stored as `source_commit`) |
 | `results/private_pgm_baseline/` | `experiments/15_private_pgm_baseline.py` | `d381154` (also stored as `source_commit`) |
 

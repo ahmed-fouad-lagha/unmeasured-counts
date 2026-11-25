@@ -1,0 +1,59 @@
+{
+  "method": "FACE-REF-JOINT-KL",
+  "include_ref": true,
+  "candidates": "uniform reference plus product references with Dirichlet one-way marginals",
+  "num_references": 300,
+  "concentration": 1.0,
+  "candidate_seed_namespace": "reference-candidates-v1",
+  "certificate": "one-sided KL endpoints at alpha / K per candidate, intersected",
+  "mechanisms": {
+    "laplace": {
+      "seed_namespace": "noise-aware-v1",
+      "box_trials": "results/noise_aware_certification/trials",
+      "comparator_trials": "results/shared_release_extensions/trials"
+    },
+    "gaussian": {
+      "seed_namespace": "gaussian-release-v1",
+      "box_trials": "results/gaussian_releases/trials",
+      "comparator_trials": "results/gaussian_releases/trials"
+    }
+  },
+  "sample_sizes": [
+    500,
+    2000,
+    10000
+  ],
+  "epsilons": [
+    0.25,
+    1.0,
+    4.0
+  ],
+  "replicates": 500,
+  "alpha_samp": 0.025,
+  "alpha_priv": 0.025,
+  "comparators": [
+    "BOX",
+    "BOX-CP",
+    "FACE-UNIFORM-KL",
+    "REF-UNIFORM-KL",
+    "FACE-UNION-KL"
+  ],
+  "bootstrap_resamples": 1000,
+  "multiplicity_resamples": 2000,
+  "comparison_tolerance": 1e-07,
+  "python": "3.12.15",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "source_commit": "fd2c76503163cdb8144504ba7a9a5a805413d2a1",
+  "source_sha256": {
+    "experiments/13_reference_adaptation.py": "95209daba49adacda1b88e786d8a0de0eadc3376f3ecace89902877a5e6ad8fb",
+    "experiments/study_tools.py": "5b02522de47ea248617bea13364bb4ddc077ad9ba5fd039edb606ffd640bdaad",
+    "src/private_structural_identification/noise_aware.py": "a21e25290260c3c83fbf2b51b10a3b0d971757377973fa35362f68b1fd702177",
+    "src/private_structural_identification/target_aware.py": "7f1ab821cf68b186dd79a0f4903770c7ec101e103da81320c293a952a676743e",
+    "src/private_structural_identification/gaussian.py": "e4925ee6f50f41650a6ccaca52a851d8e13f70020570c1d46a71e04e17e6af28",
+    "src/private_structural_identification/sampling.py": "bbe948a33d097c0a829ba5ec915d02d28be1712861ae61ad9267567863ad5b95",
+    "src/private_structural_identification/bounds.py": "6f8d331baafd92d63211b44d08aa082d006d323d97fb4b90b898c234fe05f636",
+    "src/private_structural_identification/real_data.py": "1f6fb7cae286a71b690e39ff857aee2872cfd13e1b4df66c05de519d57c3ee05",
+    "src/private_structural_identification/seeding.py": "5d3ed4d45e24c98486b1bf6254e084c6ce7c3b89104c4c58edf340f1ba14e7f8"
+  }
+}
