@@ -220,9 +220,9 @@ before 13 to 15 only if its committed results are replaced.
 - The runtime diagnostic of `experiments/10_benchmark_sensitivity_analysis.py` is
   wall-clock timing and is not reproducible byte for byte; the paper does not
   quote it.
-- The exploratory same-sample reference study (paper Appendix D) uses the
-  original Hoeffding-Bernstein certificates; its results are committed under
-  `results/private_adaptive_certification_corrected/`.
+- An earlier exploratory same-sample reference study, not reported in the
+  paper, uses the original Hoeffding-Bernstein certificates; its results are
+  committed under `results/private_adaptive_certification_corrected/`.
 
 ## Notes on Reusability
 
