@@ -57,7 +57,8 @@ without rerunning the benchmark:
 
 The figure generator reads
 `results/private_adaptive_certification_corrected/{widths,paired_comparison}.csv` and
-writes `figures/benchmark_pa_ta.pdf`. In point-identified
+writes `figures/benchmark_pa_ta.pdf` and `figures/regime_widths.pdf` (width relative to
+BOX-CP across the grid, from the committed summaries). In point-identified
 conditions, the PA-TA implementation dispatches to the fixed TA-UNIFORM
 direction; in partially identified conditions, the reported PA-TA series uses
 the committed `rho=0.10` private-reference configuration. The manuscript is a

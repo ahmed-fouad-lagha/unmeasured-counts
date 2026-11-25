@@ -148,5 +148,77 @@ def generate_fig3():
     plt.close()
     print(f"Saved {OUTPUT_PATH}")
 
+
+REGIME_OUTPUT = Path("figures/regime_widths.pdf")
+# Categorical slots 1-3 of the validated default palette (all-pairs safe for small multiples).
+REGIME_SERIES = (
+    ("FACE-UNION-KL", "#2a78d6", "o", "-"),
+    ("FACE-KL", "#eb6834", "s", "--"),
+    ("ELLIPSOID", "#1baf7a", "^", ":"),
+)
+
+
+def generate_regime_figure():
+    """Width relative to BOX-CP across the grid, by noise law and identification status.
+
+    Reads committed summaries only: geometric mean over the three datasets of each
+    method's mean width divided by BOX-CP's, for the nine (n, epsilon) conditions.
+    """
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from paper_numbers import summaries
+
+    frame = summaries()
+    frame["method"] = frame["method"].replace({"FACE-UNIFORM-KL": "FACE-KL"})
+    reference = (frame[frame.method == "BOX-CP"]
+                 .set_index(["mechanism", "dataset", "target", "n", "epsilon"]).mean_width)
+    frame = frame[frame.method.isin([name for name, *_ in REGIME_SERIES])].copy()
+    frame["ratio"] = frame.mean_width.values / reference.loc[
+        list(frame[["mechanism", "dataset", "target", "n", "epsilon"]].itertuples(index=False))
+    ].values
+    conditions = [(n, eps) for n in (500, 2000, 10000) for eps in (0.25, 1.0, 4.0)]
+    x = np.arange(len(conditions))
+    labels = [f"{n}\n{eps:g}" for n, eps in conditions]
+
+    fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.2), dpi=300, sharex=True, sharey="row")
+    panels = [("laplace", "T1", "Laplace, point-identified (T1)"),
+              ("laplace", "T2", "Laplace, partially identified (T2)"),
+              ("gaussian", "T1", "Gaussian, point-identified (T1)"),
+              ("gaussian", "T2", "Gaussian, partially identified (T2)")]
+    for ax, (mechanism, stratum, title) in zip(axes.flat, panels):
+        sub = frame[(frame.mechanism == mechanism) & (frame.stratum == stratum)]
+        ax.axhline(1.0, color="#8a8a86", linewidth=1.0, linestyle=(0, (4, 3)), zorder=1)
+        # Draw the adapted certificate last so it stays visible where it coincides with FACE-KL.
+        for name, color, marker, style in reversed(REGIME_SERIES):
+            series = sub[sub.method == name].groupby(["n", "epsilon"]).ratio.apply(
+                lambda r: float(np.exp(np.log(r).mean())))
+            values = [series.loc[c] for c in conditions]
+            ax.plot(x, values, color=color, marker=marker, linestyle=style, linewidth=1.6,
+                    markersize=4.5, markeredgecolor="white", markeredgewidth=0.6, zorder=3,
+                    label=name)
+        ax.set_title(title, fontsize=8.5, loc="left", color="#2b2b29")
+        ax.grid(axis="y", color="#d9d8d3", linewidth=0.5)
+        ax.set_axisbelow(True)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        ax.tick_params(colors="#55554f", labelsize=7)
+    for ax in axes[1]:
+        ax.set_xticks(x, labels)
+        ax.set_xlabel("$n$ (top) and $\\varepsilon$ (bottom)", fontsize=7.5, color="#55554f")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("width / BOX-CP", fontsize=7.5, color="#55554f")
+    axes[0, 0].text(len(x) - 0.6, 1.0, "BOX-CP", fontsize=6.5, color="#55554f",
+                    va="bottom", ha="right")
+    handles, names = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles[::-1], names[::-1], loc="upper center", ncol=3, frameon=False, fontsize=7.5,
+               bbox_to_anchor=(0.5, 1.02))
+    fig.tight_layout(rect=(0, 0, 1, 0.96))
+    REGIME_OUTPUT.parent.mkdir(exist_ok=True)
+    fig.savefig(REGIME_OUTPUT, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved {REGIME_OUTPUT}")
+
+
 if __name__ == "__main__":
     generate_fig3()
+    generate_regime_figure()
