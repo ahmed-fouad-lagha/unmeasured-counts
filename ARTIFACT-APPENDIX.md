@@ -58,7 +58,10 @@ all privacy releases are simulated from these public files.
 5. Python packages: pinned in `uv.lock` and declared in `pyproject.toml`.
    The results were produced with numpy 2.5.4, scipy 1.18.1, cvxpy 1.9.3,
    clarabel 0.11.1, pandas 3.1.0, and, for experiment 15, mbi 2.1.0 with
-   jax 0.12.1. Each results manifest records the versions it used.
+   jax 0.12.1. Each results manifest records the versions it used. Result files
+   keep internal method labels: the paper reports `FACE-UNION-KL` as FACE-JOINT-KL
+   and `FACE-UNIFORM-KL` as FACE-KL, as recorded under `display_names` in
+   `results/paper_numbers/numbers.json`.
 6. Machine learning models: none.
 7. Datasets: the three benchmark files are included in `data/raw/` (14 MB). Each
    preprocessed frequency vector serves as the benchmark population; all samples
