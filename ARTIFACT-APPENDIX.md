@@ -72,8 +72,8 @@ all privacy releases are simulated from these public files.
 - Human time: about 20 minutes to set up and run the quick checks; about
   1.5 hours of mostly unattended time to re-run every experiment.
 - Compute time: under 3 minutes for the test suite and the quick regeneration
-  checks (Experiments 1 and 2); about 75 minutes on 8 workers to re-run
-  experiments 11 to 15 (Experiment 3).
+  checks (Experiments 1 and 2); about 2.5 hours on 8 workers to re-run
+  experiments 11 to 17 (Experiment 3).
 - Disk: 74 MB for the repository and about 1 GB for the Python environment.
   Each re-run writes a few MB of results.
 
@@ -104,7 +104,7 @@ environment works but does not pin versions.
 .venv/bin/python -m pytest -q -o addopts=""
 ```
 
-Expected output: `160 passed` in about 25 seconds. The tests cover the
+Expected output: `168 passed` in about 25 seconds on an idle machine. The tests cover the
 certificates (including simulated coverage), the selectors, the Gaussian
 mechanism, and the opposite-ordering witnesses of the paper's appendix.
 
@@ -160,7 +160,7 @@ On two small instances, the target-aware certificate is narrower than BOX-CP
 .venv/bin/python -m pytest -q -o addopts=""
 ```
 
-Expected: `160 passed`; `test_opposite_orderings_under_current_certificates`
+Expected: `168 passed`; `test_opposite_orderings_under_current_certificates`
 reproduces the four widths of Main Result 5.
 
 #### Experiment 2: Regenerate all paper numbers, tables, and figures from the committed results
@@ -183,7 +183,7 @@ runtime fields, which are wall-clock timings; every other output is reproduced
 byte for byte.
 
 #### Experiment 3: Re-run the evaluation studies
-- Time: 10 human-minutes + about 75 compute-minutes on 8 workers.
+- Time: 10 human-minutes + about 2.5 compute-hours on 8 workers.
 - Storage: a few MB per study.
 
 Each command regenerates the releases of the frozen benchmark studies from their
@@ -196,12 +196,17 @@ for experiment 11, FACE and REF) intervals exactly, and writes to a new director
 .venv/bin/python experiments/13_reference_adaptation.py --output-dir out/13        # ~25 min
 OMP_NUM_THREADS=1 .venv/bin/python experiments/14_ellipsoid_baseline.py --workers 8 --output-dir out/14  # ~14 min
 OMP_NUM_THREADS=1 .venv/bin/python experiments/15_private_pgm_baseline.py --workers 8 --output-dir out/15 # ~7 min
+.venv/bin/python experiments/13_reference_adaptation.py --include-ref --output-dir out/13ref  # ~19 min
+.venv/bin/python experiments/16_finite_population.py --output-dir out/16          # ~10 min
+OMP_NUM_THREADS=1 .venv/bin/python experiments/17_parametric_bootstrap.py --workers 8 --output-dir out/17 # ~30 min
 ```
 
 Compare each `out/<n>/summary.csv` and `paired_comparison.csv` with the
 committed files in `results/shared_release_extensions/`,
 `results/gaussian_releases/`, `results/reference_adaptation/`,
-`results/ellipsoid_baseline/`, and `results/private_pgm_baseline/`. Every study
+`results/reference_adaptation_ref/`, `results/ellipsoid_baseline/`,
+`results/private_pgm_baseline/`, `results/finite_population/`, and
+`results/parametric_bootstrap/`. Every study
 uses per-replicate seeds and deterministic solvers; re-running experiment 12 from
 a clean clone on the reference platform reproduced its summary, comparisons, and
 all 54 trial files byte for byte. Only `elapsed_seconds` in each manifest varies.
