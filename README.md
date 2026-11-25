@@ -242,6 +242,21 @@ OMP_NUM_THREADS=1 .venv/bin/python experiments/17_parametric_bootstrap.py --work
 
 With 8 workers it takes about 50 minutes; results do not depend on the worker count.
 
+## Parametric-bootstrap baseline
+
+`results/parametric_bootstrap/` applies the parametric bootstrap for private
+releases (Ferrando, Wang and Sheldon, 2022) to the identified interval: plug-in
+endpoints from the release, 100 synthetic releases from the fitted distribution
+with the known sample size and noise law, and a percentile interval. It runs on the
+first 100 seeded releases of every condition of both release studies and compares
+with the saved BOX-CP and FACE-JOINT-KL intervals:
+
+```bash
+OMP_NUM_THREADS=1 .venv/bin/python experiments/17_parametric_bootstrap.py --workers 8 --output-dir /tmp/parametric-bootstrap-check
+```
+
+It takes about 30 to 50 minutes on 8 workers.
+
 ## Expensive experiments (run only deliberately)
 
 These commands regenerate Monte Carlo studies and are not needed to validate
@@ -281,6 +296,7 @@ commit at which every recorded hash matches.
 | `results/reference_adaptation/` | `experiments/13_reference_adaptation.py` | `b4c93c9` (also stored as `source_commit`) |
 | `results/reference_adaptation_ref/` | `experiments/13_reference_adaptation.py --include-ref` | `fd2c765` (also stored as `source_commit`) |
 | `results/finite_population/` | `experiments/16_finite_population.py` | `03ea8fe` (also stored as `source_commit`) |
+| `results/parametric_bootstrap/` | `experiments/17_parametric_bootstrap.py` | `12e39fd` (also stored as `source_commit`) |
 | `results/parametric_bootstrap/` | `experiments/17_parametric_bootstrap.py` | `12e39fd` (also stored as `source_commit`) |
 | `results/ellipsoid_baseline/` | `experiments/14_ellipsoid_baseline.py` | `59337cb` (also stored as `source_commit`) |
 | `results/private_pgm_baseline/` | `experiments/15_private_pgm_baseline.py` | `d381154` (also stored as `source_commit`) |

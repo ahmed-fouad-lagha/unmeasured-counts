@@ -198,7 +198,7 @@ OMP_NUM_THREADS=1 .venv/bin/python experiments/14_ellipsoid_baseline.py --worker
 OMP_NUM_THREADS=1 .venv/bin/python experiments/15_private_pgm_baseline.py --workers 8 --output-dir out/15 # ~7 min
 .venv/bin/python experiments/13_reference_adaptation.py --include-ref --output-dir out/13ref  # ~19 min
 .venv/bin/python experiments/16_finite_population.py --output-dir out/16          # ~10 min
-OMP_NUM_THREADS=1 .venv/bin/python experiments/17_parametric_bootstrap.py --workers 8 --output-dir out/17 # ~30 min
+OMP_NUM_THREADS=1 .venv/bin/python experiments/17_parametric_bootstrap.py --workers 8 --output-dir out/17 # ~30-50 min
 ```
 
 Compare each `out/<n>/summary.csv` and `paired_comparison.csv` with the
