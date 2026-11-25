@@ -177,6 +177,40 @@ def finite_population_numbers() -> dict:
             "source": "finite_population/{summary,paired_comparison}.csv"}
 
 
+def parametric_bootstrap_numbers() -> dict:
+    """Coverage and width summaries of the parametric-bootstrap study (experiment 17)."""
+    from scipy.stats import beta
+
+    summary = pd.read_csv(RESULTS / "parametric_bootstrap/summary.csv")
+    paired = load("parametric_bootstrap/paired_comparison.csv")
+    summary["stratum"] = np.where(summary.A_ID > 1e-9, "T2", "T1")
+    coverage = {}
+    for mechanism, rows in summary.groupby("mechanism"):
+        hits = np.round(rows.identified_set_coverage * rows.replicates).astype(int)
+        upper = np.array([beta.ppf(0.975, h + 1, r - h) if h < r else 1.0
+                          for h, r in zip(hits, rows.replicates)])
+        significant = rows[upper < 0.95]
+        coverage[mechanism] = {
+            "minimum": float(rows.identified_set_coverage.min()),
+            "conditions_below_095": int((rows.identified_set_coverage < 0.95).sum()),
+            "significantly_below_095": len(significant),
+            "significant_conditions": significant[["target", "n", "epsilon"]].to_dict("records"),
+            "minimum_point_coverage_in_significant": (
+                float(significant.point_coverage.min()) if len(significant) else None),
+        }
+    comparisons = {}
+    for (mechanism, comparator), rows in paired.groupby(["mechanism", "comparator"]):
+        wins = rows.mean_difference < 0
+        comparisons[f"PARAM-BOOT vs {display(comparator)} ({mechanism})"] = {
+            "narrower": int(wins.sum()), "conditions": len(rows),
+            "holm_favor": int((rows.reject_holm_05 & wins).sum()),
+            "holm_oppose": int((rows.reject_holm_05 & (rows.mean_difference > 0)).sum()),
+            "mean_difference": float(rows.mean_difference.mean()),
+        }
+    return {"coverage": coverage, "comparisons": comparisons, "releases_per_condition": 100,
+            "source": "parametric_bootstrap/{summary,paired_comparison}.csv"}
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     summary, paired = summaries(), comparisons()
@@ -251,6 +285,7 @@ def main() -> None:
         "source": "private_pgm_baseline/summary.csv",
     }
     numbers["finite_population"] = finite_population_numbers()
+    numbers["parametric_bootstrap"] = parametric_bootstrap_numbers()
     numbers["calibration_ratio"] = {
         key: json.loads((RESULTS / "benchmark_sensitivity_analysis/manifest.json").read_text())[key]
         for key in ("directional_calibration_min_ratio", "directional_calibration_max_ratio")}

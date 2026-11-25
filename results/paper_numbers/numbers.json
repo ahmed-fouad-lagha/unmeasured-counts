@@ -3895,6 +3895,82 @@
     },
     "source": "finite_population/{summary,paired_comparison}.csv"
   },
+  "parametric_bootstrap": {
+    "coverage": {
+      "gaussian": {
+        "minimum": 0.89,
+        "conditions_below_095": 18,
+        "significantly_below_095": 5,
+        "significant_conditions": [
+          {
+            "target": "Adult-T2",
+            "n": 500,
+            "epsilon": 1.0
+          },
+          {
+            "target": "Credit-T2",
+            "n": 500,
+            "epsilon": 1.0
+          },
+          {
+            "target": "Credit-T2",
+            "n": 500,
+            "epsilon": 4.0
+          },
+          {
+            "target": "Credit-T2",
+            "n": 2000,
+            "epsilon": 4.0
+          },
+          {
+            "target": "Credit-T2",
+            "n": 10000,
+            "epsilon": 4.0
+          }
+        ],
+        "minimum_point_coverage_in_significant": 0.99
+      },
+      "laplace": {
+        "minimum": 0.92,
+        "conditions_below_095": 6,
+        "significantly_below_095": 0,
+        "significant_conditions": [],
+        "minimum_point_coverage_in_significant": null
+      }
+    },
+    "comparisons": {
+      "PARAM-BOOT vs BOX-CP (gaussian)": {
+        "narrower": 54,
+        "conditions": 54,
+        "holm_favor": 54,
+        "holm_oppose": 0,
+        "mean_difference": -0.03896858967185044
+      },
+      "PARAM-BOOT vs FACE-JOINT-KL (gaussian)": {
+        "narrower": 50,
+        "conditions": 54,
+        "holm_favor": 50,
+        "holm_oppose": 2,
+        "mean_difference": -0.020018503634464134
+      },
+      "PARAM-BOOT vs BOX-CP (laplace)": {
+        "narrower": 54,
+        "conditions": 54,
+        "holm_favor": 54,
+        "holm_oppose": 0,
+        "mean_difference": -0.07537027574358951
+      },
+      "PARAM-BOOT vs FACE-JOINT-KL (laplace)": {
+        "narrower": 39,
+        "conditions": 54,
+        "holm_favor": 38,
+        "holm_oppose": 15,
+        "mean_difference": 0.001996789961191395
+      }
+    },
+    "releases_per_condition": 100,
+    "source": "parametric_bootstrap/{summary,paired_comparison}.csv"
+  },
   "calibration_ratio": {
     "directional_calibration_min_ratio": 1.786147621755087,
     "directional_calibration_max_ratio": 1.8009236875710595
