@@ -1743,5 +1743,10 @@
   "calibration_ratio": {
     "directional_calibration_min_ratio": 1.786147621755087,
     "directional_calibration_max_ratio": 1.8009236875710595
+  },
+  "display_names": {
+    "FACE-UNION-KL": "FACE-JOINT-KL",
+    "FACE-UNIFORM-KL": "FACE-KL",
+    "FACE-UNIFORM": "FACE (Hoeffding--Bernstein)"
   }
 }

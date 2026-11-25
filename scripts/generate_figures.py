@@ -153,7 +153,7 @@ REGIME_OUTPUT = Path("figures/regime_widths.pdf")
 # Categorical slots 1-3 of the validated default palette (all-pairs safe for small multiples).
 REGIME_SERIES = (
     ("FACE-UNION-KL", "#2a78d6", "o", "-"),
-    ("FACE-KL", "#eb6834", "s", "--"),
+    ("FACE-UNIFORM-KL", "#eb6834", "s", "--"),
     ("ELLIPSOID", "#1baf7a", "^", ":"),
 )
 
@@ -166,10 +166,9 @@ def generate_regime_figure():
     """
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from paper_numbers import summaries
+    from paper_numbers import display, summaries
 
     frame = summaries()
-    frame["method"] = frame["method"].replace({"FACE-UNIFORM-KL": "FACE-KL"})
     reference = (frame[frame.method == "BOX-CP"]
                  .set_index(["mechanism", "dataset", "target", "n", "epsilon"]).mean_width)
     frame = frame[frame.method.isin([name for name, *_ in REGIME_SERIES])].copy()
@@ -195,7 +194,7 @@ def generate_regime_figure():
             values = [series.loc[c] for c in conditions]
             ax.plot(x, values, color=color, marker=marker, linestyle=style, linewidth=1.6,
                     markersize=4.5, markeredgecolor="white", markeredgewidth=0.6, zorder=3,
-                    label=name)
+                    label=display(name))
         ax.set_title(title, fontsize=8.5, loc="left", color="#2b2b29")
         ax.grid(axis="y", color="#d9d8d3", linewidth=0.5)
         ax.set_axisbelow(True)

@@ -21,6 +21,17 @@ KEYS = ["mechanism", "dataset", "target", "n", "epsilon"]
 TARGETS = ["Adult-T1", "Bank-T1", "Credit-T1", "Adult-T2", "Bank-T2", "Credit-T2"]
 MECHANISMS = ("laplace", "gaussian")
 REPRESENTATIVE = {"n": 2000, "epsilon": 1.0}
+# Names used in the paper for methods whose result files carry internal labels.
+DISPLAY_NAMES = {
+    "FACE-UNION-KL": "FACE-JOINT-KL",
+    "FACE-UNIFORM-KL": "FACE-KL",
+    "FACE-UNIFORM": "FACE (Hoeffding--Bernstein)",
+}
+
+
+def display(method: str) -> str:
+    """Paper name of a method; result files keep their internal labels."""
+    return DISPLAY_NAMES.get(method, method)
 
 
 def load(relative: str, mechanism: str | None = None) -> pd.DataFrame:
@@ -174,8 +185,9 @@ def main() -> None:
             c = numbers["comparisons"][f"{method} vs {comparator} ({mechanism})"]
             cells.append(f"{c['narrower_T1']}/27 & {c['narrower_T2']}/27 & {c['narrower']}/54 & "
                          f"{c['mean_difference']:+.3f}")
-        rows.append(f"{method} vs {comparator} & " + " & ".join(cells) + r" \\")
+        rows.append(f"{display(method)} vs {display(comparator)} & " + " & ".join(cells) + r" \\")
     (OUT / "table_comparisons.tex").write_text("\n".join(rows) + "\n")
+    numbers["display_names"] = DISPLAY_NAMES
     (OUT / "numbers.json").write_text(json.dumps(numbers, indent=2, default=str) + "\n")
     print(json.dumps({k: numbers[k] for k in ("coverage", "candidates")}, indent=1))
 
