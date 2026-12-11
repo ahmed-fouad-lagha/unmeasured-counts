@@ -41,8 +41,8 @@
       "failures": 0
     },
     "ELLIPSOID (gaussian)": {
-      "minimum_identified_set_coverage": 0.654,
-      "conditions_below_095": 2,
+      "minimum_identified_set_coverage": 0.998,
+      "conditions_below_095": 0,
       "failures": 1
     },
     "FACE-UNIFORM-KL (gaussian)": {

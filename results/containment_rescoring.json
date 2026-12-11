@@ -1,0 +1,83 @@
+{
+  "old_tolerance": 1e-09,
+  "new_tolerance": 1e-08,
+  "source_commit": "daed1bd1fa87ff316b1822f6c96bd8f4b0e875d7-dirty",
+  "studies": [
+    "ellipsoid_baseline",
+    "finite_population",
+    "gaussian_releases",
+    "noise_aware_certification",
+    "parametric_bootstrap",
+    "private_pgm_baseline",
+    "reference_adaptation",
+    "reference_adaptation_ref",
+    "scaling",
+    "shared_release_extensions"
+  ],
+  "changes": [
+    {
+      "study": "ellipsoid_baseline",
+      "file": "ellipsoid_baseline/laplace/trials/adult-Adult-T2-10000-4.csv.gz",
+      "method": "ELLIPSOID",
+      "column": "identified_set_coverage",
+      "old": 0.994,
+      "new": 0.998
+    },
+    {
+      "study": "ellipsoid_baseline",
+      "file": "ellipsoid_baseline/laplace/trials/bank-Bank-T2-10000-4.csv.gz",
+      "method": "ELLIPSOID",
+      "column": "identified_set_coverage",
+      "old": 0.996,
+      "new": 0.998
+    },
+    {
+      "study": "ellipsoid_baseline",
+      "file": "ellipsoid_baseline/gaussian/trials/adult-Adult-T2-500-4.csv.gz",
+      "method": "ELLIPSOID",
+      "column": "identified_set_coverage",
+      "old": 0.998,
+      "new": 1.0
+    },
+    {
+      "study": "ellipsoid_baseline",
+      "file": "ellipsoid_baseline/gaussian/trials/adult-Adult-T2-2000-4.csv.gz",
+      "method": "ELLIPSOID",
+      "column": "identified_set_coverage",
+      "old": 0.936,
+      "new": 1.0
+    },
+    {
+      "study": "ellipsoid_baseline",
+      "file": "ellipsoid_baseline/gaussian/trials/adult-Adult-T2-10000-1.csv.gz",
+      "method": "ELLIPSOID",
+      "column": "identified_set_coverage",
+      "old": 0.95,
+      "new": 1.0
+    },
+    {
+      "study": "ellipsoid_baseline",
+      "file": "ellipsoid_baseline/gaussian/trials/adult-Adult-T2-10000-4.csv.gz",
+      "method": "ELLIPSOID",
+      "column": "identified_set_coverage",
+      "old": 0.654,
+      "new": 1.0
+    },
+    {
+      "study": "ellipsoid_baseline",
+      "file": "ellipsoid_baseline/gaussian/trials/bank-Bank-T2-500-4.csv.gz",
+      "method": "ELLIPSOID",
+      "column": "identified_set_coverage",
+      "old": 0.97,
+      "new": 1.0
+    },
+    {
+      "study": "ellipsoid_baseline",
+      "file": "ellipsoid_baseline/gaussian/trials/bank-Bank-T2-2000-4.csv.gz",
+      "method": "ELLIPSOID",
+      "column": "identified_set_coverage",
+      "old": 0.988,
+      "new": 1.0
+    }
+  ]
+}

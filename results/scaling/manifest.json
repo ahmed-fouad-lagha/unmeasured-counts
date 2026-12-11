@@ -1,0 +1,48 @@
+{
+  "completed": true,
+  "sizes": 8,
+  "elapsed_seconds": 6384.303419322001,
+  "largest_states_with_selection": 31104,
+  "selection_failures": [
+    {
+      "states": 5184,
+      "target": "Adult-T1"
+    },
+    {
+      "states": 15552,
+      "target": "Adult-T1"
+    },
+    {
+      "states": 31104,
+      "target": "Adult-T1"
+    },
+    {
+      "states": 62208,
+      "target": "Adult-T1"
+    },
+    {
+      "states": 62208,
+      "target": "Adult-T2"
+    },
+    {
+      "states": 124416,
+      "target": "Adult-T1"
+    },
+    {
+      "states": 124416,
+      "target": "Adult-T2"
+    }
+  ],
+  "source_commit": "daed1bd1fa87ff316b1822f6c96bd8f4b0e875d7-dirty",
+  "source_sha256": {
+    "experiments/18_scaling.py": "b3b799b9716a02f6ac08c200f3c76c662ff2998eeaa48dda13d93702e25e3f7b",
+    "experiments/study_tools.py": "5b02522de47ea248617bea13364bb4ddc077ad9ba5fd039edb606ffd640bdaad",
+    "src/private_structural_identification/noise_aware.py": "1f6ea65efffe417d5a86ebafbbbe4861ab5ab2af61821ac1dda03171e38b98fb",
+    "src/private_structural_identification/target_aware.py": "500d40bc636cda61da6caa83bb1b2a9171433a515b54c7770f0db1e20eeb8912",
+    "src/private_structural_identification/sampling.py": "55957c124b1d2c47f49420b83afc04376a13434832cdcec70f2d96c63b21c543",
+    "src/private_structural_identification/bounds.py": "815943bd01f8f6f223dcf9ffcc3c2f66361a7918d2846aaeba9c50095a517ede",
+    "src/private_structural_identification/workloads.py": "73b2d1a5c7cf178acabb9d2800d5efc66d3d16361f4c672c22d16c340ca95780",
+    "src/private_structural_identification/real_data.py": "1f6fb7cae286a71b690e39ff857aee2872cfd13e1b4df66c05de519d57c3ee05",
+    "src/private_structural_identification/seeding.py": "5d3ed4d45e24c98486b1bf6254e084c6ce7c3b89104c4c58edf340f1ba14e7f8"
+  }
+}
