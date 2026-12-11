@@ -51,6 +51,18 @@ from private_structural_identification.target_aware import (
 Scope = tuple[int, ...]
 
 
+def _linprog(c, **kwargs):
+    """HiGHS, retried without presolve when presolve declares the LP infeasible.
+
+    HiGHS presolve can misjudge feasibility when right-hand sides are tiny (about
+    1e-9, as in fitted reference marginals); the retry decides on the full model.
+    """
+    result = linprog(c, method="highs", **kwargs)
+    if result.status == 2:
+        result = linprog(c, method="highs", options={"presolve": False}, **kwargs)
+    return result
+
+
 def _min_fill_cliques(variables: Sequence[int], scopes: Sequence[Scope],
                       cardinalities: Sequence[int]) -> list[Scope]:
     """Maximal cliques of a min-fill triangulation of the scopes' interaction graph.
@@ -328,13 +340,31 @@ class FactoredWorkload:
     def identified_interval(self, b: np.ndarray, return_solutions: bool = False):
         """[min, max] of the target over clique marginals reproducing the workload b."""
         A_eq, b_eq = self._equality_system(b)
-        lo = linprog(self.c_f, A_eq=A_eq, b_eq=b_eq, bounds=(0, None), method="highs")
-        up = linprog(-self.c_f, A_eq=A_eq, b_eq=b_eq, bounds=(0, None), method="highs")
+        lo = _linprog(self.c_f, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
+        up = _linprog(-self.c_f, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
         if not lo.success or not up.success:
             raise RuntimeError(f"Factored identification LP failed: {lo.message} / {up.message}")
         interval = (float(lo.fun), float(-up.fun))
         return (interval, lo.x, up.x) if return_solutions else interval
 
+
+    def interval_over_box(self, lower: np.ndarray, upper: np.ndarray) -> tuple[float, float, bool]:
+        """[min, max] of the target over clique marginals with lower <= A_f mu <= upper.
+
+        Returns ``(low, high, failed)``; ``failed`` marks an empty box, for which the
+        trivial range of the target is returned (as BOX does).
+        """
+        A_ub = sp.vstack([self.A_f, -self.A_f], format="csr")
+        b_ub = np.r_[np.asarray(upper, dtype=np.float64), -np.asarray(lower, dtype=np.float64)]
+        A_eq = sp.vstack([self.M, sp.csr_matrix(self.e_root)], format="csr")
+        b_eq = np.r_[np.zeros(self.num_consistency), 1.0]
+        lo = _linprog(self.c_f, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
+        up = _linprog(-self.c_f, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
+        if lo.status == 2 or up.status == 2:
+            return float(self.target_table.min()), float(self.target_table.max()), True
+        if not lo.success or not up.success:
+            raise RuntimeError(f"Factored box LP failed: {lo.message} / {up.message}")
+        return float(lo.fun), float(-up.fun), False
 
 @dataclass(frozen=True)
 class FactoredDirectionResult:
@@ -354,6 +384,7 @@ def factored_noise_aware_directions(
     noise: NoiseDistribution = "laplace",
     selection: str = "reference_optimal",
     allow_inaccurate: bool = False,
+    radius_model: str = "socp",
 ) -> FactoredDirectionResult:
     """FACE (``reference_optimal``) or REF (``reference_radius``) selection on clique tables.
 
@@ -366,6 +397,11 @@ def factored_noise_aware_directions(
     of ``reference_optimal`` is exposed by complementary slackness with a primal
     optimum of the factored reference LP. The returned offsets are recomputed by
     exact message passing, with the same outward guard as the joint version.
+
+    ``radius_model="l1"`` replaces the conic privacy radius by an upper bound that
+    is linear in |v| (Laplace: s (2 gamma ||v||_inf + 2 sqrt(gamma) ||v||_1); Gaussian:
+    sigma z ||v||_1), so selection is a sparse LP solved by HiGHS. It changes only
+    which directions are chosen; every chosen direction is certified exactly.
     """
     started = perf_counter()
     try:
@@ -406,7 +442,15 @@ def factored_noise_aware_directions(
         else:
             constraints += [g <= g_max * model.e_root, g >= g_min * model.e_root]
             slack = g + offset * model.e_root - model.c_f
-        if noise == "laplace":
+        if radius_model == "l1":
+            a, w = cp.Variable(nonneg=True), cp.Variable(k, nonneg=True)
+            constraints += [v <= w, -v <= w, v <= a, -v <= a]
+            if noise == "laplace":
+                radius = h * (g_max - g_min) + scale_priv * (
+                    2 * gamma * a + 2 * np.sqrt(gamma) * cp.sum(w))
+            else:
+                radius = h * (g_max - g_min) + scale_priv * z_gauss * cp.sum(w)
+        elif noise == "laplace":
             a = cp.Variable(nonneg=True)
             constraints += [v <= a, -v <= a,
                             cp.SOC(t, cp.hstack((gamma * a, 2 * np.sqrt(gamma) * v)))]
@@ -431,8 +475,11 @@ def factored_noise_aware_directions(
             constraints.append(slack >= 0 if upper else slack <= 0)
             objective = radius + (value if upper else -value)
         problem = cp.Problem(cp.Minimize(objective), constraints)
-        problem.solve(solver="CLARABEL", tol_gap_abs=1e-8, tol_gap_rel=1e-8,
-                      tol_feas=1e-8, max_iter=300)
+        if radius_model == "l1":
+            problem.solve(solver="HIGHS")
+        else:
+            problem.solve(solver="CLARABEL", tol_gap_abs=1e-8, tol_gap_rel=1e-8,
+                          tol_feas=1e-8, max_iter=300)
         accepted = (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) if allow_inaccurate else (cp.OPTIMAL,)
         if problem.status not in accepted or v.value is None:
             raise RuntimeError(f"Factored SOCP failed: {problem.status}.")
@@ -562,3 +609,36 @@ def target_factor(c: np.ndarray, cardinalities: Sequence[int]) -> tuple[Scope, n
             joint.shape), joint):
         raise ValueError("Target does not factor onto the detected scope.")
     return scope, table
+
+
+def prune_scopes(scopes: Sequence[Scope], target_scope: Sequence[int]) -> list[int]:
+    """Indices of released scopes kept after repeatedly removing dangling leaves.
+
+    A variable outside the target that appears in exactly one maximal released
+    scope S is a leaf of the workload: S and every released scope inside S that
+    contains the variable are dropped. Dropping constraints can only enlarge the
+    identified set, so certificates for the pruned workload (with zero weight on
+    the dropped cells) remain valid for the full release. When S is joined to the
+    rest only through S minus the leaf variable, which is itself released or
+    implied by the kept scopes (always so for one-way plus tree workloads), any
+    distribution fitting the kept marginals extends by the conditional of the
+    leaf given the rest of S, so the identified interval is unchanged.
+    """
+    target = set(target_scope)
+    kept = list(range(len(scopes)))
+    changed = True
+    while changed:
+        changed = False
+        sets = {i: set(scopes[i]) for i in kept}
+        maximal = [i for i in kept if not any(sets[i] < sets[j] for j in kept if j != i)]
+        for i in maximal:
+            for v in sorted(sets[i] - target):
+                holders = [j for j in maximal if v in sets[j]]
+                if holders == [i]:
+                    drop = {j for j in kept if v in sets[j] and sets[j] <= sets[i]}
+                    kept = [j for j in kept if j not in drop]
+                    changed = True
+                    break
+            if changed:
+                break
+    return kept

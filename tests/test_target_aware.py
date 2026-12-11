@@ -536,3 +536,15 @@ def test_sampled_endpoints_reject_zero_sampling_budget():
     with pytest.raises(ValueError):
         directional_endpoints(A, pair, A @ np.full(4, 0.25), 100, 0.01,
                               budget=JointSamplingPrivacyBudget.finite_population(0.05))
+
+
+def test_hybrid_exact_radius_is_valid_and_between_exact_and_chernoff():
+    rng = np.random.default_rng(11)
+    lam = rng.normal(size=150) * np.exp(rng.normal(size=150))
+    scale, alpha = 0.01, 0.0125
+    hybrid = directional_laplace_exact_radius(lam, scale, alpha, max_exact_terms=16)
+    exact = directional_laplace_exact_radius(lam, scale, alpha, max_exact_terms=10**6)
+    assert exact <= hybrid * (1 + 1e-9) <= directional_laplace_chernoff_radius(lam, scale, alpha) * (1 + 1e-9)
+    sums = rng.laplace(0.0, scale, size=(400_000, lam.size)) @ lam
+    hits = int(np.sum(sums >= hybrid))
+    assert hits <= 400_000 * alpha + 4 * np.sqrt(400_000 * alpha)

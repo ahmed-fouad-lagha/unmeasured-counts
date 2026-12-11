@@ -390,42 +390,15 @@ def _laplace_lattice_pmf(b: float, h: float, tail: float) -> tuple[np.ndarray, i
     return np.clip(pmf, 0.0, None), int(i[0]), float(q)
 
 
-def directional_laplace_exact_radius(
-    direction: np.ndarray,
-    scale: float,
-    alpha: float,
-    resolution: int = 20000,
-) -> float:
-    """Numerically certified one-sided radius r with Pr[lambda^T Z >= r] <= alpha, Z_j ~ Laplace(0, s).
+def _lattice_sum_pmf(weights: np.ndarray, h: float, tail: float):
+    """Lattice pmf of sum_j h ceil(b_j Y_j / h) over the given Laplace scales b_j.
 
-    Each term lambda_j Z_j (a Laplace variable with scale s |lambda_j|, by symmetry) is
-    rounded up to the lattice h Z with h = r_Chernoff / ``resolution``; mass beyond
-    the truncation point is sent to +infinity. The rounded sum S' dominates
-    S = lambda^T Z pointwise, so Pr[S >= r] <= Pr[S' >= r], and the distribution of S'
-    is computed exactly up to floating point by convolution. The returned radius is
-    the smallest lattice point at which Pr[S' >= r] plus an allowance for convolution
-    round-off (1e-14 per lattice point, at least 1e-12) is at most alpha; it is never larger than the exact-MGF
-    Chernoff radius. Rounding costs at most (number of nonzero weights) * h.
+    Returns ``(pmf, offset, escape)``: ``pmf[i]`` is the mass at h (offset + i), and
+    ``escape`` the total mass sent to +infinity by truncation. Equal weights share
+    one transform, raised to their multiplicity (one inverse FFT in total).
     """
     from scipy.fft import next_fast_len
 
-    if scale <= 0:
-        raise ValueError(f"scale must be positive, got {scale}.")
-    if not (0.0 < alpha < 1.0):
-        raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
-    weights = np.sort(scale * np.abs(np.asarray(direction, dtype=np.float64).ravel()))
-    weights = np.ceil(weights[weights > 1e-15] * 1e13) / 1e13  # round up: conservative
-    if weights.size == 0:
-        return 0.0
-    key = (weights.tobytes(), float(scale), float(alpha), int(resolution))
-    if key in _EXACT_RADIUS_CACHE:
-        return _EXACT_RADIUS_CACHE[key]
-
-    chernoff = directional_laplace_chernoff_radius(direction, scale, alpha)
-    h = chernoff / resolution
-    tail = 1e-16
-    # Equal weights share one lattice pmf; the sum's pmf is the product of the
-    # groups' transforms raised to their multiplicities (one inverse FFT in total).
     values, counts = np.unique(weights, return_counts=True)
     groups = [(_laplace_lattice_pmf(float(b), h, tail), int(m)) for b, m in zip(values, counts)]
     length = 1 + sum(m * (pmf.size - 1) for (pmf, _, _), m in groups)
@@ -436,13 +409,87 @@ def directional_laplace_exact_radius(
         spectrum *= np.fft.rfft(pmf, size) ** m
         offset += m * i_min
         escape += m * q
-    total = np.clip(np.fft.irfft(spectrum, size)[:length], 0.0, None)
-    # survival[j] = Pr[S' >= h * (offset + j)] over the finite part, plus escaped mass.
-    # Round-off allowance: FFT convolution errors are O(machine epsilon) per entry, so a
-    # tail sum over `length` entries is off by far less than 1e-14 * length.
-    survival = np.cumsum(total[::-1])[::-1] + escape + max(1e-12, 1e-14 * length)
-    ok = np.nonzero(survival <= alpha)[0]
-    radius = chernoff if ok.size == 0 else min(chernoff, h * (offset + int(ok[0])))
+    return np.clip(np.fft.irfft(spectrum, size)[:length], 0.0, None), offset, escape
+
+
+def _laplace_sum_chernoff_tail(weights: np.ndarray, t: np.ndarray, grid: int = 400) -> np.ndarray:
+    """min(1, min_theta E[exp(theta S)] exp(-theta t)) for S = sum_j b_j Y_j, Y_j ~ Laplace(0, 1).
+
+    Each theta on the grid gives a valid Chernoff bound, so the minimum over the grid
+    is a valid, nonincreasing bound on Pr[S >= t] for every t.
+    """
+    theta_max = 1.0 / float(weights.max())
+    thetas = theta_max * (1.0 - np.geomspace(1.0, 1e-6, grid))[1:]
+    log_mgf = -np.sum(np.log1p(-np.square(np.outer(thetas, weights))), axis=1)
+    out = np.ones(t.size)
+    positive = t > 0
+    tp = t[positive]
+    best = np.zeros(tp.size)
+    for start in range(0, tp.size, 20000):
+        chunk = tp[start:start + 20000]
+        best[start:start + chunk.size] = np.min(log_mgf[:, None] - np.outer(thetas, chunk), axis=0)
+    out[positive] = np.exp(np.minimum(best, 0.0))
+    return out
+
+
+def directional_laplace_exact_radius(
+    direction: np.ndarray,
+    scale: float,
+    alpha: float,
+    resolution: int = 20000,
+    max_exact_terms: int = 48,
+) -> float:
+    """Numerically certified one-sided radius r with Pr[lambda^T Z >= r] <= alpha, Z_j ~ Laplace(0, s).
+
+    Each term lambda_j Z_j is a Laplace variable with scale b_j = s |lambda_j| (by
+    symmetry). The ``max_exact_terms`` largest terms are rounded up to the lattice
+    h Z with h = r_Chernoff / ``resolution`` (truncated mass goes to +infinity), so
+    their rounded sum S'_big dominates the true S_big pointwise; its pmf is computed
+    by FFT. The remaining terms S_rest are bounded by their exact-MGF Chernoff tail
+    T(t) >= Pr[S_rest >= t], nonincreasing in t. Then
+        Pr[S >= r] = E Pr[S_rest >= r - S_big] <= E T(r - S'_big),
+    a convolution of the lattice pmf with T, evaluated for every lattice r by one
+    FFT. With no remaining terms the bound is the exact lattice tail. The returned
+    radius is the smallest lattice point at which the bound plus a round-off
+    allowance (1e-14 per lattice point, at least 1e-12) is at most alpha, capped
+    at the Chernoff radius. Rounding costs at most ``max_exact_terms`` * h.
+    """
+    if scale <= 0:
+        raise ValueError(f"scale must be positive, got {scale}.")
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
+    weights = np.sort(scale * np.abs(np.asarray(direction, dtype=np.float64).ravel()))[::-1]
+    weights = np.ceil(weights[weights > 1e-15] * 1e13) / 1e13  # round up: conservative
+    if weights.size == 0:
+        return 0.0
+    key = (weights.tobytes(), float(scale), float(alpha), int(resolution), int(max_exact_terms))
+    if key in _EXACT_RADIUS_CACHE:
+        return _EXACT_RADIUS_CACHE[key]
+
+    chernoff = directional_laplace_chernoff_radius(direction, scale, alpha)
+    h = chernoff / resolution
+    big, rest = weights[:max_exact_terms], weights[max_exact_terms:]
+    pmf, offset, escape = _lattice_sum_pmf(big, h, 1e-16 if rest.size == 0 else 1e-13)
+    length = pmf.size
+    if rest.size == 0:
+        # bound[i] = Pr[S' >= h (offset + i)] over the finite part, plus escaped mass.
+        bound = np.cumsum(pmf[::-1])[::-1] + escape
+        allowance = max(1e-12, 1e-14 * length)
+        first_index = offset
+    else:
+        from scipy.signal import fftconvolve
+
+        # bound[i] = E T(h i - S'_big) for radii r = h i, i = 0..resolution.
+        # With k = i - offset - j, T is needed for k in [-(length-1) - offset, resolution - offset].
+        k_min = -(length - 1) - offset
+        k = np.arange(k_min, resolution - offset + 1)
+        tail_rest = _laplace_sum_chernoff_tail(rest, h * k)
+        conv = fftconvolve(pmf, tail_rest)
+        bound = np.clip(conv[length - 1:length - 1 + resolution + 1], 0.0, None) + escape
+        allowance = max(1e-12, 1e-14 * (length + k.size))
+        first_index = 0
+    ok = np.nonzero(bound + allowance <= alpha)[0]
+    radius = chernoff if ok.size == 0 else min(chernoff, h * (first_index + int(ok[0])))
     radius = float(max(radius, 0.0))
     _EXACT_RADIUS_CACHE[key] = radius
     return radius

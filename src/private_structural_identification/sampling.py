@@ -231,6 +231,44 @@ def _clopper_pearson_bounds(
     return lower, upper
 
 
+def box_bounds(
+    noisy_workload: np.ndarray,
+    sample_size: int,
+    privacy_scale: float,
+    budget: JointSamplingPrivacyBudget | None = None,
+    sampling_bound: SamplingBound = "hoeffding",
+    noise: NoiseDistribution = "laplace",
+) -> tuple[np.ndarray, np.ndarray]:
+    """Per-cell bounds (lower, upper) of ``box_confidence_region`` without the operator."""
+    if budget is None:
+        budget = JointSamplingPrivacyBudget.equal_split(0.05)
+    b_tilde = np.asarray(noisy_workload, dtype=np.float64).ravel()
+    k = b_tilde.size
+    r_priv = simultaneous_privacy_radius(privacy_scale, k, budget.alpha_priv, noise)
+    if sampling_bound != "none" and budget.alpha_samp <= 0:
+        raise ValueError("A sampling bound needs alpha_samp > 0; use 'none' for a full population.")
+
+    if sampling_bound == "hoeffding":
+        r_total = hoeffding_simultaneous_radius(k, sample_size, budget.alpha_samp) + r_priv
+        lower, upper = b_tilde - r_total, b_tilde + r_total
+    elif sampling_bound == "none":
+        lower, upper = b_tilde - r_priv, b_tilde + r_priv
+    elif sampling_bound == "clopper_pearson":
+        n = int(sample_size)
+        # Plain floor/ceil: floating-point error can only widen the count range.
+        count_low = np.clip(np.floor(n * (b_tilde - r_priv)), 0, n).astype(np.int64)
+        count_high = np.clip(np.ceil(n * (b_tilde + r_priv)), 0, n).astype(np.int64)
+        alpha_cell = budget.alpha_samp / k
+        lower, _ = _clopper_pearson_bounds(count_low, n, alpha_cell)
+        _, upper = _clopper_pearson_bounds(count_high, n, alpha_cell)
+    else:
+        raise ValueError(
+            "sampling_bound must be 'hoeffding', 'clopper_pearson', or 'none', "
+            f"got {sampling_bound!r}."
+        )
+    return lower, upper
+
+
 def box_confidence_region(
     A: np.ndarray,
     noisy_workload: np.ndarray,
@@ -263,32 +301,8 @@ def box_confidence_region(
     In every case ell <= A p_star <= u holds simultaneously with probability at
     least 1 - alpha_samp - alpha_priv.
     """
-    if budget is None:
-        budget = JointSamplingPrivacyBudget.equal_split(0.05)
-    b_tilde = np.asarray(noisy_workload, dtype=np.float64).ravel()
-    k = b_tilde.size
-    r_priv = simultaneous_privacy_radius(privacy_scale, k, budget.alpha_priv, noise)
-    if sampling_bound != "none" and budget.alpha_samp <= 0:
-        raise ValueError("A sampling bound needs alpha_samp > 0; use 'none' for a full population.")
-
-    if sampling_bound == "hoeffding":
-        r_total = hoeffding_simultaneous_radius(k, sample_size, budget.alpha_samp) + r_priv
-        lower, upper = b_tilde - r_total, b_tilde + r_total
-    elif sampling_bound == "none":
-        lower, upper = b_tilde - r_priv, b_tilde + r_priv
-    elif sampling_bound == "clopper_pearson":
-        n = int(sample_size)
-        # Plain floor/ceil: floating-point error can only widen the count range.
-        count_low = np.clip(np.floor(n * (b_tilde - r_priv)), 0, n).astype(np.int64)
-        count_high = np.clip(np.ceil(n * (b_tilde + r_priv)), 0, n).astype(np.int64)
-        alpha_cell = budget.alpha_samp / k
-        lower, _ = _clopper_pearson_bounds(count_low, n, alpha_cell)
-        _, upper = _clopper_pearson_bounds(count_high, n, alpha_cell)
-    else:
-        raise ValueError(
-            "sampling_bound must be 'hoeffding', 'clopper_pearson', or 'none', "
-            f"got {sampling_bound!r}."
-        )
+    lower, upper = box_bounds(noisy_workload, sample_size, privacy_scale, budget=budget,
+                              sampling_bound=sampling_bound, noise=noise)
     return IntervalWorkload(A=A, lower=lower, upper=upper, domain=domain)
 
 
