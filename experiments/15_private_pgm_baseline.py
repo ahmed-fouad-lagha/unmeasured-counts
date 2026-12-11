@@ -51,7 +51,11 @@ LOADERS = {"adult": load_adult_benchmark, "bank": load_bank_benchmark,
 SAMPLE_SIZES = (500, 2000, 10000)
 EPSILONS = (0.25, 1.0, 4.0)
 REPLICATES = 500
-ITERATIONS = 1000
+MAX_ITERATIONS = 20000
+# mbi stops once the normalized primal-dual gap is <= TOLERANCE (its default 1e-3
+# stopped after 100-300 iterations and moved estimates by up to 3e-3).
+TOLERANCE = 1e-7
+CALLBACK_EVERY = 50  # mbi checks the gap every 50 iterations
 MECHANISMS = {
     "laplace": {
         "seed_namespace": "noise-aware-v1",
@@ -122,6 +126,7 @@ def evaluate_condition(task: tuple[str, str, str, int, float]) -> dict:
     stddev = float(np.sqrt(2.0) * scale) if mechanism == "laplace" else float(scale)
 
     estimates = np.empty(REPLICATES)
+    iterations = np.empty(REPLICATES, dtype=np.int64)
     for rep in range(REPLICATES):
         rng = np.random.default_rng(stable_seed(
             spec["seed_namespace"], benchmark.name, target, n, epsilon, rep))
@@ -138,8 +143,15 @@ def evaluate_condition(task: tuple[str, str, str, int, float]) -> dict:
 
         measurements = [mbi.LinearMeasurement(release[start:stop], clique, stddev=stddev)
                         for clique, start, stop in blocks]
+        checks = [0]
+
+        def count(_marginals, checks=checks):
+            checks[0] += 1
+
         model = mbi.estimation.MirrorDescent().estimate(
-            mbi_domain, measurements, known_total=1.0, iters=ITERATIONS)
+            mbi_domain, measurements, known_total=1.0, iters=MAX_ITERATIONS,
+            tol=TOLERANCE, callback_fn=count)
+        iterations[rep] = checks[0] * CALLBACK_EVERY
         joint = np.asarray(model.project(names).datavector(), dtype=np.float64)
         estimates[rep] = float(c @ joint)
 
@@ -161,10 +173,14 @@ def evaluate_condition(task: tuple[str, str, str, int, float]) -> dict:
         # Undefined for point-identified targets, where it would require exact equality.
         "inside_identified_interval": (float(inside.mean()) if id_up[0] - id_low[0] > 1e-9
                                        else float("nan")),
+        "median_iterations": float(np.median(iterations)),
+        "max_iterations": int(iterations.max()),
+        "fits_at_iteration_cap": int((iterations >= MAX_ITERATIONS).sum()),
         "face_union_kl_identified_coverage": float(union_covers.mean()),
         "face_union_kl_mean_width": float((union_up - union_low).mean()),
     }
-    trials = pd.DataFrame({"replicate": np.arange(REPLICATES), f"{METHOD}:estimate": estimates})
+    trials = pd.DataFrame({"replicate": np.arange(REPLICATES), f"{METHOD}:estimate": estimates,
+                           f"{METHOD}:iterations": iterations})
     return {"mechanism": mechanism, "stem": stem, "summary": summary, "trials": trials}
 
 
@@ -178,7 +194,7 @@ def run(output_dir: Path, workers: int) -> None:
     config = {
         "method": METHOD,
         "estimator": "mbi MirrorDescent on the weighted L2 marginal loss, known_total = 1",
-        "iterations": ITERATIONS,
+        "max_iterations": MAX_ITERATIONS, "gap_tolerance": TOLERANCE,
         "measurement_stddev": "sqrt(2) s for Laplace, sigma for Gaussian",
         "reference": "McKenna, Sheldon and Miklau (2019), Private-PGM",
         "mechanisms": {name: {key: (str(value.relative_to(ROOT)) if isinstance(value, Path)

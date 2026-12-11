@@ -41,8 +41,10 @@ from scipy.stats import norm
 
 from private_structural_identification.sampling import JointSamplingPrivacyBudget, NoiseDistribution
 from private_structural_identification.target_aware import (
+    TWO_VALUED_TOLERANCE,
     DirectionalBound,
     DualDirectionPair,
+    TwoValuedSplit,
     endpoints_from_ranges,
 )
 
@@ -247,6 +249,23 @@ class FactoredWorkload:
         """(max_x (c - g)(x), min_x (c - g)(x)): tight offsets nu and eta."""
         residual = self.c_f - self.A_f.T @ np.asarray(direction, dtype=np.float64)
         return self.max_value(residual), -self.max_value(-residual)
+
+    def two_valued_split(self, direction: np.ndarray) -> TwoValuedSplit | None:
+        """Split g = A^T direction into a two-valued part plus a small remainder.
+
+        With a two-valued target c in {c0, c1} and (c - g)(x) in [eta, nu] (exact,
+        by message passing), g = B + E with B = c - nu in {c0 - nu, c1 - nu} and
+        E = nu - (c - g) in [0, nu - eta]. Returned only when nu - eta is at most
+        ``TWO_VALUED_TOLERANCE`` times c1 - c0, a rule that uses no data.
+        """
+        values = np.unique(self.target_table)
+        if values.size != 2:
+            return None
+        nu, eta = self.offsets_for(direction)
+        gap = float(values[1] - values[0])
+        if nu - eta > TWO_VALUED_TOLERANCE * gap:
+            return None
+        return TwoValuedSplit(float(values[0]) - nu, float(values[1]) - nu, 0.0, nu - eta)
 
     # -- distributions -----------------------------------------------------------
     def clique_marginals_of_product(self, marginals: Sequence[np.ndarray]) -> np.ndarray:
@@ -501,7 +520,9 @@ def factored_endpoints(
     return endpoints_from_ranges(
         dual_pair, model.range_of(dual_pair.lambda_upper), model.range_of(dual_pair.mu_lower),
         noisy_workload, sample_size, privacy_scale, budget=budget, bound=bound, noise=noise,
-        finite_population=finite_population)
+        finite_population=finite_population,
+        two_valued=(model.two_valued_split(dual_pair.lambda_upper),
+                    model.two_valued_split(dual_pair.mu_lower)))
 
 
 def factored_intersected_endpoints(

@@ -327,7 +327,43 @@ def test_one_sided_exact_endpoints_nest_inside_chernoff_endpoints():
     assert kl[0] <= exact[0] <= exact[1] <= kl[1]
     gaussian = [directional_endpoints(A, pair, release, 2000, 0.003, bound=b, noise="gaussian")
                 for b in ("one_sided_kl", "one_sided_exact")]
-    assert gaussian[0] == gaussian[1]
+    # Gaussian noise is already exact; only the two-valued sampling term can tighten.
+    assert gaussian[0][0] <= gaussian[1][0] <= gaussian[1][1] <= gaussian[0][1]
+
+
+def test_binomial_bound_is_exact_and_never_wider_than_kl():
+    from scipy.stats import binom
+
+    from private_structural_identification.target_aware import (
+        binomial_lower_confidence_bound,
+        binomial_upper_confidence_bound,
+        two_valued_split,
+    )
+    n, alpha = 300, 0.0125
+    for count in (0, 7, 150, 299):
+        y = count / n
+        upper = binomial_upper_confidence_bound(y, 0.0, 1.0, n, alpha)
+        assert upper <= kl_upper_confidence_bound(y, 0.0, 1.0, n, alpha)
+        # Exactness: at the bound, observing <= count has probability about alpha.
+        assert binom.cdf(count, n, upper) == pytest.approx(alpha, rel=1e-6)
+        lower = binomial_lower_confidence_bound(y, 0.0, 1.0, n, alpha)
+        assert lower >= kl_lower_confidence_bound(y, 0.0, 1.0, n, alpha)
+    # Affine rescaling to {low, high}.
+    assert binomial_upper_confidence_bound(-1 + 2 * 0.1, -1.0, 1.0, n, alpha) == pytest.approx(
+        -1 + 2 * binomial_upper_confidence_bound(0.1, 0.0, 1.0, n, alpha), abs=1e-12)
+    split = two_valued_split(np.array([0.2, 0.7 + 1e-9, 0.2 - 1e-9]))
+    assert split is not None and split.error_low == 0.0
+    assert split.error_high == pytest.approx(1e-9, abs=1e-15)
+    assert two_valued_split(np.array([0, .5, 1])) is None
+
+
+def test_binomial_bound_covers_by_simulation():
+    from private_structural_identification.target_aware import binomial_upper_confidence_bound
+    rng = np.random.default_rng(5)
+    n, alpha, mean, reps = 200, 0.05, 0.08, 20000
+    means = rng.binomial(n, mean, size=reps) / n
+    misses = sum(binomial_upper_confidence_bound(m, 0.0, 1.0, n, alpha) < mean for m in means)
+    assert misses / reps <= alpha + 3 * np.sqrt(alpha * (1 - alpha) / reps)
 
 
 def test_kl_bound_dominates_hoeffding_and_brackets_observation():

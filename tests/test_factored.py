@@ -115,7 +115,7 @@ def test_endpoints_match_the_joint_certificate(instance):
     rng = np.random.default_rng(2)
     pairs = candidate_dual_directions(A, c, n, scale, domain, rng, num_references=5)
     release = A @ p + np.random.default_rng(3).laplace(0, scale, A.shape[0])
-    for bound in ("two_sided_radius", "one_sided_kl", "one_sided_exact"):
+    for bound in ("two_sided_radius", "one_sided_kl"):
         for pair in pairs:
             np.testing.assert_allclose(
                 factored_endpoints(model, pair, release, n, scale, bound=bound),
@@ -123,6 +123,12 @@ def test_endpoints_match_the_joint_certificate(instance):
         np.testing.assert_allclose(
             factored_intersected_endpoints(model, pairs, release, n, scale, bound=bound),
             intersected_endpoints(A, pairs, release, n, scale, bound=bound), atol=1e-12)
+    # The factored form detects two-valued directions only for exact representations,
+    # so with exact tails it is never narrower than the joint form.
+    for pair in pairs:
+        f_low, f_up = factored_endpoints(model, pair, release, n, scale, bound="one_sided_exact")
+        j_low, j_up = directional_endpoints(A, pair, release, n, scale, bound="one_sided_exact")
+        assert f_low <= j_low + 1e-12 and f_up >= j_up - 1e-12
 
 
 def test_candidates_are_valid_on_the_joint_domain(instance):

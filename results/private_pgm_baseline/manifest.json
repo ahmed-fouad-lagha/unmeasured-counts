@@ -3,20 +3,20 @@
   "conditions_per_mechanism": 54,
   "releases": 54000,
   "saved_box_reproduced_on_every_release": true,
-  "elapsed_seconds": 380.7982443560031,
+  "elapsed_seconds": 1561.1682611409997,
   "mean_absolute_error": {
-    "gaussian": 0.009154449404249615,
-    "laplace": 0.017870144848632592
+    "gaussian": 0.009163354254670582,
+    "laplace": 0.017920008832903286
   },
   "minimum_inside_identified_interval": {
     "gaussian": 0.518,
-    "laplace": 0.112
+    "laplace": 0.114
   },
-  "source_commit": "f4b879bccff720f93a787e6e78ad1cbe57be9603",
+  "source_commit": "3f338e8056e592405612bea9cd9b1f54b6c993e4-dirty",
   "source_sha256": {
-    "experiments/15_private_pgm_baseline.py": "d3963efeba565a3ef6dc085db39570a4045c12261b1ece983f6bf61488087417",
-    "experiments/study_tools.py": "5b02522de47ea248617bea13364bb4ddc077ad9ba5fd039edb606ffd640bdaad",
-    "src/private_structural_identification/sampling.py": "bbe948a33d097c0a829ba5ec915d02d28be1712861ae61ad9267567863ad5b95",
+    "experiments/15_private_pgm_baseline.py": "aa064d1720fe917ae4d3ca324129350732b9570a25d872b2ac4b758292720a0a",
+    "experiments/study_tools.py": "7acb2a8cf4889dc0e5f318db295d70760c700e491382d71f059365ce217f369c",
+    "src/private_structural_identification/sampling.py": "55957c124b1d2c47f49420b83afc04376a13434832cdcec70f2d96c63b21c543",
     "src/private_structural_identification/gaussian.py": "e4925ee6f50f41650a6ccaca52a851d8e13f70020570c1d46a71e04e17e6af28",
     "src/private_structural_identification/real_data.py": "1f6fb7cae286a71b690e39ff857aee2872cfd13e1b4df66c05de519d57c3ee05",
     "src/private_structural_identification/seeding.py": "5d3ed4d45e24c98486b1bf6254e084c6ce7c3b89104c4c58edf340f1ba14e7f8"

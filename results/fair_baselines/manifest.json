@@ -1,0 +1,29 @@
+{
+  "completed": true,
+  "conditions": 108,
+  "releases_per_condition": 500,
+  "minimum_identified_set_coverage": {
+    "BOX-CP": {
+      "gaussian": 0.998,
+      "laplace": 0.998
+    },
+    "CELL-CP": {
+      "gaussian": 0.974,
+      "laplace": 0.972
+    },
+    "FACE-JOINT-EXACT": {
+      "gaussian": 0.972,
+      "laplace": 0.976
+    },
+    "FACE-JOINT-KL": {
+      "gaussian": 0.996,
+      "laplace": 0.996
+    },
+    "LOCAL-BOX-CP": {
+      "gaussian": 0.998,
+      "laplace": 0.994
+    }
+  },
+  "elapsed_seconds": 552.9244354479961,
+  "source_commit": "3f338e8056e592405612bea9cd9b1f54b6c993e4-dirty"
+}

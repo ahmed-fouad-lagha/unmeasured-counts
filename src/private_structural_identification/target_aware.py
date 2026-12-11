@@ -47,6 +47,7 @@ from typing import Literal
 
 import numpy as np
 from scipy.optimize import brentq, linprog, minimize_scalar
+from scipy.stats import beta
 
 from private_structural_identification.domains import Domain
 from private_structural_identification.gaussian import directional_gaussian_radius
@@ -237,6 +238,103 @@ def kl_lower_confidence_bound(
     return -kl_upper_confidence_bound(-observed_lower, -high, -low, sample_size, alpha)
 
 
+def binomial_upper_confidence_bound(
+    observed_upper: float,
+    low: float,
+    high: float,
+    sample_size: int,
+    alpha: float,
+) -> float:
+    """Exact upper confidence bound for the mean of i.i.d. variables in {low, high}.
+
+    When every Y_i takes one of the two values low < high, the count
+    C = n (Y_bar - low) / (high - low) is Binomial(n, q(mu)), and the one-sided
+    Clopper-Pearson bound q(mu) <= Beta^{-1}(1 - alpha; C + 1, n - C) holds with
+    probability at least 1 - alpha. The bound is nondecreasing in C, and
+    ``observed_upper`` >= Y_bar gives C <= n q(observed_upper); the count is taken
+    as the floor of that value after an outward allowance for rounding. The exact
+    binomial tail lies below its Chernoff bound, so the result never exceeds
+    ``kl_upper_confidence_bound`` at the same input; the final minimum with it only
+    guards against floating-point error.
+    """
+    if sample_size < 1:
+        raise ValueError(f"sample_size must be >= 1, got {sample_size}.")
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
+    if not high >= low:
+        raise ValueError("high must be at least low.")
+    if high - low < 1e-15:
+        return float(high)
+    y = min(max(float(observed_upper), low), high)
+    n = int(sample_size)
+    scaled = n * (y - low) / (high - low)
+    count = int(min(n, np.floor(scaled * (1 + 1e-12) + 1e-9)))
+    if count >= n:
+        return float(high)
+    q = float(beta.ppf(1.0 - alpha, count + 1, n - count))
+    q = min(1.0, q + 1e-14)
+    exact = low + (high - low) * q
+    return float(min(high, exact, kl_upper_confidence_bound(y, low, high, n, alpha)))
+
+
+def binomial_lower_confidence_bound(
+    observed_lower: float,
+    low: float,
+    high: float,
+    sample_size: int,
+    alpha: float,
+) -> float:
+    """Mirror image of ``binomial_upper_confidence_bound``."""
+    return -binomial_upper_confidence_bound(-observed_lower, -high, -low, sample_size, alpha)
+
+
+@dataclass(frozen=True)
+class TwoValuedSplit:
+    """g(x) = B(x) + E(x) with B(x) in {low, high} and E(x) in [error_low, error_high].
+
+    The mean of B over the sample is a scaled binomial, so the exact binomial bound
+    applies to it; E only shifts the bound by its known range.
+    """
+
+    low: float
+    high: float
+    error_low: float
+    error_high: float
+
+
+# A direction counts as two-valued when its remainder is at most this fraction of
+# the gap between the two values. The rule uses the direction only, never the data.
+TWO_VALUED_TOLERANCE = 1e-6
+
+
+def two_valued_split(values: np.ndarray) -> TwoValuedSplit | None:
+    """Split g into its nearest two-valued part, or None if the remainder is too large."""
+    values = np.asarray(values, dtype=np.float64)
+    low, high = float(values.min()), float(values.max())
+    if high - low < 1e-15:
+        return None
+    nearest = np.where(values - low <= high - values, low, high)
+    remainder = values - nearest
+    error_low, error_high = float(remainder.min()), float(remainder.max())
+    if max(-error_low, error_high) > TWO_VALUED_TOLERANCE * (high - low):
+        return None
+    return TwoValuedSplit(low, high, error_low, error_high)
+
+
+def split_upper_confidence_bound(observed_upper: float, split: TwoValuedSplit,
+                                 sample_size: int, alpha: float) -> float:
+    """Upper bound for the mean of g = B + E: mean_B(sample) <= observed - error_low."""
+    return split.error_high + binomial_upper_confidence_bound(
+        observed_upper - split.error_low, split.low, split.high, sample_size, alpha)
+
+
+def split_lower_confidence_bound(observed_lower: float, split: TwoValuedSplit,
+                                 sample_size: int, alpha: float) -> float:
+    """Lower bound for the mean of g = B + E: mean_B(sample) >= observed - error_high."""
+    return split.error_low + binomial_lower_confidence_bound(
+        observed_lower - split.error_high, split.low, split.high, sample_size, alpha)
+
+
 @dataclass(frozen=True)
 class DualDirectionPair:
     """Non-adaptive dual certificate directions for upper and lower structural bounds.
@@ -407,7 +505,9 @@ def directional_endpoints(
       The lower endpoint is symmetric.
     - ``"one_sided_exact"``: as ``"one_sided_kl"``, with the Laplace privacy radius
       taken from the numerically certified exact tail of lambda^T Z instead of the
-      Chernoff bound (Gaussian is unchanged: its tail is already exact).
+      Chernoff bound (Gaussian is unchanged: its tail is already exact), and, for a
+      direction whose A^T lambda takes two values, the exact binomial sampling
+      bound instead of the KL bound.
 
     With ``finite_population=True`` the release covers the whole population, so
     lambda^T b_hat = lambda^T b_star and only the privacy term remains:
@@ -421,7 +521,8 @@ def directional_endpoints(
         dual_pair, (float(g_up.min()), float(g_up.max())),
         (float(g_low.min()), float(g_low.max())), noisy_workload, sample_size,
         privacy_scale, budget=budget, bound=bound, noise=noise,
-        finite_population=finite_population)
+        finite_population=finite_population,
+        two_valued=(two_valued_split(g_up), two_valued_split(g_low)))
 
 
 def endpoints_from_ranges(
@@ -435,8 +536,15 @@ def endpoints_from_ranges(
     bound: DirectionalBound = "two_sided_radius",
     noise: NoiseDistribution = "laplace",
     finite_population: bool = False,
+    two_valued: tuple[TwoValuedSplit | None, TwoValuedSplit | None] = (None, None),
 ) -> tuple[float, float]:
     """``directional_endpoints`` given the ranges of g = A^T lambda and A^T mu.
+
+    ``two_valued`` gives, per direction, a split g = B + E with B two-valued and E
+    in a known range (``TwoValuedSplit``); with ``bound="one_sided_exact"`` the
+    sampling term is then the exact binomial (one-sided Clopper-Pearson) bound on
+    B, shifted by the range of E, instead of the KL bound. A split must hold for
+    every x; None is always safe.
 
     The certificate touches the domain only through (min_x g(x), max_x g(x)) for
     each direction, so callers that cannot form A (see ``factored``) pass these
@@ -476,10 +584,18 @@ def endpoints_from_ranges(
         lower = float(mu @ b_tilde + dual_pair.eta_lower
                       - (hoeffding(low_max - low_min) + r_priv_low))
     else:
-        upper = dual_pair.nu_upper + kl_upper_confidence_bound(
-            float(lam @ b_tilde) + r_priv_up, up_min, up_max, sample_size, alpha_s)
-        lower = dual_pair.eta_lower + kl_lower_confidence_bound(
-            float(mu @ b_tilde) - r_priv_low, low_min, low_max, sample_size, alpha_s)
+        exact = bound == "one_sided_exact"
+        observed_up = float(lam @ b_tilde) + r_priv_up
+        observed_low = float(mu @ b_tilde) - r_priv_low
+        split_up, split_low = two_valued if exact else (None, None)
+        upper = dual_pair.nu_upper + (
+            split_upper_confidence_bound(observed_up, split_up, sample_size, alpha_s)
+            if split_up is not None else
+            kl_upper_confidence_bound(observed_up, up_min, up_max, sample_size, alpha_s))
+        lower = dual_pair.eta_lower + (
+            split_lower_confidence_bound(observed_low, split_low, sample_size, alpha_s)
+            if split_low is not None else
+            kl_lower_confidence_bound(observed_low, low_min, low_max, sample_size, alpha_s))
     return float(lower), float(upper)
 
 

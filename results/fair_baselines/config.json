@@ -1,0 +1,20 @@
+{
+  "replicates": 500,
+  "num_references": 300,
+  "concentration": 1.0,
+  "alpha_samp": 0.025,
+  "alpha_priv": 0.025,
+  "local_scopes": "released scopes contained in the target's variables",
+  "containment_tolerance": 1e-08,
+  "python": "3.12.15",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "source_commit": "3f338e8056e592405612bea9cd9b1f54b6c993e4-dirty",
+  "source_sha256": {
+    "experiments/19_fair_baselines.py": "cd58ed723a972ab0147213d027c6d7a079c24986b412cb3caf395e5e8d30d314",
+    "experiments/study_tools.py": "7acb2a8cf4889dc0e5f318db295d70760c700e491382d71f059365ce217f369c",
+    "src/private_structural_identification/baselines.py": "351ee1477c5bd4dfa58ab0189d4b46c04ea7c15960952a3193f2ea3690118785",
+    "src/private_structural_identification/noise_aware.py": "1f6ea65efffe417d5a86ebafbbbe4861ab5ab2af61821ac1dda03171e38b98fb",
+    "src/private_structural_identification/target_aware.py": "d6b78fc53c45ea01130cd49bb13bd5cfcb8d684895d9a4ad7c7ce6d58c1d39c9"
+  }
+}
