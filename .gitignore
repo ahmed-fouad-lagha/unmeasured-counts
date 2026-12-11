@@ -70,3 +70,4 @@ venv.bak/
 # LaTeX
 manuscript/
 .references/
+data/raw/hd-datasets/
