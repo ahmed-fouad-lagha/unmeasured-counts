@@ -51,6 +51,8 @@ from private_structural_identification.target_aware import (
 )
 from private_structural_identification.workloads import marginal_operator
 
+from study_tools import CONTAINMENT_TOLERANCE
+
 METHODS = ("BOX", "FACE-UNIFORM", "FACE-SPLIT", "TA-SPLIT")
 ROOT = Path(__file__).resolve().parents[1]
 TOL = 1e-7
@@ -176,8 +178,8 @@ def run(output_dir: Path, replicates: int, sample_sizes: tuple[int, ...]) -> Non
                 for method, values in endpoints.items():
                     low, up, raw_low, raw_up = values.T
                     widths[method] = up - low
-                    covered = (low <= truth + 1e-9) & (up >= truth - 1e-9) & ~failures[method]
-                    set_covered = ((low <= id_low + 1e-9) & (up >= id_up - 1e-9)
+                    covered = (low <= truth + CONTAINMENT_TOLERANCE) & (up >= truth - CONTAINMENT_TOLERANCE) & ~failures[method]
+                    set_covered = ((low <= id_low + CONTAINMENT_TOLERANCE) & (up >= id_up - CONTAINMENT_TOLERANCE)
                                    & ~failures[method])
                     summaries.append({
                         "dataset": benchmark.name, "target": target, "n": n_cert,

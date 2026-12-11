@@ -42,7 +42,7 @@ from private_structural_identification.sampling import (
 )
 from private_structural_identification.seeding import stable_seed
 
-from study_tools import source_commit
+from study_tools import CONTAINMENT_TOLERANCE, source_commit
 
 ROOT = Path(__file__).resolve().parents[1]
 METHOD = "PRIVATE-PGM"
@@ -146,9 +146,9 @@ def evaluate_condition(task: tuple[str, str, str, int, float]) -> dict:
     truth = saved_box.truth.values
     id_low, id_up = saved_box.identified_lower.values, saved_box.identified_upper.values
     errors = estimates - truth
-    inside = (estimates >= id_low - 1e-9) & (estimates <= id_up + 1e-9)
+    inside = (estimates >= id_low - CONTAINMENT_TOLERANCE) & (estimates <= id_up + CONTAINMENT_TOLERANCE)
     union_low, union_up = saved_union["FACE-UNION-KL:lower"], saved_union["FACE-UNION-KL:upper"]
-    union_covers = ((union_low <= id_low + 1e-9) & (union_up >= id_up - 1e-9)
+    union_covers = ((union_low <= id_low + CONTAINMENT_TOLERANCE) & (union_up >= id_up - CONTAINMENT_TOLERANCE)
                     & ~saved_union["FACE-UNION-KL:failed"]).values
     summary = {
         "mechanism": mechanism, "dataset": benchmark.name, "target": target, "n": n,

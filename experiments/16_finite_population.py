@@ -55,6 +55,7 @@ from private_structural_identification.target_aware import (
 
 from study_tools import (
     COMPARISON_TOLERANCE,
+    CONTAINMENT_TOLERANCE,
     bootstrap_p_value,
     clip,
     holm_adjust,
@@ -183,7 +184,7 @@ def run(output_dir: Path) -> None:
                     for method in METHODS:
                         lower, upper = bounds[method].T
                         widths[method] = upper - lower
-                        contained = ((lower <= id_low + 1e-9) & (upper >= id_up - 1e-9)
+                        contained = ((lower <= id_low + CONTAINMENT_TOLERANCE) & (upper >= id_up - CONTAINMENT_TOLERANCE)
                                      & ~failed[method])
                         summaries.append({
                             **condition, "method": method, "A_ID": id_up - id_low,

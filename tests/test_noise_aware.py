@@ -211,3 +211,23 @@ def test_candidates_without_random_references_is_uniform_only():
     domain, A, c = candidate_witness()
     assert len(candidate_dual_directions(A, c, 2000, 0.004, domain,
                                          np.random.default_rng(3), num_references=0)) == 1
+
+
+@pytest.mark.parametrize("selection", ["reference_optimal", "reference_radius"])
+def test_allow_inaccurate_keeps_accurate_solutions_and_feasibility(selection):
+    """Accepting reduced-accuracy solves changes nothing when the solve is accurate,
+    and every returned pair is still exactly dual feasible."""
+    A, p, c = witness()
+    strict = find_noise_aware_dual_directions(A, c, 2000, .003, p, selection=selection)
+    relaxed = find_noise_aware_dual_directions(A, c, 2000, .003, p, selection=selection,
+                                               allow_inaccurate=True)
+    np.testing.assert_allclose(strict.dual_pair.lambda_upper, relaxed.dual_pair.lambda_upper,
+                               atol=1e-12)
+    np.testing.assert_allclose(strict.dual_pair.mu_lower, relaxed.dual_pair.mu_lower, atol=1e-12)
+    pair = relaxed.dual_pair
+    assert np.all(A.T @ pair.lambda_upper + pair.nu_upper >= c)
+    assert np.all(A.T @ pair.mu_lower + pair.eta_lower <= c)
+    candidates = candidate_dual_directions(A, c, 2000, .003, Domain([2, 2, 2]),
+                                           np.random.default_rng(0), num_references=3,
+                                           allow_inaccurate=True)
+    assert len(candidates) >= 1

@@ -38,6 +38,8 @@ from private_structural_identification.target_aware import (
     find_canonical_dual_directions,
 )
 
+from study_tools import CONTAINMENT_TOLERANCE
+
 METHODS = ("BOX", "TA-UNIFORM", "FACE-UNIFORM", "REF-UNIFORM",
            "TA-ORACLE", "FACE-ORACLE", "REF-ORACLE")
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,8 +170,8 @@ def run(output_dir: Path, grid: str, replicates: int) -> None:
                     for method, values in endpoints.items():
                         low, up, raw_low, raw_up = values.T
                         widths[method] = up - low
-                        covered = (low <= truth + 1e-9) & (up >= truth - 1e-9) & ~failures[method]
-                        set_covered = (low <= id_low + 1e-9) & (up >= id_up - 1e-9) & ~failures[method]
+                        covered = (low <= truth + CONTAINMENT_TOLERANCE) & (up >= truth - CONTAINMENT_TOLERANCE) & ~failures[method]
+                        set_covered = (low <= id_low + CONTAINMENT_TOLERANCE) & (up >= id_up - CONTAINMENT_TOLERANCE) & ~failures[method]
                         summaries.append({
                             **condition, "method": method, "replicates": replicates,
                             "A_ID": id_up - id_low, "mean_width": float(np.mean(up - low)),

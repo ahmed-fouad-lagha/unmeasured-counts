@@ -63,6 +63,7 @@ def find_noise_aware_dual_directions(
     selection: Selection = "reference_optimal",
     reference_tolerance: float = 1e-8,
     noise: NoiseDistribution = "laplace",
+    allow_inaccurate: bool = False,
 ) -> NoiseAwareDirectionResult:
     """Select dual directions by SOCP before the certification release.
 
@@ -87,6 +88,11 @@ def find_noise_aware_dual_directions(
     Returned intercepts are recomputed outward from the structural constraints;
     the diagnostics describe these repaired certificates, not solver epigraphs.
     A non-optimal solver status or failed feasibility/face check raises an error.
+    With ``allow_inaccurate=True`` a reduced-accuracy (``optimal_inaccurate``)
+    status is accepted. Coverage does not depend on solver accuracy: the outward
+    offset repair makes every returned pair exactly dual feasible, and the
+    reference and face checks below still apply, so only optimality of the
+    radius is affected. Large domains need this (the default refuses it).
     """
     started = perf_counter()
     A = np.asarray(A, dtype=float)
@@ -181,7 +187,8 @@ def find_noise_aware_dual_directions(
         problem = cp.Problem(cp.Minimize(objective), constraints)
         problem.solve(solver="CLARABEL", tol_gap_abs=1e-8, tol_gap_rel=1e-8,
                       tol_feas=1e-8, max_iter=300)
-        if problem.status != cp.OPTIMAL or v.value is None or offset.value is None:
+        accepted = (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) if allow_inaccurate else (cp.OPTIMAL,)
+        if problem.status not in accepted or v.value is None or offset.value is None:
             raise RuntimeError(f"Noise-aware SOCP failed: {problem.status}.")
         vector = np.asarray(v.value, dtype=float).ravel()
         if not np.isfinite(vector).all():
@@ -239,6 +246,7 @@ def candidate_dual_directions(
     concentration: float = 1.0,
     budget: JointSamplingPrivacyBudget | None = None,
     noise: NoiseDistribution = "laplace",
+    allow_inaccurate: bool = False,
 ) -> list[DualDirectionPair]:
     """Distinct FACE direction pairs over a data-independent set of references.
 
@@ -265,7 +273,8 @@ def candidate_dual_directions(
     for reference in references:
         pair = find_noise_aware_dual_directions(
             A, c, sample_size, scale_priv, reference, budget=budget,
-            selection="reference_optimal", noise=noise).dual_pair
+            selection="reference_optimal", noise=noise,
+            allow_inaccurate=allow_inaccurate).dual_pair
         duplicate = any(
             np.allclose(pair.lambda_upper, other.lambda_upper, rtol=0, atol=1e-9)
             and np.allclose(pair.mu_lower, other.mu_lower, rtol=0, atol=1e-9)

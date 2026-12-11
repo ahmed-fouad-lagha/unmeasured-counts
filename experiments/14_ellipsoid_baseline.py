@@ -47,6 +47,7 @@ from private_structural_identification.seeding import stable_seed
 
 from study_tools import (
     COMPARISON_TOLERANCE,
+    CONTAINMENT_TOLERANCE,
     bootstrap_p_value,
     holm_adjust,
     paired_summary,
@@ -149,8 +150,8 @@ def evaluate_condition(task: tuple[str, str, str, int, float]) -> dict:
     id_low, id_up = saved_box.identified_lower.values, saved_box.identified_upper.values
     lower, upper = bounds.T
     width = upper - lower
-    covered = (lower <= truth + 1e-9) & (upper >= truth - 1e-9) & ~failed
-    set_covered = (lower <= id_low + 1e-9) & (upper >= id_up - 1e-9) & ~failed
+    covered = (lower <= truth + CONTAINMENT_TOLERANCE) & (upper >= truth - CONTAINMENT_TOLERANCE) & ~failed
+    set_covered = (lower <= id_low + CONTAINMENT_TOLERANCE) & (upper >= id_up - CONTAINMENT_TOLERANCE) & ~failed
     condition = {"mechanism": mechanism, "dataset": benchmark.name, "target": target,
                  "n": n, "epsilon": epsilon}
     summary = {
