@@ -262,7 +262,92 @@ class DualDirectionPair:
     is_exact_identification: bool
 
 
-DirectionalBound = Literal["two_sided_radius", "one_sided_kl"]
+DirectionalBound = Literal["two_sided_radius", "one_sided_kl", "one_sided_exact"]
+
+
+_EXACT_RADIUS_CACHE: dict[tuple[bytes, float, float, int], float] = {}
+
+
+def _laplace_lattice_pmf(b: float, h: float, tail: float) -> tuple[np.ndarray, int, float]:
+    """Masses of h * ceil(Y / h) for Y ~ Laplace(0, b), truncated to a finite lattice.
+
+    Returns ``(pmf, i_min, q)``: ``pmf[j]`` is the mass at h * (i_min + j); all mass
+    below the lattice is moved up to its first point, and the mass q above the last
+    point is reported separately (treated as +infinity by the caller). Every move
+    rounds Y up, so the lattice variable dominates Y pointwise.
+    """
+    half_width = int(np.ceil(b * np.log(0.5 / tail) / h))
+    i = np.arange(-half_width, half_width + 1)
+    upper, lower = i * h, (i - 1) * h          # cell (lower, upper] maps to the point upper
+    pmf = np.empty(i.size)
+    pos = lower >= 0.0
+    # Interval masses from the closed-form CDF, written to avoid cancellation.
+    pmf[pos] = 0.5 * np.exp(-lower[pos] / b) * (-np.expm1(-h / b))
+    neg = upper <= 0.0
+    pmf[neg] = 0.5 * np.exp(upper[neg] / b) * (-np.expm1(-h / b))
+    straddle = ~(pos | neg)
+    pmf[straddle] = (1.0 - 0.5 * np.exp(-upper[straddle] / b)) - 0.5 * np.exp(lower[straddle] / b)
+    pmf[0] = 0.5 * np.exp(upper[0] / b)        # all mass at or below the first point
+    q = 0.5 * np.exp(-upper[-1] / b)           # mass above the last point
+    return np.clip(pmf, 0.0, None), int(i[0]), float(q)
+
+
+def directional_laplace_exact_radius(
+    direction: np.ndarray,
+    scale: float,
+    alpha: float,
+    resolution: int = 20000,
+) -> float:
+    """Numerically certified one-sided radius r with Pr[lambda^T Z >= r] <= alpha, Z_j ~ Laplace(0, s).
+
+    Each term lambda_j Z_j (a Laplace variable with scale s |lambda_j|, by symmetry) is
+    rounded up to the lattice h Z with h = r_Chernoff / ``resolution``; mass beyond
+    the truncation point is sent to +infinity. The rounded sum S' dominates
+    S = lambda^T Z pointwise, so Pr[S >= r] <= Pr[S' >= r], and the distribution of S'
+    is computed exactly up to floating point by convolution. The returned radius is
+    the smallest lattice point at which Pr[S' >= r] plus an allowance for convolution
+    round-off (1e-14 per lattice point, at least 1e-12) is at most alpha; it is never larger than the exact-MGF
+    Chernoff radius. Rounding costs at most (number of nonzero weights) * h.
+    """
+    from scipy.fft import next_fast_len
+
+    if scale <= 0:
+        raise ValueError(f"scale must be positive, got {scale}.")
+    if not (0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must be in (0, 1), got {alpha}.")
+    weights = np.sort(scale * np.abs(np.asarray(direction, dtype=np.float64).ravel()))
+    weights = np.ceil(weights[weights > 1e-15] * 1e13) / 1e13  # round up: conservative
+    if weights.size == 0:
+        return 0.0
+    key = (weights.tobytes(), float(scale), float(alpha), int(resolution))
+    if key in _EXACT_RADIUS_CACHE:
+        return _EXACT_RADIUS_CACHE[key]
+
+    chernoff = directional_laplace_chernoff_radius(direction, scale, alpha)
+    h = chernoff / resolution
+    tail = 1e-16
+    # Equal weights share one lattice pmf; the sum's pmf is the product of the
+    # groups' transforms raised to their multiplicities (one inverse FFT in total).
+    values, counts = np.unique(weights, return_counts=True)
+    groups = [(_laplace_lattice_pmf(float(b), h, tail), int(m)) for b, m in zip(values, counts)]
+    length = 1 + sum(m * (pmf.size - 1) for (pmf, _, _), m in groups)
+    size = next_fast_len(length, real=True)
+    spectrum = np.ones(size // 2 + 1, dtype=np.complex128)
+    offset, escape = 0, 0.0
+    for (pmf, i_min, q), m in groups:
+        spectrum *= np.fft.rfft(pmf, size) ** m
+        offset += m * i_min
+        escape += m * q
+    total = np.clip(np.fft.irfft(spectrum, size)[:length], 0.0, None)
+    # survival[j] = Pr[S' >= h * (offset + j)] over the finite part, plus escaped mass.
+    # Round-off allowance: FFT convolution errors are O(machine epsilon) per entry, so a
+    # tail sum over `length` entries is off by far less than 1e-14 * length.
+    survival = np.cumsum(total[::-1])[::-1] + escape + max(1e-12, 1e-14 * length)
+    ok = np.nonzero(survival <= alpha)[0]
+    radius = chernoff if ok.size == 0 else min(chernoff, h * (offset + int(ok[0])))
+    radius = float(max(radius, 0.0))
+    _EXACT_RADIUS_CACHE[key] = radius
+    return radius
 
 
 def _directional_privacy_radius(
@@ -276,12 +361,15 @@ def _directional_privacy_radius(
 
     ``two_sided_radius`` keeps the original two-sided calibration at ``alpha``
     (Bernstein for Laplace, exact for Gaussian); ``one_sided_kl`` uses the
-    tightest valid one-sided tail (exact-MGF Chernoff for Laplace, exact for
-    Gaussian).
+    exact-MGF Chernoff one-sided tail for Laplace and the exact tail for Gaussian;
+    ``one_sided_exact`` uses the numerically certified exact tail of lambda^T Z for
+    Laplace (``directional_laplace_exact_radius``) and the exact tail for Gaussian.
     """
     if noise == "laplace":
         if bound == "two_sided_radius":
             return directional_laplace_radius(direction, scale, alpha)
+        if bound == "one_sided_exact":
+            return directional_laplace_exact_radius(direction, scale, alpha)
         return directional_laplace_chernoff_radius(direction, scale, alpha)
     if noise == "gaussian":
         return directional_gaussian_radius(
@@ -317,6 +405,9 @@ def directional_endpoints(
       KL bound for the mean lambda^T b_star of the i.i.d. values (A^T lambda)_{X_i}
       in [min A^T lambda, max A^T lambda] gives U = nu + K(lambda^T b_tilde + r).
       The lower endpoint is symmetric.
+    - ``"one_sided_exact"``: as ``"one_sided_kl"``, with the Laplace privacy radius
+      taken from the numerically certified exact tail of lambda^T Z instead of the
+      Chernoff bound (Gaussian is unchanged: its tail is already exact).
 
     With ``finite_population=True`` the release covers the whole population, so
     lambda^T b_hat = lambda^T b_star and only the privacy term remains:
@@ -328,9 +419,9 @@ def directional_endpoints(
                   else JointSamplingPrivacyBudget.equal_split(0.05))
     if not finite_population and budget.alpha_samp <= 0:
         raise ValueError("A sampled release needs alpha_samp > 0; set finite_population=True.")
-    if bound not in ("two_sided_radius", "one_sided_kl"):
+    if bound not in ("two_sided_radius", "one_sided_kl", "one_sided_exact"):
         raise ValueError(
-            f"bound must be 'two_sided_radius' or 'one_sided_kl', got {bound!r}."
+            f"bound must be 'two_sided_radius', 'one_sided_kl' or 'one_sided_exact', got {bound!r}."
         )
     A_arr = np.asarray(A, dtype=np.float64)
     b_tilde = np.asarray(noisy_workload, dtype=np.float64).ravel()

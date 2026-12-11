@@ -69,3 +69,4 @@ venv.bak/
 
 # LaTeX
 manuscript/
+.references/

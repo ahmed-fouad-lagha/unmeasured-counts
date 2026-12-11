@@ -11,6 +11,7 @@ from private_structural_identification.sampling import (
     sample_empirical_distribution,
 )
 from private_structural_identification.target_aware import (
+    directional_laplace_exact_radius,
     DualDirectionPair,
     directional_endpoints,
     directional_laplace_chernoff_radius,
@@ -276,6 +277,57 @@ def test_chernoff_radius_tail_probability_is_valid():
 
 def test_chernoff_radius_zero_direction():
     assert directional_laplace_chernoff_radius(np.zeros(4), 0.1, 0.05) == 0.0
+
+
+def test_exact_laplace_radius_matches_closed_forms_from_above():
+    from scipy.optimize import brentq
+    alpha = 0.0125
+    # One term: Pr[sZ >= r] = exp(-r/s)/2, so r = -s log(2 alpha).
+    for scale in (0.003, 1.0):
+        exact = -scale * np.log(2 * alpha)
+        radius = directional_laplace_exact_radius(np.array([1.0]), scale, alpha)
+        assert exact <= radius <= exact * (1 + 1e-3)
+    # Two equal terms: Pr[S >= r] = (2 + r/s) exp(-r/s) / 4.
+    exact = brentq(lambda r: (2 + r) * np.exp(-r) / 4 - alpha, 0.1, 50.0)
+    radius = directional_laplace_exact_radius(np.array([1.0, -1.0]), 1.0, alpha)
+    assert exact <= radius <= exact * (1 + 1e-3)
+
+
+def test_exact_laplace_radius_is_valid_and_below_chernoff():
+    rng = np.random.default_rng(3)
+    for _ in range(5):
+        lam = rng.normal(size=20) * (rng.random(20) < 0.7)
+        scale, alpha = 0.05, 0.0125
+        radius = directional_laplace_exact_radius(lam, scale, alpha)
+        assert radius <= directional_laplace_chernoff_radius(lam, scale, alpha)
+        sums = rng.laplace(0.0, scale, size=(400_000, lam.size)) @ lam
+        hits = int(np.sum(sums >= radius))
+        # Binomial upper tail: miss rate must not significantly exceed alpha.
+        assert hits <= 400_000 * alpha + 4 * np.sqrt(400_000 * alpha)
+        # The radius is close to the simulated quantile, not merely valid.
+        assert radius <= np.quantile(sums, 1 - alpha) * 1.02
+
+
+def test_exact_laplace_radius_zero_direction_and_symmetry():
+    assert directional_laplace_exact_radius(np.zeros(4), 0.1, 0.05) == 0.0
+    lam = np.array([0.3, -0.7, 0.0, 1.1])
+    assert directional_laplace_exact_radius(lam, 0.1, 0.05) == directional_laplace_exact_radius(
+        -lam, 0.1, 0.05)
+
+
+def test_one_sided_exact_endpoints_nest_inside_chernoff_endpoints():
+    domain = Domain([2, 2, 2])
+    A = marginal_operator(domain, [(0,), (1,), (2,)])
+    p = np.kron(np.kron([0.9, 0.1], [0.8, 0.2]), [0.7, 0.3])
+    c = np.eye(8)[0]
+    pair = find_canonical_dual_directions(A=A, c=c, domain=domain, p_ref=p)
+    release = A @ p + np.random.default_rng(4).laplace(0.0, 0.003, size=A.shape[0])
+    kl = directional_endpoints(A, pair, release, 2000, 0.003, bound="one_sided_kl")
+    exact = directional_endpoints(A, pair, release, 2000, 0.003, bound="one_sided_exact")
+    assert kl[0] <= exact[0] <= exact[1] <= kl[1]
+    gaussian = [directional_endpoints(A, pair, release, 2000, 0.003, bound=b, noise="gaussian")
+                for b in ("one_sided_kl", "one_sided_exact")]
+    assert gaussian[0] == gaussian[1]
 
 
 def test_kl_bound_dominates_hoeffding_and_brackets_observation():
