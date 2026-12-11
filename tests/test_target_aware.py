@@ -11,10 +11,10 @@ from private_structural_identification.sampling import (
     sample_empirical_distribution,
 )
 from private_structural_identification.target_aware import (
-    directional_laplace_exact_radius,
     DualDirectionPair,
     directional_endpoints,
     directional_laplace_chernoff_radius,
+    directional_laplace_exact_radius,
     directional_laplace_radius,
     directional_sampling_radius,
     find_canonical_dual_directions,

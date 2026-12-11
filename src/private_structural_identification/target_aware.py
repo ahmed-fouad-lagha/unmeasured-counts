@@ -414,6 +414,34 @@ def directional_endpoints(
     U = nu + min(lambda^T b_tilde + r, max A^T lambda). Use a budget with
     ``alpha_samp = 0`` (``JointSamplingPrivacyBudget.finite_population``).
     """
+    A_arr = np.asarray(A, dtype=np.float64)
+    lam, mu = dual_pair.lambda_upper, dual_pair.mu_lower
+    g_up, g_low = A_arr.T @ lam, A_arr.T @ mu
+    return endpoints_from_ranges(
+        dual_pair, (float(g_up.min()), float(g_up.max())),
+        (float(g_low.min()), float(g_low.max())), noisy_workload, sample_size,
+        privacy_scale, budget=budget, bound=bound, noise=noise,
+        finite_population=finite_population)
+
+
+def endpoints_from_ranges(
+    dual_pair: DualDirectionPair,
+    range_upper: tuple[float, float],
+    range_lower: tuple[float, float],
+    noisy_workload: np.ndarray,
+    sample_size: int,
+    privacy_scale: float,
+    budget: JointSamplingPrivacyBudget | None = None,
+    bound: DirectionalBound = "two_sided_radius",
+    noise: NoiseDistribution = "laplace",
+    finite_population: bool = False,
+) -> tuple[float, float]:
+    """``directional_endpoints`` given the ranges of g = A^T lambda and A^T mu.
+
+    The certificate touches the domain only through (min_x g(x), max_x g(x)) for
+    each direction, so callers that cannot form A (see ``factored``) pass these
+    ranges directly. Upper bounds on the true ranges keep the certificate valid.
+    """
     if budget is None:
         budget = (JointSamplingPrivacyBudget.finite_population(0.05) if finite_population
                   else JointSamplingPrivacyBudget.equal_split(0.05))
@@ -423,30 +451,35 @@ def directional_endpoints(
         raise ValueError(
             f"bound must be 'two_sided_radius', 'one_sided_kl' or 'one_sided_exact', got {bound!r}."
         )
-    A_arr = np.asarray(A, dtype=np.float64)
+    if sample_size < 1:
+        raise ValueError(f"sample_size must be >= 1, got {sample_size}.")
     b_tilde = np.asarray(noisy_workload, dtype=np.float64).ravel()
     lam, mu = dual_pair.lambda_upper, dual_pair.mu_lower
+    (up_min, up_max), (low_min, low_max) = range_upper, range_lower
     alpha_s, alpha_p = budget.alpha_samp / 2.0, budget.alpha_priv / 2.0
     r_priv_up = _directional_privacy_radius(lam, privacy_scale, alpha_p, noise, bound)
     r_priv_low = _directional_privacy_radius(mu, privacy_scale, alpha_p, noise, bound)
 
     if finite_population:
-        g_up, g_low = A_arr.T @ lam, A_arr.T @ mu
-        upper = dual_pair.nu_upper + min(float(lam @ b_tilde) + r_priv_up, float(g_up.max()))
-        lower = dual_pair.eta_lower + max(float(mu @ b_tilde) - r_priv_low, float(g_low.min()))
+        upper = dual_pair.nu_upper + min(float(lam @ b_tilde) + r_priv_up, up_max)
+        lower = dual_pair.eta_lower + max(float(mu @ b_tilde) - r_priv_low, low_min)
     elif bound == "two_sided_radius":
+        if not (0.0 < alpha_s < 1.0):
+            raise ValueError(f"alpha must be in (0, 1), got {alpha_s}.")
+        factor = np.sqrt(np.log(2.0 / alpha_s) / (2.0 * float(sample_size)))
+
+        def hoeffding(span: float) -> float:
+            return 0.0 if span < 1e-15 else float(span * factor)
+
         upper = float(lam @ b_tilde + dual_pair.nu_upper
-                      + (directional_sampling_radius(A_arr, lam, sample_size, alpha_s) + r_priv_up))
+                      + (hoeffding(up_max - up_min) + r_priv_up))
         lower = float(mu @ b_tilde + dual_pair.eta_lower
-                      - (directional_sampling_radius(A_arr, mu, sample_size, alpha_s) + r_priv_low))
+                      - (hoeffding(low_max - low_min) + r_priv_low))
     else:
-        g_up, g_low = A_arr.T @ lam, A_arr.T @ mu
         upper = dual_pair.nu_upper + kl_upper_confidence_bound(
-            float(lam @ b_tilde) + r_priv_up, float(g_up.min()), float(g_up.max()),
-            sample_size, alpha_s)
+            float(lam @ b_tilde) + r_priv_up, up_min, up_max, sample_size, alpha_s)
         lower = dual_pair.eta_lower + kl_lower_confidence_bound(
-            float(mu @ b_tilde) - r_priv_low, float(g_low.min()), float(g_low.max()),
-            sample_size, alpha_s)
+            float(mu @ b_tilde) - r_priv_low, low_min, low_max, sample_size, alpha_s)
     return float(lower), float(upper)
 
 
