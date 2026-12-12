@@ -374,23 +374,35 @@ class FactoredWorkload:
                 budget=budget, sampling_bound="clopper_pearson", noise=noise)
         return self.interval_over_box(lower, upper)
 
-    def interval_over_box(self, lower: np.ndarray, upper: np.ndarray) -> tuple[float, float, bool]:
+    def interval_over_box(self, lower: np.ndarray, upper: np.ndarray, total: float | None = 1.0,
+                          rows: np.ndarray | None = None) -> tuple[float, float, bool]:
         """[min, max] of the target over clique marginals with lower <= A_f mu <= upper.
 
-        Returns ``(low, high, failed)``; ``failed`` marks an empty box, for which the
-        trivial range of the target is returned (as BOX does).
+        ``total=None`` drops the total-mass constraint (count form, unknown n).
+        ``rows`` restricts the box to those released rows (``lower``/``upper`` are then
+        given for those rows only). Returns ``(low, high, failed)``; ``failed`` marks
+        an empty box, for which the trivial range of the target is returned (as BOX
+        does; in count form that range is [0, inf) for a nonnegative target).
         """
-        A_ub = sp.vstack([self.A_f, -self.A_f], format="csr")
+        A_rows = self.A_f if rows is None else self.A_f[np.asarray(rows, dtype=np.int64)]
+        A_ub = sp.vstack([A_rows, -A_rows], format="csr")
         b_ub = np.r_[np.asarray(upper, dtype=np.float64), -np.asarray(lower, dtype=np.float64)]
-        A_eq = sp.vstack([self.M, sp.csr_matrix(self.e_root)], format="csr")
-        b_eq = np.r_[np.zeros(self.num_consistency), 1.0]
+        if total is None:
+            A_eq = self.M.tocsr() if self.num_consistency else None
+            b_eq = np.zeros(self.num_consistency) if self.num_consistency else None
+        else:
+            A_eq = sp.vstack([self.M, sp.csr_matrix(self.e_root)], format="csr")
+            b_eq = np.r_[np.zeros(self.num_consistency), float(total)]
         lo = _linprog(self.c_f, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
         up = _linprog(-self.c_f, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
         if lo.status == 2 or up.status == 2:
+            if total is None:  # count form: the only data-free range of a count
+                return 0.0 if self.target_table.min() >= 0 else -np.inf, np.inf, True
             return float(self.target_table.min()), float(self.target_table.max()), True
-        if not lo.success or not up.success:
+        high = np.inf if (total is None and up.status == 3) else None  # unbounded counts
+        if not lo.success or (high is None and not up.success):
             raise RuntimeError(f"Factored box LP failed: {lo.message} / {up.message}")
-        return float(lo.fun), float(-up.fun), False
+        return float(lo.fun), float(-up.fun) if high is None else high, False
 
 @dataclass(frozen=True)
 class FactoredDirectionResult:
@@ -411,8 +423,16 @@ def factored_noise_aware_directions(
     selection: str = "reference_optimal",
     allow_inaccurate: bool = False,
     radius_model: str = "socp",
+    fold_rows: np.ndarray | None = None,
+    row_scales: np.ndarray | None = None,
 ) -> FactoredDirectionResult:
     """FACE (``reference_optimal``) or REF (``reference_radius``) selection on clique tables.
+
+    Count form (unknown n): with ``fold_rows`` (the rows of one released scope S),
+    the offset is certified as part of the direction, lambda + nu e_S (valid because
+    e_S^T A x = n for every histogram x), so the noise radius is computed on that
+    folded vector. ``row_scales`` gives per-row noise multipliers (Gaussian only):
+    the radius uses scale_priv * row_scales * (folded) direction.
 
     The SOCP of ``noise_aware.find_noise_aware_dual_directions`` with every
     per-state constraint replaced by its junction-tree form:
@@ -453,6 +473,12 @@ def factored_noise_aware_directions(
     gamma = float(np.log(2 / alpha_p))
     z_gauss = float(norm.isf(alpha_p / 2))
     AT, MT = model.A_f.T.tocsr(), model.M.T.tocsr()
+    if row_scales is not None and noise != "gaussian":
+        raise ValueError("row_scales is supported for Gaussian noise only.")
+    e_fold = None
+    if fold_rows is not None:
+        e_fold = np.zeros(k)
+        e_fold[np.asarray(fold_rows, dtype=np.int64)] = 1.0
 
     def solve_endpoint(upper: bool):
         v, offset = cp.Variable(k), cp.Variable()
@@ -468,9 +494,12 @@ def factored_noise_aware_directions(
         else:
             constraints += [g <= g_max * model.e_root, g >= g_min * model.e_root]
             slack = g + offset * model.e_root - model.c_f
+        nv = v if fold_rows is None else v + offset * e_fold
+        if row_scales is not None:
+            nv = cp.multiply(row_scales, nv)
         if radius_model == "l1":
             a, w = cp.Variable(nonneg=True), cp.Variable(k, nonneg=True)
-            constraints += [v <= w, -v <= w, v <= a, -v <= a]
+            constraints += [nv <= w, -nv <= w, nv <= a, -nv <= a]
             if noise == "laplace":
                 radius = h * (g_max - g_min) + scale_priv * (
                     2 * gamma * a + 2 * np.sqrt(gamma) * cp.sum(w))
@@ -478,11 +507,11 @@ def factored_noise_aware_directions(
                 radius = h * (g_max - g_min) + scale_priv * z_gauss * cp.sum(w)
         elif noise == "laplace":
             a = cp.Variable(nonneg=True)
-            constraints += [v <= a, -v <= a,
-                            cp.SOC(t, cp.hstack((gamma * a, 2 * np.sqrt(gamma) * v)))]
+            constraints += [nv <= a, -nv <= a,
+                            cp.SOC(t, cp.hstack((gamma * a, 2 * np.sqrt(gamma) * nv)))]
             radius = h * (g_max - g_min) + scale_priv * (gamma * a + t)
         else:
-            constraints += [cp.SOC(t, v)]
+            constraints += [cp.SOC(t, nv)]
             radius = h * (g_max - g_min) + scale_priv * z_gauss * t
         value = b_ref @ v + offset
         if selection == "reference_optimal" and model.point_identified:

@@ -71,3 +71,6 @@ venv.bak/
 manuscript/
 .references/
 data/raw/hd-datasets/
+
+# Superseded results kept only as a record of earlier decisions
+results/archive/
