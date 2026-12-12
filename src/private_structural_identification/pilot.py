@@ -136,3 +136,39 @@ def pilot_certificate(
     return factored_intersected_endpoints(model, pairs, certification_release,
                                           certification_size, certification_scale,
                                           budget=budget, bound=bound, noise=noise)
+
+
+def half_budget(budget: JointSamplingPrivacyBudget | None) -> JointSamplingPrivacyBudget:
+    budget = budget or JointSamplingPrivacyBudget.equal_split(0.05)
+    return JointSamplingPrivacyBudget(total_alpha=budget.total_alpha / 2,
+                                      alpha_samp=budget.alpha_samp / 2,
+                                      alpha_priv=budget.alpha_priv / 2)
+
+
+def combined_certificate(
+    model: FactoredWorkload,
+    directions: Sequence[DualDirectionPair],
+    certification_release: np.ndarray,
+    certification_size: int,
+    certification_scale: float,
+    budget: JointSamplingPrivacyBudget | None = None,
+    noise: NoiseDistribution = "laplace",
+    bound: DirectionalBound = "one_sided_exact",
+) -> tuple[float, float]:
+    """Intersection of a directional certificate and LOCAL-BOX-CP, each at half the budget.
+
+    The directional part certifies ``directions`` jointly (alpha / (2K) each); the box
+    part is ``FactoredWorkload.local_box_interval`` at alpha / 2. Each contains the
+    identified interval with probability at least 1 - alpha / 2, so their
+    intersection does with probability at least 1 - alpha. An empty local box
+    contributes no constraint. Raw endpoints are returned (clip to the target range).
+    """
+    half = half_budget(budget)
+    low, high = factored_intersected_endpoints(model, directions, certification_release,
+                                               certification_size, certification_scale,
+                                               budget=half, bound=bound, noise=noise)
+    box_low, box_high, failed = model.local_box_interval(
+        certification_release, certification_size, certification_scale, budget=half, noise=noise)
+    if not failed:
+        low, high = max(low, box_low), min(high, box_high)
+    return low, high

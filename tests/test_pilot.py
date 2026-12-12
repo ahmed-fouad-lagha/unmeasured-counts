@@ -79,3 +79,26 @@ def test_pilot_certificate_covers(instance):
         low, high = pilot_certificate(model, pilot_release, cert_release, s_pilot, n_cert, s_cert)
         misses += not (low <= lo + 1e-8 and high >= up - 1e-8)
     assert misses <= 6  # nominal 5% of 40 is 2; allow binomial slack
+
+
+def test_combined_certificate_covers_and_is_inside_both_parts(instance):
+    from private_structural_identification.factored import (
+        factored_intersected_endpoints,
+        factored_noise_aware_directions,
+    )
+    from private_structural_identification.pilot import combined_certificate, half_budget
+
+    model, p = instance
+    n, scale = 4000, 0.004
+    mu = model.clique_marginals_of_joint(p)
+    pair = factored_noise_aware_directions(model, n, scale, mu).dual_pair
+    id_low, id_up = model.identified_interval(model.workload(mu))
+    rng = np.random.default_rng(3)
+    for _ in range(30):
+        counts = rng.multinomial(n, p) / n
+        release = model.workload(model.clique_marginals_of_joint(counts)) + rng.laplace(0, scale, model.k)
+        low, high = combined_certificate(model, [pair], release, n, scale)
+        d_low, d_high = factored_intersected_endpoints(model, [pair], release, n, scale,
+                                                       budget=half_budget(None))
+        assert d_low - 1e-12 <= low and high <= d_high + 1e-12
+        assert low <= id_low + 1e-9 and high >= id_up - 1e-9

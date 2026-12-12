@@ -17,6 +17,9 @@ Methods
   on the full single release.
 - DATA-FREE: FACE-JOINT candidates from the uniform and ``--data-free-refs``
   Dirichlet product references, certified jointly on the full single release.
+- PILOT+LOCAL, PILOT+DF+LOCAL: the pilot directions (alone, or jointly with the
+  DATA-FREE candidates) at alpha/2, intersected with LOCAL-BOX-CP at alpha/2, all on
+  the certification release (``pilot.combined_certificate``).
 - BOX-CP, LOCAL-BOX-CP, CELL-CP (released cells only) on the single release.
 
 Directions are learned once per pilot (``--pilots``); each pilot is followed by
@@ -61,6 +64,7 @@ from private_structural_identification.factored import (
 )
 from private_structural_identification.gaussian import GaussianPrivacyAccounting
 from private_structural_identification.pilot import (
+    combined_certificate,
     measurement_stddev,
     pilot_split,
     reference_from_release,
@@ -72,7 +76,8 @@ from study_tools import CONTAINMENT_TOLERANCE, source_commit
 ROOT = Path(__file__).resolve().parents[1]
 PILOT_FRACTION = 0.1
 PUBLIC_SIZE = 1000
-METHODS = ("PILOT", "PUBLIC", "DATA-FREE", "BOX-CP", "LOCAL-BOX-CP", "CELL-CP")
+METHODS = ("PILOT", "PILOT+LOCAL", "PILOT+DF+LOCAL", "PUBLIC", "DATA-FREE", "BOX-CP",
+           "LOCAL-BOX-CP", "CELL-CP")
 
 
 def noise_scale(noise: str, num_scopes: int, n: int, epsilon: float) -> float:
@@ -168,6 +173,13 @@ def evaluate(task: dict) -> dict:
                     ("DATA-FREE", data_free, full_release, n, s_full)):
                 low, high = factored_intersected_endpoints(model, pairs, release, size, scale,
                                                            noise=noise)
+                row[f"{method}:lower"], row[f"{method}:upper"] = max(low, c_min), min(high, c_max)
+            # Combined: the pilot directions (alone, or with the data-free candidates)
+            # at alpha/2, intersected with LOCAL-BOX-CP at alpha/2, on the certification release.
+            for method, pairs in (("PILOT+LOCAL", pilot_pairs),
+                                  ("PILOT+DF+LOCAL", pilot_pairs + list(data_free))):
+                low, high = combined_certificate(model, pairs, cert_release, n_cert, s_cert,
+                                                 noise=noise)
                 row[f"{method}:lower"], row[f"{method}:upper"] = max(low, c_min), min(high, c_max)
             # BOX-CP: Bonferroni over every released cell, LP over the kept scopes.
             lower, upper = _box_over_all_cells(full_release, n, s_full, total_cells, noise)

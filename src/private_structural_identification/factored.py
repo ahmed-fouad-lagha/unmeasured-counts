@@ -348,6 +348,32 @@ class FactoredWorkload:
         return (interval, lo.x, up.x) if return_solutions else interval
 
 
+    def local_rows(self, variables: Sequence[int]) -> np.ndarray:
+        """Release rows of the scopes contained in ``variables``."""
+        inside = set(variables)
+        rows = []
+        for scope, start in zip(self.scopes, self.row_offsets):
+            if set(scope) <= inside:
+                size = int(np.prod([self.cardinalities[v] for v in scope]))
+                rows.extend(range(start, start + size))
+        return np.asarray(rows, dtype=np.int64)
+
+    def local_box_interval(self, noisy_workload: np.ndarray, sample_size: int,
+                           privacy_scale: float, budget: JointSamplingPrivacyBudget | None = None,
+                           noise: NoiseDistribution = "laplace") -> tuple[float, float, bool]:
+        """LOCAL-BOX-CP on clique tables: a Clopper-Pearson box on the cells of the scopes
+        inside the target's variables (Bonferroni over those cells only), optimized
+        over clique marginals constrained on those cells alone."""
+        from private_structural_identification.sampling import box_bounds
+
+        rows = self.local_rows(self.target_scope)
+        lower, upper = np.full(self.k, -1.0), np.full(self.k, 2.0)
+        if rows.size:
+            lower[rows], upper[rows] = box_bounds(
+                np.asarray(noisy_workload, dtype=np.float64)[rows], sample_size, privacy_scale,
+                budget=budget, sampling_bound="clopper_pearson", noise=noise)
+        return self.interval_over_box(lower, upper)
+
     def interval_over_box(self, lower: np.ndarray, upper: np.ndarray) -> tuple[float, float, bool]:
         """[min, max] of the target over clique marginals with lower <= A_f mu <= upper.
 
@@ -475,13 +501,26 @@ def factored_noise_aware_directions(
             constraints.append(slack >= 0 if upper else slack <= 0)
             objective = radius + (value if upper else -value)
         problem = cp.Problem(cp.Minimize(objective), constraints)
-        if radius_model == "l1":
-            problem.solve(solver="HIGHS")
-        else:
-            problem.solve(solver="CLARABEL", tol_gap_abs=1e-8, tol_gap_rel=1e-8,
-                          tol_feas=1e-8, max_iter=300)
         accepted = (cp.OPTIMAL, cp.OPTIMAL_INACCURATE) if allow_inaccurate else (cp.OPTIMAL,)
-        if problem.status not in accepted or v.value is None:
+        if radius_model == "l1":
+            attempts = [{"solver": "HIGHS"}]
+        else:
+            attempts = [{"solver": "CLARABEL", "tol_gap_abs": 1e-8, "tol_gap_rel": 1e-8,
+                         "tol_feas": 1e-8, "max_iter": 300}]
+            if allow_inaccurate:
+                # Fallbacks change only which direction is found; every returned
+                # direction is repaired to exact dual feasibility below.
+                attempts += [{"solver": "CLARABEL", "tol_gap_abs": 1e-6, "tol_gap_rel": 1e-6,
+                              "tol_feas": 1e-6, "max_iter": 500},
+                             {"solver": "SCS", "eps": 1e-7, "max_iters": 200_000}]
+        for options in attempts:
+            try:
+                problem.solve(**options)
+            except cp.error.SolverError:
+                continue
+            if problem.status in accepted and v.value is not None:
+                break
+        else:
             raise RuntimeError(f"Factored SOCP failed: {problem.status}.")
         vector = np.asarray(v.value, dtype=float).ravel()
         if not np.isfinite(vector).all():
@@ -502,7 +541,11 @@ def factored_noise_aware_directions(
     ref_up, ref_low = float(lam @ b_ref + nu), float(mu @ b_ref + eta)
     if ref_up < id_up - check_tol or ref_low > id_low + check_tol:
         raise RuntimeError("Repaired directions disagree with the reference identification LPs.")
-    if selection == "reference_optimal" and max(ref_up - id_up, id_low - ref_low) > 1e-8 * target_scale + check_tol:
+    face_gap = max(ref_up - id_up, id_low - ref_low)
+    # An inaccurate solve can land off the optimal face: still a valid certificate,
+    # only a less tight one. Refuse it only in strict mode.
+    if (selection == "reference_optimal" and face_gap > 1e-8 * target_scale + check_tol
+            and not allow_inaccurate):
         raise RuntimeError("Repaired directions leave the reference-optimal face tolerance.")
     residual_up = model.c_f - model.A_f.T @ lam - nu * model.e_root
     residual_low = model.c_f - model.A_f.T @ mu - eta * model.e_root
