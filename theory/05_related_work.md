@@ -27,6 +27,22 @@ From a noisy DP release $y = Ax + \sigma Z$ of marginal counts (with $\sigma$ kn
 | Optimality | none, as far as we read | lower bound $z_\alpha s \kappa^*$; the oracle attains it; fission is within $\sqrt{1+\tau^{-2}}$ |
 | Mechanism | a fixed estimator | real MST: adaptive selection, compression, unknown $n$ |
 
+**Confirmed by reading Sections 3–4 (2026-12-16).**
+- **Validity (Theorem 4.2):** asymptotic and uniform over $P \in P_0$. It needs i.i.d. data (Assumption 4.2(i)), an asymptotically linear $\hat\beta$, $p^2/n \to 0$ up to logs, and a tuning sequence $\lambda_n \to 0$ that bounds the nuisance term $\sqrt n\langle A^\dagger s, A^\dagger\beta\rangle$ (eq. 26). Section 5 discusses how to choose it.
+- **Critical value (Section 4.3):** an exchangeable bootstrap of the data (Assumption 4.5), with one LP per replicate.
+- **Statistic:** $\ell_1$-weighted, chosen so the problem stays an LP and for the coupling arguments (pp. 14–15), not for power or width. No efficiency or optimality result appears in Sections 3–4. Power is studied only in simulations (Section 4.4.1).
+- **Confidence set for a target:** obtained by inverting the test in $\gamma$ (Example 2.1, eq. 3). It therefore covers each point of the identified set, not the set jointly.
+- **Adapting it to DP:** the Gaussian law that their bootstrap approximates (Theorem 4.1) is known exactly under the Gaussian mechanism, so the bootstrap can be replaced by exact draws. The $\lambda_n$ step still makes validity asymptotic.
+
+**A consequence for our own method.** Covering the true value (one point of the identified set) is a weaker requirement than covering the whole interval.
+- In econometrics the standard target is the point (Imbens & Manski 2004; Stoye 2009). When the identified interval is wide relative to the noise, each endpoint can use $z_\alpha$ instead of $z_{\alpha/2}$.
+- Our certificates cover the set, at $\alpha/2$ per endpoint. In the NAPSU-MQ comparison we scored coverage of the true count, and our methods were at 0.995–0.999, above 0.95: the gap is this conservativeness.
+- **Decision to take:** offer both guarantees (set and point), or state why set coverage is the right target. A point version would be narrower, and fairer when compared with NAPSU-MQ.
+- **Lower bound, checked (theory/01, Theorem 1 and lines 106–107):** it is stated for one valid upper bound at level $\alpha$, with no notion of set or point coverage.
+  - *Set coverage* certifies each endpoint at $\alpha/2$, so the cost relative to the bound is $z_{\alpha/2}/z_\alpha = 1.19$.
+  - *Point coverage* uniform over where the truth lies must still cover $U$ when the truth equals $U$. So the same $z_\alpha$ bound applies, and an Imbens–Manski-type certificate (each endpoint at $\alpha$ when the interval is long) would attain it, with ratio 1.
+  - This should be written as a corollary to Theorem 1, including the short-interval case, where Stoye's adjustment is needed.
+
 **Risks.**
 - A reviewer may say: "With known Gaussian noise, an LP confidence interval is easy." Our answer has to be the optimality pair (the lower bound, and fission attaining it) and the validity under a real mechanism, not the certificate itself.
 - `lpinfer` accepts a user-supplied list of replicates of $\hat\beta$ (vignette, lines 387–411). Feeding it Gaussian replicates of the release gives a ready-made baseline: FSST with a parametric bootstrap. We should run it rather than argue about it. It needs R, which is not installed.
