@@ -20,7 +20,10 @@ Inference is the package's plain MCMC (4 chains, 800 warm-up, 2000 draws): its L
 approximation does not converge on nltcs. R-hat and bulk ESS of the model parameters
 are recorded per release.
 
-Input .npz: records (n x d int), scopes, cells (object arrays), rho, delta, num_datasets.
+Input .npz: records (n x d int), scopes, cells (object arrays), rho, delta, num_datasets,
+and optionally include_targets: if true, every target scope not already covered by the
+selected tree is added to the measured queries (the measurement still costs rho / 3, so
+each query gets more noise). This separates misspecification from missing measurements.
 Usage: .venv-napsu/bin/python theory/napsu_intervals.py IN.npz OUT.csv FIRST_SEED NUM_SEEDS
 Releases already in OUT.csv are skipped, so an interrupted run resumes.
 """
@@ -58,7 +61,7 @@ def diagnostics(posterior: np.ndarray, chains: int = 4) -> tuple[float, float]:
     return float(az.rhat(data)["lambdas"].max()), float(az.ess(data)["lambdas"].min())
 
 
-def one_release(frame, records, scopes, cells, rho, delta, num_datasets, seed):
+def one_release(frame, records, scopes, cells, rho, delta, num_datasets, seed, include_targets=False):
     import d3p.random
     import jax
     from twinify.mst import MST_selection
@@ -74,6 +77,14 @@ def one_release(frame, records, scopes, cells, rho, delta, num_datasets, seed):
     domain = Domain(names, [int(records[:, i].max()) + 1 for i in range(len(names))])
     queries = MST_selection(Dataset(pd.DataFrame(records, columns=names), domain),
                             selection_epsilon(rho, delta), delta)
+    queries = [tuple(q) for q in queries]
+    if include_targets:  # measure each target's own marginal too, within the same rho / 3
+        covered = [set(q) for q in queries]
+        for scope in scopes:
+            names_s = {names[a] for a in scope}
+            if not any(names_s <= c for c in covered):
+                queries.append(tuple(names[a] for a in scope))
+                covered.append(names_s)
     eps_m = measurement_epsilon(rho, delta, len(queries))
     fit_rng, gen_rng = d3p.random.split(d3p.random.PRNGKey(seed), 2)
     model = NapsuMQModel(column_feature_set=[], use_laplace_approximation=False)
@@ -111,8 +122,9 @@ def main():
     for seed in range(first, first + count):
         if seed in done:
             continue
+        include = bool(data["include_targets"]) if "include_targets" in data else False
         rows = one_release(frame, records, data["scopes"], data["cells"], float(data["rho"]),
-                           float(data["delta"]), int(data["num_datasets"]), seed)
+                           float(data["delta"]), int(data["num_datasets"]), seed, include)
         pd.DataFrame(rows).to_csv(out, mode="a", header=not out.exists(), index=False)
         print(f"done seed {seed} ({rows[0]['total_seconds']:.0f}s, rhat {rows[0]['rhat_max']:.3f})",
               flush=True)

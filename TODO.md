@@ -12,6 +12,11 @@ Laptop rules: one heavy job at a time, at most 6 workers, every job under
   - Our certificates (same targets, 300 MST releases): coverage of the true count 0.995 to 0.999.
 
 ## Next (in order)
+0. From theory/05_related_work.md (2026-12-16):
+   - Dobra-Fienberg closed-form unit test (noise-free tree release, full-table cells).
+   - Read Fang et al. Sections 3-4 in full; confirm the comparison table.
+   - FSST baseline via lpinfer with Gaussian replicates (needs R: ask the user before installing).
+   - Before any batch: time one release with visible progress, estimate the total, tell the user.
 1. NAPSU-MQ with each target's own marginal added to its queries, same budget: are the misses only
    from missing measurements?
 2. Check that Rubin's rules with u = p(1 - p)/n match the NAPSU-MQ paper's interval construction.
