@@ -97,3 +97,30 @@ Weak duality bounds $U$ from above and $L$ from below. A lower bound on $\Delta$
 4. **Paper framing.**
    - Present set coverage as the conservative guarantee, and point coverage as the default for analysts.
    - Compare NAPSU-MQ against point coverage, where its claim lives.
+
+## 5. Empirical check on nltcs (2026-12-16)
+
+Script `theory/check_primal_width.py`; results in `results/primal_width_nltcs_eps1/`. Setting: 30 MST releases at $\varepsilon=1$, the 10 targets of the coverage study, oracle choices throughout (an upper limit on what a data-driven choice reaches).
+
+**Pass rate of the check in Lemma 6.**
+
+| Primal map | Pass rate | Notes |
+|---|---|---|
+| one optimal vertex | 0.607 | 2-way targets nearly always pass. 3-way targets often fail: a vertex has a few small entries. |
+| average of 5 optimal vertices | 0.633 | Helps some targets and hurts others, because averaging shrinks entries present in only one vertex. |
+
+- **Exactness:** the primal map reproduced $b$ to within $7\times10^{-11}$ in every case.
+- **Total width** ($\Delta + 2c\bar\sigma$), point vs set coverage:
+  - median −0.3%, best −1.3%;
+  - worst +2.3%, on the measured target, where $\Delta = 0$ and $\gamma$ is spent for nothing.
+- **Why so small:** the median $\Delta/\bar\sigma$ is about 80, so the noise term is a small part of the interval.
+- **Best case with $\Delta$ known**, as a function of $\Delta/\bar\sigma$:
+
+  | $\Delta/\bar\sigma$ | 0.5 | 1 | 2 | 5 | 20 | 80 |
+  |---|---|---|---|---|---|---|
+  | width saved | 8.6% | 11.3% | 10.6% | 7.1% | 2.6% | 0.8% |
+
+**Decision.**
+- Keep Proposition 6, Theorem 4 and Corollary 4 as theory. They close the gap to the lower bound from 19.2% to 3.1%, and they state clearly which coverage notion we certify.
+- Do not implement point coverage now.
+- Revisit if the timing run finds regimes with $\Delta/\bar\sigma$ around 1–5 (small $n$, low $\varepsilon$). That is where the gain is largest, but also where $\Delta_{lo}$ is hardest to certify.
