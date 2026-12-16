@@ -60,13 +60,14 @@ def _solve(problem: cp.Problem) -> None:
     raise RuntimeError(f"Direction QP failed: {problem.status}")
 
 
-def shortest_optimal_direction(model: CountLP, b_ref: np.ndarray,
-                               scales: np.ndarray | float = 1.0) -> Directions:
+def shortest_optimal_direction(model: CountLP, b_ref: np.ndarray, scales: np.ndarray | float = 1.0,
+                               interval: tuple[float, float] | None = None) -> Directions:
     """Minimum-norm optimal duals at the reference marginals ``b_ref`` (which must be
-    the marginals of some histogram). ``scales`` weights the norm per row (noise sd)."""
+    the marginals of some histogram). ``scales`` weights the norm per row (noise sd);
+    ``interval`` is [L(b_ref), U(b_ref)] if already computed."""
     b_ref = np.asarray(b_ref, dtype=np.float64)
     s = np.broadcast_to(np.asarray(scales, dtype=np.float64), (model.k,))
-    low_ref, up_ref = model.identified_interval(b_ref)
+    low_ref, up_ref = model.identified_interval(b_ref) if interval is None else interval
     directions = []
     for upper, value in ((True, up_ref), (False, low_ref)):
         w, delta = cp.Variable(model.k), cp.Variable(model.M.shape[0])

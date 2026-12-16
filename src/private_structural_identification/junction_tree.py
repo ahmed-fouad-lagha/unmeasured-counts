@@ -31,14 +31,16 @@ Scope = tuple[int, ...]
 
 
 def solve_lp(c, **kwargs):
-    """HiGHS, retried without presolve if presolve declares the LP infeasible.
+    """HiGHS interior point (with crossover to a vertex), retried without presolve if
+    presolve declares the LP infeasible.
 
-    Presolve can misjudge feasibility when right-hand sides are tiny; the retry decides
-    on the full model.
+    Simplex stalls on these LPs: they are highly degenerate (the separator constraints
+    repeat marginals the released scopes already fix). Presolve can misjudge feasibility
+    when right-hand sides are tiny; the retry decides on the full model.
     """
-    result = linprog(c, method="highs", **kwargs)
+    result = linprog(c, method="highs-ipm", **kwargs)
     if result.status == 2:
-        result = linprog(c, method="highs", options={"presolve": False}, **kwargs)
+        result = linprog(c, method="highs-ipm", options={"presolve": False}, **kwargs)
     return result
 
 

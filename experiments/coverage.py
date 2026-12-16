@@ -73,7 +73,7 @@ def one_release(task):
         id_low, id_up = model.identified_interval(b)
         row.update(cells=model.N, id_low=id_low, id_up=id_up, truth=data.count(scope, cell))
         clock = time.perf_counter()
-        oracle = shortest_optimal_direction(model, b)
+        oracle = shortest_optimal_direction(model, b, interval=(id_low, id_up))
         row.update(kappa_up=float(np.linalg.norm(oracle.upper)),
                    kappa_low=float(np.linalg.norm(oracle.lower)))
         intervals = {"ORACLE": certify(oracle, y_all[take], sigma, ALPHA)}
