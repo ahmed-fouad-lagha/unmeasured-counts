@@ -1,0 +1,283 @@
+"""The identification LP of a count target, on a junction tree.
+
+Released marginals (scopes S_1, ..., S_m) and a target that reads one small scope
+are represented by tables on the cliques C_1, ..., C_J of a triangulation of their
+interaction graph. A vector mu of clique tables replaces the histogram x:
+
+    A mu       the released marginal cells, each read off a clique containing its scope
+    c^T mu     the target, read off a clique containing its scope
+    M mu = 0   neighbouring cliques agree on their separator
+
+The counts of any dataset are a feasible mu, and on a junction tree every feasible mu
+is the clique tables of some nonnegative histogram, so
+
+    U(b) = max {c^T mu : A mu = b, M mu = 0, mu >= 0}
+
+is the largest target value of any histogram with released marginals b (L(b) is the
+minimum). Certificates need one domain-wide computation, done exactly by max-sum
+message passing: the offset max_x (c - A^T w)(x) of a direction w (see certificates.py).
+"""
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from itertools import combinations
+
+import numpy as np
+import scipy.sparse as sp
+from scipy.optimize import linprog
+
+Scope = tuple[int, ...]
+
+
+def solve_lp(c, **kwargs):
+    """HiGHS, retried without presolve if presolve declares the LP infeasible.
+
+    Presolve can misjudge feasibility when right-hand sides are tiny; the retry decides
+    on the full model.
+    """
+    result = linprog(c, method="highs", **kwargs)
+    if result.status == 2:
+        result = linprog(c, method="highs", options={"presolve": False}, **kwargs)
+    return result
+
+
+def _min_fill_cliques(variables: Sequence[int], scopes: Sequence[Scope],
+                      cardinalities: Sequence[int]) -> list[Scope]:
+    """Maximal cliques of a min-fill triangulation (ties: clique size, then index)."""
+    neighbours: dict[int, set[int]] = {v: set() for v in variables}
+    for scope in scopes:
+        for a, b in combinations(scope, 2):
+            neighbours[a].add(b)
+            neighbours[b].add(a)
+    remaining = set(variables)
+    cliques: list[frozenset[int]] = []
+    while remaining:
+        def cost(v: int) -> tuple[int, int, int]:
+            nbrs = neighbours[v] & remaining
+            fill = sum(1 for a, b in combinations(sorted(nbrs), 2) if b not in neighbours[a])
+            size = int(np.prod([cardinalities[u] for u in nbrs | {v}], dtype=np.float64))
+            return fill, size, v
+
+        v = min(remaining, key=cost)
+        nbrs = neighbours[v] & remaining
+        for a, b in combinations(sorted(nbrs), 2):
+            neighbours[a].add(b)
+            neighbours[b].add(a)
+        cliques.append(frozenset(nbrs | {v}))
+        remaining.remove(v)
+    maximal = [c for c in cliques if not any(c < other for other in cliques)]
+    return sorted({tuple(sorted(c)) for c in maximal})
+
+
+def _projection(clique: Scope, cards: Sequence[int], sub: Scope) -> np.ndarray:
+    """For each cell of the clique table (C order), its flat index in the sub-table."""
+    shape = tuple(cards[v] for v in clique)
+    if not sub:
+        return np.zeros(int(np.prod(shape)), dtype=np.int64)
+    grid = np.indices(shape).reshape(len(clique), -1)
+    position = {v: i for i, v in enumerate(clique)}
+    return np.ravel_multi_index(tuple(grid[position[v]] for v in sub),
+                                tuple(cards[v] for v in sub))
+
+
+def prune_scopes(scopes: Sequence[Scope], target_scope: Sequence[int]) -> list[int]:
+    """Indices of the released scopes kept after repeatedly removing dangling leaves.
+
+    A variable outside the target that appears in exactly one maximal released scope S
+    is a leaf: S and every released scope inside S containing it are dropped. Dropping
+    constraints can only enlarge the identified set, so certificates for the pruned
+    release (zero weight on dropped cells) stay valid. For tree releases, any histogram
+    fitting the kept marginals extends by the conditional of the leaf given the rest of
+    S, so the identified interval does not change either.
+    """
+    target = set(target_scope)
+    kept = list(range(len(scopes)))
+    changed = True
+    while changed:
+        changed = False
+        sets = {i: set(scopes[i]) for i in kept}
+        maximal = [i for i in kept if not any(sets[i] < sets[j] for j in kept if j != i)]
+        for i in maximal:
+            for v in sorted(sets[i] - target):
+                if [j for j in maximal if v in sets[j]] == [i]:
+                    drop = {j for j in kept if v in sets[j] and sets[j] <= sets[i]}
+                    kept = [j for j in kept if j not in drop]
+                    changed = True
+                    break
+            if changed:
+                break
+    return kept
+
+
+@dataclass
+class CountLP:
+    """Junction-tree form of released marginal scopes and one count target.
+
+    ``scopes`` are the released scopes in release order; the release vector lists each
+    scope's cells in C order over the scope's own variable order. The target is
+    ``target_table[x[target_scope]]`` summed over records.
+    """
+
+    cardinalities: tuple[int, ...]
+    scopes: list[Scope]
+    target_scope: Scope
+    target_table: np.ndarray
+    cliques: list[Scope] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.cardinalities = tuple(int(q) for q in self.cardinalities)
+        self.scopes = [tuple(int(v) for v in s) for s in self.scopes]
+        self.target_scope = tuple(int(v) for v in self.target_scope)
+        self.target_table = np.asarray(self.target_table, dtype=np.float64)
+        if self.target_table.shape != tuple(self.cardinalities[v] for v in self.target_scope):
+            raise ValueError("target_table must have the target scope's cardinalities as shape.")
+        for scope in [*self.scopes, self.target_scope]:
+            if not scope or len(set(scope)) != len(scope) or any(
+                    not 0 <= v < len(self.cardinalities) for v in scope):
+                raise ValueError(f"Invalid scope {scope}.")
+        all_scopes = [*self.scopes, self.target_scope]
+        variables = sorted({v for s in all_scopes for v in s})
+        self.cliques = _min_fill_cliques(variables, all_scopes, self.cardinalities)
+        self._build_tree()
+        self._build_matrices()
+
+    # -- structure ---------------------------------------------------------------------
+    def _build_tree(self) -> None:
+        """Maximum-weight spanning tree on separator sizes, rooted at clique 0 (Prim)."""
+        J = len(self.cliques)
+        sets = [set(c) for c in self.cliques]
+        parent, order = [-1] * J, [0]
+        best = {j: (len(sets[0] & sets[j]), 0) for j in range(1, J)}
+        while best:
+            j = max(best, key=lambda i: (best[i][0], -i))
+            parent[j] = best.pop(j)[1]
+            order.append(j)
+            for i in best:
+                if len(sets[i] & sets[j]) > best[i][0]:
+                    best[i] = (len(sets[i] & sets[j]), j)
+        self.parent, self.order = parent, order
+        for v in {v for c in self.cliques for v in c}:
+            roots = [j for j in range(J) if v in sets[j]
+                     and (parent[j] == -1 or v not in sets[parent[j]])]
+            if len(roots) != 1:
+                raise RuntimeError("Clique tree violates the running-intersection property.")
+
+    def separator(self, j: int) -> Scope:
+        return tuple(sorted(set(self.cliques[j]) & set(self.cliques[self.parent[j]])))
+
+    def _clique_size(self, j: int) -> int:
+        return int(np.prod([self.cardinalities[v] for v in self.cliques[j]]))
+
+    def _containing_clique(self, scope: Scope) -> int:
+        candidates = [j for j, c in enumerate(self.cliques) if set(scope) <= set(c)]
+        return min(candidates, key=lambda j: (self._clique_size(j), j))
+
+    def _build_matrices(self) -> None:
+        cards = self.cardinalities
+        sizes = [self._clique_size(j) for j in range(len(self.cliques))]
+        self.offsets = np.r_[0, np.cumsum(sizes)].astype(np.int64)
+        self.N = int(self.offsets[-1])
+        rows, cols, start, self.scope_starts = [], [], 0, []
+        for scope in self.scopes:
+            j = self._containing_clique(scope)
+            rows.append(start + _projection(self.cliques[j], cards, scope))
+            cols.append(self.offsets[j] + np.arange(sizes[j]))
+            self.scope_starts.append(start)
+            start += int(np.prod([cards[v] for v in scope]))
+        self.scope_starts.append(start)
+        self.k = start
+        self.A = sp.csr_matrix((np.ones(sum(r.size for r in rows)),
+                                (np.concatenate(rows), np.concatenate(cols))), shape=(self.k, self.N))
+        j = self._containing_clique(self.target_scope)
+        self.c = np.zeros(self.N)
+        proj = _projection(self.cliques[j], cards, self.target_scope)
+        self.c[self.offsets[j]:self.offsets[j + 1]] = self.target_table.ravel()[proj]
+        m_rows, m_cols, m_vals, start = [], [], [], 0
+        for child in self.order[1:]:
+            sep = self.separator(child)
+            for clique, sign in ((child, 1.0), (self.parent[child], -1.0)):
+                proj = _projection(self.cliques[clique], cards, sep)
+                m_rows.append(start + proj)
+                m_cols.append(self.offsets[clique] + np.arange(proj.size))
+                m_vals.append(np.full(proj.size, sign))
+            start += int(np.prod([cards[v] for v in sep]))
+        self.M = (sp.csr_matrix((np.concatenate(m_vals), (np.concatenate(m_rows), np.concatenate(m_cols))),
+                                shape=(start, self.N)) if start else sp.csr_matrix((0, self.N)))
+
+    def scope_rows(self, i: int) -> np.ndarray:
+        """Release rows of the i-th released scope."""
+        return np.arange(self.scope_starts[i], self.scope_starts[i + 1])
+
+    def fold_rows(self) -> np.ndarray:
+        """Rows of the smallest released scope. Each histogram cell falls in exactly one
+        of them, so the indicator e of these rows satisfies (A^T e)(x) = 1 for every x."""
+        i = min(range(len(self.scopes)), key=lambda s: (self.scope_starts[s + 1] - self.scope_starts[s], s))
+        return self.scope_rows(i)
+
+    # -- message passing -----------------------------------------------------------------
+    def max_over_domain(self, vector: np.ndarray) -> float:
+        """max_x sum_j vector_j[x_{C_j}], by max-sum message passing (exact on the tree)."""
+        cards = self.cardinalities
+        tables = [np.asarray(vector[self.offsets[j]:self.offsets[j + 1]], dtype=np.float64)
+                  .reshape(tuple(cards[v] for v in c)).copy() for j, c in enumerate(self.cliques)]
+        for child in reversed(self.order[1:]):
+            parent, sep = self.parent[child], set(self.separator(child))
+            clique = self.cliques[child]
+            message = tables[child].max(axis=tuple(i for i, v in enumerate(clique) if v not in sep))
+            shape = tuple(cards[v] if v in sep else 1 for v in self.cliques[parent])
+            tables[parent] = tables[parent] + message.reshape(shape)
+        return float(tables[0].max())
+
+    # -- data ----------------------------------------------------------------------------
+    def clique_counts(self, records: np.ndarray) -> np.ndarray:
+        """Clique tables of the counts of integer records (rows are individuals)."""
+        records = np.asarray(records, dtype=np.int64)
+        parts = []
+        for clique in self.cliques:
+            shape = tuple(self.cardinalities[v] for v in clique)
+            index = np.ravel_multi_index(tuple(records[:, v] for v in clique), shape)
+            parts.append(np.bincount(index, minlength=int(np.prod(shape))).astype(np.float64))
+        return np.concatenate(parts)
+
+    def clique_tables_of_joint(self, joint: np.ndarray) -> np.ndarray:
+        """Clique tables of a full table over all variables (C order)."""
+        joint = np.asarray(joint, dtype=np.float64).reshape(self.cardinalities)
+        return np.concatenate([joint.sum(axis=tuple(v for v in range(joint.ndim) if v not in c)).ravel()
+                               for c in self.cliques])
+
+    def uniform_tables(self) -> np.ndarray:
+        """Clique tables of the uniform distribution (a data-free reference)."""
+        return np.concatenate([np.full(self._clique_size(j), 1.0 / self._clique_size(j))
+                               for j in range(len(self.cliques))])
+
+    # -- identification ----------------------------------------------------------------
+    def _equalities(self, b: np.ndarray):
+        A_eq = sp.vstack([self.A, self.M], format="csr")
+        return A_eq, np.r_[np.asarray(b, dtype=np.float64), np.zeros(self.M.shape[0])]
+
+    def identified_interval(self, b: np.ndarray) -> tuple[float, float]:
+        """[L(b), U(b)]: the range of the target over histograms with released marginals b."""
+        A_eq, b_eq = self._equalities(b)
+        lo = solve_lp(self.c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
+        up = solve_lp(-self.c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
+        if not (lo.success and up.success):
+            raise RuntimeError(f"Identification LP failed: {lo.message} / {up.message}")
+        return float(lo.fun), float(-up.fun)
+
+    def interval_over_box(self, lower: np.ndarray, upper: np.ndarray,
+                          rows: np.ndarray | None = None) -> tuple[float, float]:
+        """Range of the target over histograms whose released cells (all, or ``rows``) lie
+        in [lower, upper]. An empty box gives [0, inf); an unbounded maximum gives inf."""
+        A_rows = self.A if rows is None else self.A[np.asarray(rows, dtype=np.int64)]
+        A_ub = sp.vstack([A_rows, -A_rows], format="csr")
+        b_ub = np.r_[np.asarray(upper, dtype=np.float64), -np.asarray(lower, dtype=np.float64)]
+        A_eq = self.M if self.M.shape[0] else None
+        b_eq = np.zeros(self.M.shape[0]) if self.M.shape[0] else None
+        lo = solve_lp(self.c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
+        up = solve_lp(-self.c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
+        if lo.status == 2 or up.status == 2:
+            return 0.0, np.inf
+        if not lo.success or up.status not in (0, 3):
+            raise RuntimeError(f"Box LP failed: {lo.message} / {up.message}")
+        return float(lo.fun), (np.inf if up.status == 3 else float(-up.fun))

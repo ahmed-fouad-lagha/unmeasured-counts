@@ -1,0 +1,90 @@
+"""The identification LP: release layout, and an independent closed form.
+
+Dobra and Fienberg (PNAS 2000; Stat. J. UN ECE 2001, Theorem 1): when the released
+marginals are the minimal sufficient statistics of a decomposable model, the sharp bounds
+on a full-table cell are min over released marginals of the cell's margin (upper) and
+max(0, sum of clique margins - sum of separator margins) (lower). An MST release is a
+spanning tree of two-way marginals, which is decomposable; in a tree the separators are
+the vertices, each counted (degree - 1) times. The bounds follow from x >= 0 alone, so
+they also hold for real-valued histograms and must equal the LP.
+"""
+from __future__ import annotations
+
+import itertools
+
+import numpy as np
+import pytest
+
+from private_structural_identification.junction_tree import CountLP
+
+CARDS = (2, 3, 2, 3, 2)
+TREES = {
+    "chain": [(0, 1), (1, 2), (2, 3), (3, 4)],
+    "star": [(0, 1), (0, 2), (0, 3), (0, 4)],
+    "mixed": [(0, 1), (1, 2), (1, 3), (3, 4)],
+}
+
+
+def _table(seed, kind):
+    """'smooth' and 'sparse' Dirichlet tables, and 'concentrated' ones with 85% of the
+    counts in one cell, whose lower bound is then positive (0.85 - 0.15 * 3 > 0 for a
+    five-vertex tree), so the lower-bound half of the check is not vacuous."""
+    rng = np.random.default_rng(seed)
+    size = int(np.prod(CARDS))
+    if kind == "concentrated":
+        p = 0.15 * rng.dirichlet(np.ones(size))
+        p[rng.integers(size)] += 0.85
+    else:
+        p = rng.dirichlet(np.full(size, 0.3 if kind == "sparse" else 2.0))
+    return 1000.0 * p.reshape(CARDS)
+
+
+def _margin(t, scope):
+    return t.sum(axis=tuple(v for v in range(t.ndim) if v not in scope))
+
+
+def _closed_form(t, tree, cell):
+    degree = np.bincount(np.ravel(tree), minlength=len(CARDS))
+    edges = [_margin(t, e)[tuple(cell[v] for v in e)] for e in tree]
+    vertices = [(degree[v] - 1) * _margin(t, (v,))[cell[v]] for v in range(len(CARDS))]
+    return max(0.0, sum(edges) - sum(vertices)), min(edges)
+
+
+@pytest.mark.parametrize("tree_name", list(TREES))
+@pytest.mark.parametrize("seed,kind", [(0, "smooth"), (1, "sparse"), (2, "concentrated"),
+                                       (3, "concentrated")])
+def test_identified_interval_matches_dobra_fienberg(tree_name, seed, kind):
+    tree, t = TREES[tree_name], _table(seed, kind)
+    positive = 0
+    for cell in itertools.product(*(range(c) for c in CARDS)):
+        target = np.zeros(CARDS)
+        target[cell] = 1.0
+        model = CountLP(CARDS, tree, tuple(range(len(CARDS))), target)
+        low, high = model.identified_interval(model.A @ model.clique_tables_of_joint(t))
+        expected = _closed_form(t, tree, cell)
+        assert low == pytest.approx(expected[0], abs=1e-6), (tree_name, cell)
+        assert high == pytest.approx(expected[1], abs=1e-6), (tree_name, cell)
+        positive += expected[0] > 1e-3
+    if kind == "concentrated":
+        assert positive >= 1
+
+
+def test_release_rows_are_the_marginal_counts_in_release_order():
+    rng = np.random.default_rng(0)
+    records = np.stack([rng.integers(c, size=500) for c in CARDS], axis=1)
+    tree = TREES["mixed"]
+    model = CountLP(CARDS, tree, (0, 4), np.ones((2, 2)))
+    expected = np.concatenate([
+        np.bincount(np.ravel_multi_index((records[:, a], records[:, b]), (CARDS[a], CARDS[b])),
+                    minlength=CARDS[a] * CARDS[b]) for a, b in tree])
+    assert np.array_equal(model.A @ model.clique_counts(records), expected)
+
+
+def test_box_without_noise_is_the_identified_interval_and_empty_box_is_trivial():
+    t = _table(0, "smooth")
+    target = np.zeros((2, 2))
+    target[1, 0] = 1.0
+    model = CountLP(CARDS, TREES["chain"], (0, 4), target)
+    b = model.A @ model.clique_tables_of_joint(t)
+    assert model.interval_over_box(b, b) == pytest.approx(model.identified_interval(b), abs=1e-6)
+    assert model.interval_over_box(b + 10, b - 10) == (0.0, np.inf)
