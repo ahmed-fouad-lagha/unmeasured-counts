@@ -1,6 +1,6 @@
 # Related work and how we differ (2026-12-16)
 
-Sources: PDFs in `.references/` (git-ignored); code in `.references/code/` (read-only, not run).
+Sources: PDFs in `.references/` (git-ignored), reading notes in `literature/`; code in `.references/code/` (read-only, not run).
 
 ## Our problem in one sentence
 From a noisy DP release $y = Ax + \sigma Z$ of marginal counts (with $\sigma$ known, because the mechanism is public), give an interval that contains the whole identified interval $[\min, \max\{c^\top x : Ax = b,\ x \ge 0\}]$ of an unmeasured target with probability at least $1-\alpha$, in finite samples, and as narrow as possible.
@@ -9,7 +9,7 @@ From a noisy DP release $y = Ax + \sigma Z$ of marginal counts (with $\sigma$ kn
 
 **Papers and code.**
 - Fang, Santos, Shaikh & Torgovitsky, *Econometrica* 2023 (`ecta23_fang_santos_shaikh_torgovitsky.pdf`). Code: R package `lpinfer` (`code/conroylau_lpinfer`).
-- Cho & Russell, *JBES* 2024 (note in `notes/`).
+- Cho & Russell, *JBES* 2024 (note in `literature/`).
 
 **What they do.**
 - They test $H_0: \beta(P) = Ax$ for some $x \ge 0$, with $A$ known and $\beta$ estimated from an i.i.d. sample. This is exactly our feasibility structure.
@@ -49,7 +49,7 @@ From a noisy DP release $y = Ax + \sigma Z$ of marginal counts (with $\sigma$ kn
 
 ## 2. Bounds from exact marginals (the noise-free problem)
 
-**Paper.** Dobra & Fienberg, PNAS 2000, and the 2001 summary in `sjun01_dobra_fienberg.pdf` (Theorem 1). Related: Fienberg & Slavković; Moon 2024 (note in `notes/`).
+**Paper.** Dobra & Fienberg, PNAS 2000, and the 2001 summary in `sjun01_dobra_fienberg.pdf` (Theorem 1). Related: Fienberg & Slavković; Moon 2024 (note in `literature/`).
 
 **What they do.** For decomposable models, sharp bounds on full-table cells in closed form: the upper bound is the minimum of the relevant margins; the lower bound is the maximum of 0 and the sum of the margins minus the separators. MST's tree marginals are exactly this case.
 
