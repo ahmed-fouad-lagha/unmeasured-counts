@@ -519,7 +519,8 @@ two apart from the records alone.
 marginal in the workload makes it identified, at the price of a smaller budget per
 measured marginal; no modelling after the release can achieve this. When only synthetic records are released, our guarantees do not
 apply, and by Theorem~\ref{thm:unavoidable} no interval computed from them can be
-valid for every dataset and narrower than the identified interval.
+valid for every dataset and narrower than $\Delta_T$, the width left by everything
+the mechanism reads, with probability above $2\alpha$.
 
 \paragraph{Scope.} Proposition~\ref{prop:validity} uses that MST measures the selected
 tree with fresh noise. AIM~\cite{mckenna2022aim} certifies on measurements that also
