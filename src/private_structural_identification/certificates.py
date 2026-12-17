@@ -84,11 +84,13 @@ def shortest_optimal_direction(model: CountLP, b_ref: np.ndarray, scales: np.nda
 
 def project_to_cone(model: CountLP, f: np.ndarray) -> np.ndarray:
     """Marginals of the histogram (as clique tables) closest to f in least squares:
-    argmin ||A mu - f||^2 subject to M mu = 0, mu >= 0. Returns A mu."""
+    argmin ||A mu - f||^2 subject to M mu = 0, mu >= 0. Returns A mu, with mu made
+    exactly consistent: the solver meets M mu = 0 only to its tolerance, and directions
+    need a reference that is the marginals of a histogram."""
     mu = cp.Variable(model.N, nonneg=True)
     constraints = [model.M @ mu == 0] if model.M.shape[0] else []
     _solve(cp.Problem(cp.Minimize(cp.sum_squares(model.A @ mu - f)), constraints))
-    return model.A @ np.maximum(np.asarray(mu.value, dtype=np.float64), 0.0)
+    return model.A @ model.consistent_tables(np.asarray(mu.value, dtype=np.float64))
 
 
 def certify(directions: Directions, y: np.ndarray, sigma: np.ndarray | float,

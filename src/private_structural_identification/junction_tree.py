@@ -31,16 +31,20 @@ Scope = tuple[int, ...]
 
 
 def solve_lp(c, **kwargs):
-    """HiGHS interior point (with crossover to a vertex), retried without presolve if
-    presolve declares the LP infeasible.
+    """HiGHS interior point with crossover to a vertex. If presolve declares the LP
+    infeasible, or the solve fails numerically, retry without presolve, then by dual
+    simplex without presolve.
 
-    Simplex stalls on these LPs: they are highly degenerate (the separator constraints
-    repeat marginals the released scopes already fix). Presolve can misjudge feasibility
-    when right-hand sides are tiny; the retry decides on the full model.
+    Simplex alone stalls on these LPs, which are highly degenerate (the separator
+    constraints repeat marginals the released scopes already fix). Presolve uses
+    absolute tolerances and can reject feasible LPs whose right-hand sides are
+    non-integer and span several orders of magnitude (fission references).
     """
     result = linprog(c, method="highs-ipm", **kwargs)
-    if result.status == 2:
-        result = linprog(c, method="highs-ipm", options={"presolve": False}, **kwargs)
+    for method in ("highs-ipm", "highs-ds"):
+        if result.status not in (2, 4):
+            break
+        result = linprog(c, method=method, options={"presolve": False}, **kwargs)
     return result
 
 
@@ -247,6 +251,31 @@ class CountLP:
         joint = np.asarray(joint, dtype=np.float64).reshape(self.cardinalities)
         return np.concatenate([joint.sum(axis=tuple(v for v in range(joint.ndim) if v not in c)).ravel()
                                for c in self.cliques])
+
+    def consistent_tables(self, tables: np.ndarray) -> np.ndarray:
+        """Exactly consistent clique tables close to nonnegative, nearly consistent ones.
+
+        Top-down along the tree: the root keeps its table; each child keeps its own
+        conditional given the separator and takes the separator marginal from its
+        (already final) parent. The result is the clique marginals of a histogram with
+        the root's total; a separator cell the child gives no mass spreads uniformly."""
+        cards = self.cardinalities
+        tables = np.maximum(np.asarray(tables, dtype=np.float64), 0.0)
+        out = [tables[self.offsets[j]:self.offsets[j + 1]].reshape(tuple(cards[v] for v in c)).copy()
+               for j, c in enumerate(self.cliques)]
+        for child in self.order[1:]:
+            parent, sep = self.parent[child], self.separator(child)
+            pc, cc = self.cliques[parent], self.cliques[child]
+            from_parent = out[parent].sum(axis=tuple(i for i, v in enumerate(pc) if v not in sep))
+            in_parent = [v for v in pc if v in sep]
+            from_parent = from_parent.transpose([in_parent.index(v) for v in cc if v in sep])
+            from_parent = from_parent.reshape(tuple(cards[v] if v in sep else 1 for v in cc))
+            free = tuple(i for i, v in enumerate(cc) if v not in sep)
+            own = out[child].sum(axis=free, keepdims=True)
+            width = int(np.prod([cards[cc[i]] for i in free]))
+            conditional = np.where(own > 0, out[child] / np.where(own > 0, own, 1.0), 1.0 / width)
+            out[child] = conditional * from_parent
+        return np.concatenate([table.ravel() for table in out])
 
     def uniform_tables(self) -> np.ndarray:
         """Clique tables of the uniform distribution (a data-free reference)."""

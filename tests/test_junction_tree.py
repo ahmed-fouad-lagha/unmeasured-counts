@@ -88,3 +88,17 @@ def test_box_without_noise_is_the_identified_interval_and_empty_box_is_trivial()
     b = model.A @ model.clique_tables_of_joint(t)
     assert model.interval_over_box(b, b) == pytest.approx(model.identified_interval(b), abs=1e-6)
     assert model.interval_over_box(b + 10, b - 10) == (0.0, np.inf)
+
+
+def test_consistent_tables_repairs_small_inconsistency_and_keeps_consistent_tables():
+    rng = np.random.default_rng(3)
+    cards, scopes = (3, 2, 4, 3), [(0, 1), (1, 2), (2, 3), (0, 3)]
+    model = CountLP(cards, scopes, (0, 2), np.ones((3, 4)))
+    joint = rng.gamma(1.0, size=cards) * 100
+    exact = model.clique_tables_of_joint(joint)
+    assert np.allclose(model.consistent_tables(exact), exact, rtol=1e-12, atol=1e-9)
+    noisy = exact * (1 + 1e-4 * rng.standard_normal(exact.size))
+    fixed = model.consistent_tables(noisy)
+    assert np.abs(model.M @ fixed).max() < 1e-9 * exact.max()
+    assert fixed.min() >= 0
+    assert np.abs(fixed - exact).max() < 1e-2 * exact.max()
