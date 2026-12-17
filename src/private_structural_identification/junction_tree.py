@@ -30,28 +30,26 @@ from scipy.optimize import linprog
 Scope = tuple[int, ...]
 
 
-LP_TIME_LIMIT = 300.0  # seconds per HiGHS call; the largest LPs here solve in a few seconds
+LP_TIME_LIMIT = 300.0  # seconds per HiGHS call; the largest LPs here take under a minute
 
 
 def solve_lp(c, **kwargs):
-    """HiGHS interior point with crossover to a vertex. If presolve declares the LP
-    infeasible, or the solve fails numerically, retry without presolve, then by dual
-    simplex without presolve.
+    """HiGHS interior point with crossover to a vertex, presolve off; if that reports
+    the LP infeasible or fails numerically, once more with presolve.
 
-    Simplex alone stalls on these LPs, which are highly degenerate (the separator
-    constraints repeat marginals the released scopes already fix). Presolve uses
-    absolute tolerances and can reject feasible LPs whose right-hand sides are
-    non-integer and span several orders of magnitude (fission references).
-
-    Every call is limited to LP_TIME_LIMIT seconds; a call that reaches it returns
-    status 1, which the callers report as a failed LP.
+    Presolve uses absolute tolerances and declares feasible LPs infeasible when the
+    data span many orders of magnitude, as references from the cone projection do
+    (cells of 1e-10 next to counts of 1e5). Simplex is not used: these LPs are highly
+    degenerate (separators repeat marginals the released scopes already fix), and dual
+    simplex stalls on them (one took over 120 s where interior point needs 5 s). Each
+    call is limited to LP_TIME_LIMIT seconds; a call that reaches it returns status 1,
+    which callers report as failed.
     """
-    limit = {"time_limit": LP_TIME_LIMIT}
-    result = linprog(c, method="highs-ipm", options=limit, **kwargs)
-    for method in ("highs-ipm", "highs-ds"):
+    for presolve in (False, True):
+        result = linprog(c, method="highs-ipm",
+                         options={"presolve": presolve, "time_limit": LP_TIME_LIMIT}, **kwargs)
         if result.status not in (2, 4):
             break
-        result = linprog(c, method=method, options={"presolve": False, **limit}, **kwargs)
     return result
 
 
@@ -295,13 +293,33 @@ class CountLP:
         return A_eq, np.r_[np.asarray(b, dtype=np.float64), np.zeros(self.M.shape[0])]
 
     def identified_interval(self, b: np.ndarray) -> tuple[float, float]:
-        """[L(b), U(b)]: the range of the target over histograms with released marginals b."""
+        """[L(b), U(b)]: the range of the target over histograms with released marginals b.
+        When b = A tables for known clique tables, identified_interval_at is more robust."""
         A_eq, b_eq = self._equalities(b)
         lo = solve_lp(self.c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
         up = solve_lp(-self.c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None))
         if not (lo.success and up.success):
             raise RuntimeError(f"Identification LP failed: {lo.message} / {up.message}")
         return float(lo.fun), float(-up.fun)
+
+    def identified_interval_at(self, tables: np.ndarray) -> tuple[float, float]:
+        """[L(b), U(b)] at b = A tables, for nonnegative, consistent clique tables.
+
+        The same LP as identified_interval, shifted by the known feasible point:
+        mu = tables + d with A d = 0, M d = 0, d >= -tables. Every equality then has
+        right-hand side exactly 0, so its many redundant rows (separators and released
+        scopes repeat the same lower-order totals) agree exactly whatever the rounding
+        in b, and d = 0 is a feasible point."""
+        tables = np.asarray(tables, dtype=np.float64)
+        A_eq = sp.vstack([self.A, self.M], format="csr")
+        b_eq = np.zeros(A_eq.shape[0])
+        bounds = np.column_stack([-tables, np.full(self.N, np.inf)])
+        lo = solve_lp(self.c, A_eq=A_eq, b_eq=b_eq, bounds=bounds)
+        up = solve_lp(-self.c, A_eq=A_eq, b_eq=b_eq, bounds=bounds)
+        if not (lo.success and up.success):
+            raise RuntimeError(f"Identification LP failed: {lo.message} / {up.message}")
+        base = float(self.c @ tables)
+        return base + float(lo.fun), base - float(up.fun)
 
     def interval_over_box(self, lower: np.ndarray, upper: np.ndarray,
                           rows: np.ndarray | None = None) -> tuple[float, float]:

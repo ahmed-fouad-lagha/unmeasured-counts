@@ -29,8 +29,8 @@ def _setup(n=3000, seed=0):
     target = np.zeros((2, 2, 3))
     target[1, 0, 2] = 1.0
     model = CountLP(CARDS, TREE, TARGET_SCOPE, target)
-    b = model.A @ model.clique_counts(records)
-    return model, b
+    counts = model.clique_counts(records)
+    return model, counts, model.A @ counts
 
 
 def _on_every_cell(model, w):
@@ -45,7 +45,7 @@ def _on_every_cell(model, w):
 
 
 def test_fold_makes_any_direction_exactly_dual_feasible():
-    model, _ = _setup()
+    model, _, _ = _setup()
     rng = np.random.default_rng(1)
     for _ in range(5):
         w = rng.normal(size=model.k)
@@ -57,9 +57,9 @@ def test_shortest_optimal_direction_matches_the_full_table_problem():
     """Junction-tree answer vs the same problem written over every cell of the full table."""
     import cvxpy as cp
 
-    model, b = _setup()
+    model, counts, b = _setup()
     low, up = model.identified_interval(b)
-    d = shortest_optimal_direction(model, b)
+    d = shortest_optimal_direction(model, counts)
     scale = float(b.max())
     assert d.upper @ b == pytest.approx(up, abs=1e-6 * scale)
     assert d.lower @ b == pytest.approx(low, abs=1e-6 * scale)
@@ -82,11 +82,11 @@ def test_shortest_optimal_direction_matches_the_full_table_problem():
 
 @pytest.mark.parametrize("method", ["oracle", "data-free", "fission"])
 def test_certificates_cover_the_identified_interval(method):
-    model, b = _setup()
+    model, counts, b = _setup()
     low_id, up_id = model.identified_interval(b)
     sigma, reps, rng = 40.0, 400, np.random.default_rng(3)
-    fixed = {"oracle": shortest_optimal_direction(model, b),
-             "data-free": shortest_optimal_direction(model, model.A @ model.uniform_tables())}
+    fixed = {"oracle": shortest_optimal_direction(model, counts),
+             "data-free": shortest_optimal_direction(model, model.uniform_tables())}
     covered = 0
     for _ in range(reps):
         y = b + rng.normal(0.0, sigma, b.size)
@@ -102,7 +102,7 @@ def test_certificates_cover_the_identified_interval(method):
 
 
 def test_box_covers_and_certify_uses_alpha_over_two():
-    model, b = _setup()
+    model, _, b = _setup()
     low_id, up_id = model.identified_interval(b)
     low, high = box_interval(model, b, 1e-9)
     assert low <= low_id + 1e-4 and high >= up_id - 1e-4

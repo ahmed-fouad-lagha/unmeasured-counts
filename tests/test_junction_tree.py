@@ -26,11 +26,18 @@ TREES = {
 
 
 def _table(seed, kind):
-    """'smooth' and 'sparse' Dirichlet tables, and 'concentrated' ones with 85% of the
+    """'smooth' and 'sparse' Dirichlet tables; 'concentrated' ones with 85% of the
     counts in one cell, whose lower bound is then positive (0.85 - 0.15 * 3 > 0 for a
-    five-vertex tree), so the lower-bound half of the check is not vacuous."""
+    five-vertex tree), so the lower-bound half of the check is not vacuous; and
+    'wide-range' ones like the cone projections of the experiments: counts up to 1e5
+    next to cells of 1e-12 to 1e-8."""
     rng = np.random.default_rng(seed)
     size = int(np.prod(CARDS))
+    if kind == "wide-range":
+        t = 1e5 * rng.dirichlet(np.full(size, 0.5))
+        tiny = rng.random(size) < 0.4
+        t[tiny] = 10.0 ** rng.uniform(-12, -8, tiny.sum())
+        return t.reshape(CARDS)
     if kind == "concentrated":
         p = 0.15 * rng.dirichlet(np.ones(size))
         p[rng.integers(size)] += 0.85
@@ -52,18 +59,20 @@ def _closed_form(t, tree, cell):
 
 @pytest.mark.parametrize("tree_name", list(TREES))
 @pytest.mark.parametrize("seed,kind", [(0, "smooth"), (1, "sparse"), (2, "concentrated"),
-                                       (3, "concentrated")])
+                                       (3, "concentrated"), (4, "wide-range"), (5, "wide-range")])
 def test_identified_interval_matches_dobra_fienberg(tree_name, seed, kind):
+    """Both forms of the LP: from the marginals b, and shifted by the tables."""
     tree, t = TREES[tree_name], _table(seed, kind)
     positive = 0
     for cell in itertools.product(*(range(c) for c in CARDS)):
         target = np.zeros(CARDS)
         target[cell] = 1.0
         model = CountLP(CARDS, tree, tuple(range(len(CARDS))), target)
-        low, high = model.identified_interval(model.A @ model.clique_tables_of_joint(t))
+        tables = model.clique_tables_of_joint(t)
         expected = _closed_form(t, tree, cell)
-        assert low == pytest.approx(expected[0], abs=1e-6), (tree_name, cell)
-        assert high == pytest.approx(expected[1], abs=1e-6), (tree_name, cell)
+        for low, high in (model.identified_interval(model.A @ tables), model.identified_interval_at(tables)):
+            assert low == pytest.approx(expected[0], rel=1e-9, abs=1e-6), (tree_name, cell)
+            assert high == pytest.approx(expected[1], rel=1e-9, abs=1e-6), (tree_name, cell)
         positive += expected[0] > 1e-3
     if kind == "concentrated":
         assert positive >= 1

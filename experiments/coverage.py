@@ -75,18 +75,18 @@ def one_release(task):
             kept = prune_scopes(edges, scope)
             model = CountLP(cards, [edges[i] for i in kept], scope, table)
             take = np.concatenate([np.arange(starts[i], starts[i + 1]) for i in kept])
-            b = model.A @ model.clique_counts(records)
-            id_low, id_up = model.identified_interval(b)
+            counts = model.clique_counts(records)
+            id_low, id_up = model.identified_interval_at(counts)
             row.update(cells=model.N, id_low=id_low, id_up=id_up, truth=data.count(scope, cell))
             clock = time.perf_counter()
-            oracle = shortest_optimal_direction(model, b, interval=(id_low, id_up))
+            oracle = shortest_optimal_direction(model, counts, interval=(id_low, id_up))
             row.update(kappa_up=float(np.linalg.norm(oracle.upper)),
                        kappa_low=float(np.linalg.norm(oracle.lower)))
             intervals = {"ORACLE": certify(oracle, y_all[take], sigma, ALPHA)}
             for tau, (f, g, _, sd_g) in splits.items():
                 direction = shortest_optimal_direction(model, project_to_cone(model, f[take]))
                 intervals[f"FISSION-{tau:g}"] = certify(direction, g[take], sd_g, ALPHA)
-            uniform = shortest_optimal_direction(model, model.A @ model.uniform_tables())
+            uniform = shortest_optimal_direction(model, model.uniform_tables())
             intervals["DATA-FREE"] = certify(uniform, y_all[take], sigma, ALPHA)
             intervals["BOX"] = box_interval(model, y_all[take], sigma, ALPHA)
             row["method_seconds"] = time.perf_counter() - clock

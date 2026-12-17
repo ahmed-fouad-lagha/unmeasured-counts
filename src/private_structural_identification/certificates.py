@@ -13,9 +13,9 @@ Validity rests only on that independence and on the exact offset, which is compu
 max-sum message passing, so solver accuracy affects width, never coverage.
 
 Directions:
-- ``shortest_optimal_direction``: the minimum-norm optimal dual at a reference b_ref
-  (an LP, then a QP). At the true marginals this is the oracle certificate, which attains
-  the lower bound z sigma kappa* (manuscript, Theorem 1).
+- ``shortest_optimal_direction``: the minimum-norm optimal dual at the marginals of
+  reference clique tables (an LP, then a QP). At the true marginals this is the oracle
+  certificate, which attains the lower bound z sigma kappa* (manuscript, Theorem 1).
 - references: the truth (oracle), the uniform distribution (data-free), or the projection
   of the fission half f = y + tau W onto the marginal cone (fission), certified on
   g = y - W / tau, which is independent of f.
@@ -60,14 +60,14 @@ def _solve(problem: cp.Problem) -> None:
     raise RuntimeError(f"Direction QP failed: {problem.status}")
 
 
-def shortest_optimal_direction(model: CountLP, b_ref: np.ndarray, scales: np.ndarray | float = 1.0,
+def shortest_optimal_direction(model: CountLP, tables: np.ndarray, scales: np.ndarray | float = 1.0,
                                interval: tuple[float, float] | None = None) -> Directions:
-    """Minimum-norm optimal duals at the reference marginals ``b_ref`` (which must be
-    the marginals of some histogram). ``scales`` weights the norm per row (noise sd);
-    ``interval`` is [L(b_ref), U(b_ref)] if already computed."""
-    b_ref = np.asarray(b_ref, dtype=np.float64)
+    """Minimum-norm optimal duals at the reference marginals b_ref = A tables, for the
+    nonnegative, consistent clique tables of a histogram. ``scales`` weights the norm
+    per row (noise sd); ``interval`` is [L(b_ref), U(b_ref)] if already computed."""
+    b_ref = model.A @ np.asarray(tables, dtype=np.float64)
     s = np.broadcast_to(np.asarray(scales, dtype=np.float64), (model.k,))
-    low_ref, up_ref = model.identified_interval(b_ref) if interval is None else interval
+    low_ref, up_ref = model.identified_interval_at(tables) if interval is None else interval
     directions = []
     for upper, value in ((True, up_ref), (False, low_ref)):
         w, delta = cp.Variable(model.k), cp.Variable(model.M.shape[0])
@@ -83,14 +83,14 @@ def shortest_optimal_direction(model: CountLP, b_ref: np.ndarray, scales: np.nda
 
 
 def project_to_cone(model: CountLP, f: np.ndarray) -> np.ndarray:
-    """Marginals of the histogram (as clique tables) closest to f in least squares:
-    argmin ||A mu - f||^2 subject to M mu = 0, mu >= 0. Returns A mu, with mu made
-    exactly consistent: the solver meets M mu = 0 only to its tolerance, and directions
-    need a reference that is the marginals of a histogram."""
+    """Clique tables mu of the histogram whose marginals are closest to f in least
+    squares: argmin ||A mu - f||^2 subject to M mu = 0, mu >= 0, made exactly
+    consistent (the solver meets M mu = 0 only to its tolerance, and directions need
+    the tables of a histogram)."""
     mu = cp.Variable(model.N, nonneg=True)
     constraints = [model.M @ mu == 0] if model.M.shape[0] else []
     _solve(cp.Problem(cp.Minimize(cp.sum_squares(model.A @ mu - f)), constraints))
-    return model.A @ model.consistent_tables(np.asarray(mu.value, dtype=np.float64))
+    return model.consistent_tables(np.asarray(mu.value, dtype=np.float64))
 
 
 def certify(directions: Directions, y: np.ndarray, sigma: np.ndarray | float,

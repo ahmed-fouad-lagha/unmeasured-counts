@@ -37,9 +37,10 @@ def main():
         rng = np.random.default_rng(seed)
         concentration = (0.5, 2.0)[seed % 2]
         x0 = N * rng.dirichlet(np.full(int(np.prod(CARDS)), concentration)).reshape(CARDS)
-        b0 = model.A @ model.clique_tables_of_joint(x0)
+        tables = model.clique_tables_of_joint(x0)
+        b0 = model.A @ tables
         u0 = model.identified_interval(b0)[1]
-        w = shortest_optimal_direction(model, b0).upper
+        w = shortest_optimal_direction(model, tables).upper
         kappa = float(np.linalg.norm(w))
         slopes = {f"slope_t{t:g}": (model.identified_interval(b0 + t * w / kappa)[1] - u0) / t
                   for t in (1e-3, 1e-2, 1e-1)}
