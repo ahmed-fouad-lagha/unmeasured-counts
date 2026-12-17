@@ -434,8 +434,9 @@ of the identification program.
 \paragraph{What the analyst needs.} The certificates use the noisy measurements, not the
 synthetic records. Publishing them costs no privacy, since they are already computed:
 in the reference implementation of MST~\cite{mckenna2021permute} they are an
-intermediate result that is discarded after the model is fitted. Statistical agencies publish noisy tables
-directly~\cite{abowd2022topdown}. When only synthetic records are released, our
+intermediate result that is discarded after the model is fitted. Marginal-based mechanisms used by statistical agencies, such as
+the TopDown algorithm of the 2020 U.S.\ Census~\cite{abowd2022topdown}, also start from
+noisy marginal measurements. When only synthetic records are released, our
 guarantees do not apply.
 
 \paragraph{Scope.} Proposition~\ref{prop:validity} uses that MST measures the selected
