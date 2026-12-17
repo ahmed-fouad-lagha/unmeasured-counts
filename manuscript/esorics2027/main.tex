@@ -44,7 +44,7 @@ direction, exact message passing on a junction tree makes it valid regardless of
 accuracy, and data fission selects the direction from the release itself at a cost of a
 factor $\sqrt{1+\tau^{-2}}$ that vanishes as the release becomes informative. Under
 the real MST mechanism on four benchmark datasets the certificates cover at the nominal
-rate and are within \pending{5--27\%} of the oracle optimum, whereas model-based
+rate and are within \pending{7--65\%} of the oracle optimum, whereas model-based
 intervals from synthetic data (NAPSU-MQ) cover the true count in 1 of 900 unmeasured
 cases on NLTCS.
 \keywords{Differential privacy \and Synthetic data \and Partial identification \and
@@ -328,7 +328,7 @@ literature~\cite{mckenna2022aim}: Titanic ($n=1{,}304$, 9 attributes), NLTCS
 ($21{,}574$, 16), Adult ($48{,}842$, 15) and Fire ($305{,}119$, 15)\pending{, and
 MSNBC ($989{,}818$, 16)}. For each dataset we fix ten targets in advance, five two-way
 and five three-way cells, drawn at random. We run the MST implementation distributed
-with Private-PGM at $\varepsilon = 1$, $\delta = 10^{-9}$, \pending{300} times per
+with Private-PGM at $\varepsilon = 1$, $\delta = 10^{-9}$, 300 times (Adult \pending{150}, Fire \pending{60}) per
 dataset with fresh randomness, so the tree, the compression and the noise vary across
 runs. A target is skipped in a run if compression merges its value. We report
 coverage of the identified interval~\eqref{eq:goal} given the released tree, which
@@ -356,11 +356,11 @@ except NAPSU-MQ cover the true count in at least 99.8\% of cases.}
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
 Method & cov. & excess & cov. & excess & cov. & excess & cov. & excess\\
 \midrule
-\textsc{oracle}     & 0.961 & 1.00 & 0.958 & 1.00 & \pending{} & \pending{} & \pending{} & \pending{}\\
-\textsc{fission}-3  & 0.978 & 1.27 & 0.960 & 1.07 & \pending{} & \pending{} & \pending{} & \pending{}\\
-\textsc{fission}-2  & 0.972 & 1.25 & 0.953 & 1.12 & \pending{} & \pending{} & \pending{} & \pending{}\\
-\textsc{box}        & 1.000 & 2.62 & 1.000 & 2.79 & \pending{} & \pending{} & \pending{} & \pending{}\\
-\textsc{data-free}  & 0.993 & 3.43 & 0.999 & 61.5 & \pending{} & \pending{} & \pending{} & \pending{}\\
+\textsc{oracle}     & 0.961 & 1.00 & 0.958 & 1.00 & 0.962 & 1.00 & \pending{} & \pending{}\\
+\textsc{fission}-3  & 0.978 & 1.27 & 0.960 & 1.07 & 0.978 & 1.65 & \pending{} & \pending{}\\
+\textsc{fission}-2  & 0.972 & 1.25 & 0.953 & 1.12 & 0.978 & 1.55 & \pending{} & \pending{}\\
+\textsc{box}        & 1.000 & 2.62 & 1.000 & 2.79 & 1.000 & 7.23 & \pending{} & \pending{}\\
+\textsc{data-free}  & 0.993 & 3.43 & 0.999 & 61.5 & 0.992 & 29.0 & \pending{} & \pending{}\\
 \bottomrule
 \end{tabular}
 \end{table}
