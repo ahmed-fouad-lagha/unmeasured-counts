@@ -74,7 +74,7 @@ If $\kappa^*>0$, the supremum is attained at $v^* = \Pi_V\lambda^*/\kappa^*$, wh
 
 Setting: the privacy-only model $\tilde b = Ap + sZ$ with $Z\sim N(0,I_k)$. This is the population release, i.e. the sampling term is switched off. Let $p_0$ lie in the relative interior of $\Delta_d$ and let $\alpha\in(0,1/2)$.
 
-There is $\bar s>0$, depending only on $(A,c,p_0)$, with the following property. Take any $s\le\bar s$ and any upper bound $\hat u(\tilde b)$, possibly randomized, that is valid at level $\alpha$, i.e. $\Pr_p(\hat u\ge U(Ap))\ge1-\alpha$, at every $p\in\Delta_d$ with $\|p-p_0\|_1\le C s$. Then for every $q\in(0,1)$,
+Fix $q\in(0,1)$ with $z_\alpha+\Phi^{-1}(q)>0$. There are $\bar s>0$ and $C$, depending on $(A,c,p_0,\alpha,q)$, with the following property. (Corrected 2026-12-17: the neighbourhood $C = (z_\alpha+\Phi^{-1}(q))\|w\|_1$ grows with $q$, so the constants cannot be uniform in $q$; the median case $q=1/2$ is unaffected.) Take any $s\le\bar s$ and any upper bound $\hat u(\tilde b)$, possibly randomized, that is valid at level $\alpha$, i.e. $\Pr_p(\hat u\ge U(Ap))\ge1-\alpha$, at every $p\in\Delta_d$ with $\|p-p_0\|_1\le C s$. Then
 $$\Pr_{p_0}\Big(\hat u - U(Ap_0) < s\,\kappa^*(p_0)\,\big(z_\alpha + \Phi^{-1}(q)\big)\Big) \le q .$$
 In particular, the **median excess is at least $z_\alpha\, s\,\kappa^*(p_0)$**.
 
