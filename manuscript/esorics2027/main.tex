@@ -125,8 +125,9 @@ y = Ax + \sigma Z,\qquad Z\sim N(0,I_k).
 \end{equation}
 MST~\cite{mckenna2021permute} spends a third of its zero-concentrated DP budget $\rho$
 on noisy one-way marginals, a third on choosing a spanning tree of two-way marginals by
-the exponential mechanism, and a third on measuring that tree with
-$\sigma = \sqrt{3/(2\rho)}$ under add/remove neighbours; $\rho$ follows from
+the exponential mechanism, and a third on measuring the $p-1$ tree marginals, each cell
+with noise of standard deviation $\sigma = \sqrt{3(p-1)/(2\rho)}$ under add/remove
+neighbours; $\rho$ follows from
 $(\varepsilon,\delta)$ by the conversion of Canonne et al.~\cite{canonne2020discrete}.
 Since neighbouring datasets differ in size, $n$ is not public, and we work with counts
 rather than proportions.
