@@ -29,15 +29,8 @@ data/hd-datasets/
 # Manuscript: the theory notes and the ESORICS 2027 paper are tracked; older drafts are local
 manuscript/*
 !manuscript/notes/
-!manuscript/esorics2027/
-manuscript/esorics2027/*.pdf
-manuscript/esorics2027/*.aux
-manuscript/esorics2027/*.log
-manuscript/esorics2027/*.bbl
-manuscript/esorics2027/*.blg
-manuscript/esorics2027/*.out
-manuscript/esorics2027/*.fls
-manuscript/esorics2027/*.fdb_latexmk
+!manuscript/main.tex
+!manuscript/references.bib
 
 # Superseded results kept locally as a record of earlier decisions
 results/archive/
