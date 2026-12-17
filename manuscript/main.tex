@@ -346,7 +346,7 @@ literature~\cite{mckenna2022aim}: Titanic ($n=1{,}304$, 9 attributes), NLTCS
 ($21{,}574$, 16), Adult ($48{,}842$, 15) and Fire ($305{,}119$, 15)\pending{, and
 MSNBC ($989{,}818$, 16)}. For each dataset we fix ten targets in advance, five two-way
 and five three-way cells, drawn at random. We run the MST implementation distributed
-with Private-PGM at $\varepsilon = 1$, $\delta = 10^{-9}$, 300 times (Adult \pending{150}, Fire \pending{60}) per
+with Private-PGM at $\varepsilon = 1$, $\delta = 10^{-9}$, 300 times (Adult 150, Fire 60) per
 dataset with fresh randomness, so the tree, the compression and the noise vary across
 runs. A target is skipped in a run if compression merges its value. We ask three questions.
 \textbf{RQ1}: do the certificates cover at the nominal rate under the real mechanism,
@@ -378,11 +378,11 @@ cover the true count in at least 99.8\% of cases.}
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
 Method & cov. & excess & cov. & excess & cov. & excess & cov. & excess\\
 \midrule
-\textsc{oracle}     & 0.961 & 1.00 & 0.958 & 1.00 & 0.962 & 1.00 & \pending{} & \pending{}\\
-\textsc{fission}-3  & 0.978 & 1.27 & 0.960 & 1.07 & 0.978 & 1.65 & \pending{} & \pending{}\\
-\textsc{fission}-2  & 0.972 & 1.25 & 0.953 & 1.12 & 0.978 & 1.55 & \pending{} & \pending{}\\
-\textsc{box}        & 1.000 & 2.62 & 1.000 & 2.79 & 1.000 & 7.23 & \pending{} & \pending{}\\
-\textsc{data-free}  & 0.993 & 3.43 & 0.999 & 61.5 & 0.992 & 29.0 & \pending{} & \pending{}\\
+\textsc{oracle}     & 0.961 & 1.00 & 0.958 & 1.00 & 0.962 & 1.00 & 0.981 & 1.00\\
+\textsc{fission}-3  & 0.978 & 1.27 & 0.960 & 1.07 & 0.978 & 1.65 & 0.993 & 1.61\\
+\textsc{fission}-2  & 0.972 & 1.25 & 0.953 & 1.12 & 0.978 & 1.55 & 0.987 & 1.52\\
+\textsc{box}        & 1.000 & 2.62 & 1.000 & 2.79 & 1.000 & 7.23 & 1.000 & 7.27\\
+\textsc{data-free}  & 0.993 & 3.43 & 0.999 & 61.5 & 0.992 & 29.0 & 0.989 & 1.12\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -391,7 +391,9 @@ Method & cov. & excess & cov. & excess & cov. & excess & cov. & excess\\
 the nominal level under the real mechanism, including its private tree selection and
 compression. Per target, oracle coverage on NLTCS
 ranges from 0.927 to 0.990 over 300 runs; with nine unmeasured targets, a minimum this
-low has probability about 0.36 under exact calibration. \emph{Answer:} yes, on every dataset.
+low has probability about 0.36 under exact calibration. Coverage is higher on Fire (0.98) because
+the identified interval starts at zero in 89\% of its cases, and the lower end of a
+certificate is clipped at zero, so it cannot miss there. \emph{Answer:} yes, on every dataset.
 
 \paragraph{RQ2: efficiency.} On NLTCS the fission certificates are 1.07 and 1.12 times the
 oracle's excess, against the predicted 1.054 and 1.118. On Titanic, the smallest
@@ -401,15 +403,16 @@ values of $\tau$ trade noisier references against noisier certification. On Adul
 are 1.65 and 1.55 although $n$ is large, against our prediction in terms of
 $n\sqrt\rho$. The excess comes from three-way targets with small counts (one is a
 single record), consistent with references close to a cell boundary: the margin $m$
-depends on the counts near the target, and $n\sqrt\rho$ is only a proxy for it. The box pays 2.6--7.2 times the oracle excess. Without data the
-direction is poor: 3.4 to 61 times.
+depends on the counts near the target, and $n\sqrt\rho$ is only a proxy for it. The box pays 2.6--7.3 times the oracle excess. A direction chosen
+without data can be good or poor: 1.12 times on Fire, where it beats fission, but 3.4
+to 61 times elsewhere, and nothing in the release tells the analyst which case holds.
 
 The lower bound itself is tight. On a four-cycle release (four attributes with
 2--3 values, $\sigma=10$, $n=10^4$, six random instances, $2\times10^5$ draws each) the
 one-sided oracle bound at level $\alpha=0.05$ has median excess $0.999$--$1.002$ times
 $z_\alpha\sigma\kappa^*$, the bound of Theorem~\ref{thm:noise}, and coverage
-0.949--0.951. \emph{Answer:} fission is within 7--65\% of the optimum and its excess is 2.1--4.4
-times smaller than the box's.
+0.949--0.951. \emph{Answer:} fission is within 7--65\% of the optimum on every dataset and its
+excess is 2.1--4.5 times smaller than the box's.
 
 \paragraph{RQ3: synthetic data.} Over 100 MST releases of NLTCS, NAPSU-MQ's 95\% intervals
 cover the true count for 1 of 900 unmeasured target-runs and for all 100 measured
