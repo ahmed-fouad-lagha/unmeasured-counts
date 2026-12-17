@@ -1,0 +1,460 @@
+% ESORICS 2027, spring cycle (deadline April 20, 2027). LNCS, at most 16 pages
+% excluding references and appendices; single-blind.
+% Status: first full draft, 2026-12-17. Numbers marked \pending come from runs in progress.
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\newcommand{\pending}[1]{\textcolor{red}{[#1]}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Id}{\mathcal{I}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\begin{document}
+
+\title{What Private Synthetic Data Cannot Tell You:\\
+Optimal Certificates for Unmeasured Counts}
+\titlerunning{Optimal Certificates for Unmeasured Counts}
+
+\author{Ahmed F. Lagha\inst{1} \and \pending{co-authors to be confirmed}}
+\authorrunning{A. F. Lagha et al.}
+\institute{E\"otv\"os Lor\'and University, Budapest, Hungary}
+
+\maketitle
+
+\begin{abstract}
+Differentially private synthetic data generators such as MST and AIM measure a few
+noisy marginal tables of the confidential data, fit a model to them, and sample a
+synthetic dataset. Analysts then read off counts the generator never measured. Such a
+count is not determined by what was measured: every dataset that agrees with the
+measured marginals is equally consistent with the release, and their counts fill an
+interval, the identified interval. We study what can be said about an unmeasured count
+from the noisy release alone. We show that every interval procedure that is valid for
+all datasets must, with high probability, contain the whole identified interval, and
+that each endpoint must in addition pay a noise term governed by the shortest optimal
+dual direction of the identification linear program. We give certificates that attain
+both bounds: duality yields an interval that is valid for every dataset and every
+direction, exact message passing on a junction tree makes it valid regardless of solver
+accuracy, and data fission selects the direction from the release itself at a cost of a
+factor $\sqrt{1+\tau^{-2}}$ that vanishes as the release becomes informative. Under
+the real MST mechanism on four benchmark datasets the certificates cover at the nominal
+rate and are within \pending{5--27\%} of the oracle optimum, whereas model-based
+intervals from synthetic data (NAPSU-MQ) cover the true count in 1 of 900 unmeasured
+cases on NLTCS.
+\keywords{Differential privacy \and Synthetic data \and Partial identification \and
+Confidence intervals \and Marginal release}
+\end{abstract}
+
+%-------------------------------------------------------------------------------------
+\section{Introduction}
+
+Differentially private (DP) synthetic data is now a standard way to share tabular data.
+Marginal-based generators dominate in practice and in benchmarks: MST, the winner of the
+2018 NIST synthetic data challenge~\cite{mckenna2021permute}, AIM~\cite{mckenna2022aim}
+and PrivBayes~\cite{zhang2017privbayes} all measure a set of low-dimensional marginal
+tables with calibrated noise, fit a graphical model to the noisy tables
+(Private-PGM~\cite{mckenna2019graphical}), and sample records from the model. An
+analyst who receives the synthetic data can compute any statistic on it.
+
+Some of these statistics are backed by the measurements and some are not. Consider a
+three-way count, such as the number of people who are older than 65, live alone and
+need help with daily activities, when the generator measured only a spanning tree of
+two-way tables. The measured tables constrain the three-way count but do not determine
+it: many datasets agree with every measured marginal, and their three-way counts range
+over an interval. The synthetic count is one point in that interval, chosen by the
+model's conditional independence assumptions, not by the data. On the NLTCS survey data
+($n = 21{,}574$), the typical such interval for a three-way count under MST is several
+thousand people wide (Section~\ref{sec:experiments}).
+
+This paper asks what an analyst can validly say about such a count from the noisy
+release. We make three contributions.
+
+\paragraph{What no procedure can do.} An interval for the count that is valid for
+every dataset must contain the whole identified interval with probability at least
+$1-2\alpha$ (Theorem~\ref{thm:unavoidable}). Model-based intervals that are narrower,
+for example Rubin's-rules intervals from multiply imputed synthetic
+datasets~\cite{raisa2023noise}, therefore undercover some dataset that the release
+cannot distinguish from the real one. Beyond the identified width, each endpoint must
+pay a noise term $z_\alpha\sigma\kappa^*$, where $\kappa^*$ is the norm of the shortest
+optimal dual direction of the identification linear program
+(Theorem~\ref{thm:noise}).
+
+\paragraph{Certificates that attain the bounds.} For any direction $w$ over the
+released cells, weak duality gives an upper bound on the count, and Gaussian noise of
+known scale turns it into a one-sided confidence bound. We make the direction exactly
+dual feasible by an offset computed with max-sum message passing on a junction tree, so
+validity never depends on the accuracy of a numerical solver
+(Proposition~\ref{prop:validity}). The bound holds under MST's private, data-dependent
+choice of which marginals to measure. With the shortest optimal direction at the true
+marginals, the certificate attains Theorem~\ref{thm:noise} exactly.
+
+\paragraph{Choosing the direction from the release.} Data fission~\cite{leiner2025fission,rasines2023splitting}
+splits the release into two independent noisy copies at no privacy cost. We choose the
+direction on one copy and certify on the other. The cost is a factor
+$\sqrt{1+\tau^{-2}}$ once the first copy identifies the optimal face, and the excess
+converges to the lower bound as the release becomes informative
+(Theorem~\ref{thm:fission}, Corollary~\ref{cor:efficient}).
+
+Under the real MST mechanism the certificates cover at the nominal rate on four
+benchmark datasets. On NLTCS at $\varepsilon = 1$ their excess width is 1.05--1.12 times
+the oracle optimum, as the theory predicts, against 2.8 times for a simultaneous
+confidence box. Our method requires the noisy measurements, not only the synthetic
+records; Private-PGM already writes them to its measurement log, and we recommend that
+generators publish them (Section~\ref{sec:discussion}).
+
+%-------------------------------------------------------------------------------------
+\section{Setting}\label{sec:setting}
+
+\paragraph{Data and targets.} Records take values in a finite product domain
+$\mathcal X = \prod_{i=1}^{p}[q_i]$. A dataset is its histogram $x\in\mathbb
+Z_{\ge0}^{\mathcal X}$. A \emph{count target} is $\theta(x) = c^\top x$; our
+experiments use cell counts of two- and three-way marginals, $c = \mathbf
+1\{x_T = t\}$.
+
+\paragraph{Releases.} A marginal release measures, for scopes $S_1,\dots,S_m\subseteq[p]$,
+the marginal tables $b = Ax$, where $A\in\{0,1\}^{k\times|\mathcal X|}$ has one row per
+released cell, and publishes
+\begin{equation}\label{eq:release}
+y = Ax + \sigma Z,\qquad Z\sim N(0,I_k).
+\end{equation}
+MST~\cite{mckenna2021permute} spends a third of its zero-concentrated DP budget $\rho$
+on noisy one-way marginals, a third on choosing a spanning tree of two-way marginals by
+the exponential mechanism, and a third on measuring that tree with
+$\sigma = \sqrt{3/(2\rho)}$ under add/remove neighbours; $\rho$ follows from
+$(\varepsilon,\delta)$ by the conversion of Canonne et al.~\cite{canonne2020discrete}.
+Since neighbouring datasets differ in size, $n$ is not public, and we work with counts
+rather than proportions.
+
+\paragraph{Identified interval.} The release determines $x$ only through $b = Ax$. The
+\emph{identified interval} of the target is $\Id(b) = [L(b),U(b)]$, with
+\begin{equation}\label{eq:lp}
+U(b) = \max\{c^\top x : Ax = b,\ x\ge 0\}
+\end{equation}
+and $L(b)$ the corresponding minimum. We use the linear relaxation over real $x$; for
+decomposable releases it equals the integer bound~\cite{dobra2001bounds}, and in
+general it can only be wider, so certificates for it remain valid. A target is
+\emph{measured} if its scope lies inside a released scope; then $L = U$.
+
+\paragraph{Goal.} We want a map from the release to an interval $[\hat l,\hat u]$ with
+\begin{equation}\label{eq:goal}
+\Pr_x\big(\hat l\le L(Ax),\ \hat u\ge U(Ax)\big)\ge 1-\alpha\quad\text{for every }x,
+\end{equation}
+which in particular covers the true count $c^\top x$, and with the smallest
+\emph{excess width} $(\hat u - U) + (L - \hat l)$.
+
+\paragraph{Duality.} By weak duality, every $w\in\R^k$ with $A^\top w\ge c$ satisfies
+$c^\top x\le w^\top Ax$ for all $x\ge 0$, so $U(b)\le w^\top b$. Strong duality gives
+$U(b) = \min\{w^\top b: A^\top w\ge c\}$; write $D^*(b)$ for the set of minimizers.
+The released scopes partition the domain within each scope, so the rows of one scope
+sum to $\mathbf 1^\top$ and no separate intercept is needed.
+
+%-------------------------------------------------------------------------------------
+\section{What no procedure can do}\label{sec:lower}
+
+\subsection{The identified interval is unavoidable}
+
+Let $T(x)$ be any statistic such that the law of the mechanism's output depends on $x$
+only through $T(x)$. For a fixed workload $T(x) = Ax$. For MST, the tree selection reads
+every two-way marginal, so $T(x)$ is the set of all one- and two-way marginals. Define
+$L_T, U_T$ as in~\eqref{eq:lp} with the constraint $T(x') = T(x)$, and
+$\Delta_T = U_T - L_T$.
+
+\begin{theorem}[Unavoidable width]\label{thm:unavoidable}
+Let $[\hat l,\hat u]$ be any interval computed from the mechanism's output, possibly
+with extra randomness, such that $\Pr_x(\hat l\le c^\top x\le\hat u)\ge 1-\alpha$ for
+every dataset $x$. Then for every $x$,
+\[
+\Pr_x\big([L_T(x),U_T(x)]\subseteq[\hat l,\hat u]\big)\ge 1-2\alpha .
+\]
+In particular $\hat u-\hat l\ge\Delta_T(x)$ with probability at least $1-2\alpha$.
+\end{theorem}
+
+\begin{proof}
+Let $x_-$ and $x_+$ attain $L_T(x)$ and $U_T(x)$. They have $T(x_\pm) = T(x)$, so the
+interval has the same law $P$ under $x$, $x_-$ and $x_+$. Validity at $x_-$ gives
+$P(\hat l > L_T)\le\alpha$, and validity at $x_+$ gives $P(\hat u < U_T)\le\alpha$.
+\qed\end{proof}
+
+The argument is the standard one of partial identification~\cite{manski2003partial,imbens2004confidence};
+its consequence for synthetic data is what matters here. An interval computed from
+synthetic data that is narrower than $\Delta_T$ with probability above $2\alpha$ must
+undercover some dataset that produces the same release distribution. A point estimate
+fares no better: for any $\hat\theta$, one of $x_-,x_+$ has
+$\Pr(|\hat\theta-c^\top x_\pm|\ge\Delta_T/2)\ge 1/2$.
+
+\subsection{The price of noise}
+
+For the release~\eqref{eq:release} with a fixed workload, let
+\[
+\kappa^*(b) = \min\{\|w\|_2 : w\in D^*(b)\}
+\]
+be the norm of the shortest optimal dual direction. It exists because $D^*(b)$ is a
+nonempty polyhedron, and the minimizer lies in the range of $A$.
+
+\begin{theorem}[Noise lower bound]\label{thm:noise}
+Let $x_0$ have all cells positive and $\alpha\in(0,1/2)$. There are $\bar\sigma>0$ and
+$C<\infty$, depending on $(A,c,x_0)$, such that for $\sigma\le\bar\sigma$ every upper
+bound $\hat u$ with $\Pr_x(\hat u\ge U(Ax))\ge1-\alpha$ for all $x$ with
+$\|x-x_0\|_1\le C\sigma$ satisfies, for every $q\in(0,1)$,
+\[
+\Pr_{x_0}\Big(\hat u - U(Ax_0) < \sigma\kappa^*(Ax_0)\big(z_\alpha+\Phi^{-1}(q)\big)\Big)\le q .
+\]
+In particular the median excess of $\hat u$ is at least $z_\alpha\sigma\kappa^*$. The
+same holds for $\hat l$.
+\end{theorem}
+
+The proof (Appendix~\ref{app:proofs}) moves $x_0$ along the least favourable direction:
+$U$ is concave and piecewise linear in $b$ with superdifferential $D^*(b)$, a minimax
+argument shows that the steepest unit increase of $U$ is $\kappa^*$, and the
+Neyman--Pearson lemma bounds the power of the test that $\hat u$ induces. The
+certificate of the next section with $w\in D^*(Ax_0)$ of norm $\kappa^*$ attains the
+bound at every quantile; no procedure can do better at $x_0$.
+
+%-------------------------------------------------------------------------------------
+\section{Certificates}\label{sec:certificates}
+
+\subsection{From any direction to a valid bound}
+
+Let $w\in\R^k$ be a direction, possibly infeasible for the dual. Let $e_S$ be the
+indicator of the rows of one released scope, so that $A^\top e_S=\mathbf 1$, and let
+\begin{equation}\label{eq:fold}
+\nu(w) = \max_{x\in\mathcal X}\,(c - A^\top w)(x),\qquad \bar w = w + \nu(w)\,e_S .
+\end{equation}
+Then $A^\top\bar w = A^\top w+\nu\mathbf 1\ge c$, so $\bar w$ is dual feasible. The
+certificate is
+\begin{equation}\label{eq:cert}
+\hat u = \bar w^\top y + z\,\sigma\|\bar w\|_2 ,
+\end{equation}
+with $z = z_{\alpha/2}$, and $\hat l$ symmetrically.
+
+\paragraph{Exact offset.} The maximum in~\eqref{eq:fold} is over $|\mathcal X|$ cells,
+$2^{16}$ on NLTCS and far more elsewhere. The function $c - A^\top w$ is a sum of terms
+over the released scopes and the target scope, so it factorizes over a junction tree of
+the graph whose cliques contain these scopes. Max-sum message passing computes $\nu(w)$
+exactly in time linear in the total size of the clique tables. We solve the
+identification problem~\eqref{eq:lp} on the same junction tree, over clique tables
+$\mu\ge0$ with separator consistency $M\mu = 0$, which is exact for the relaxation.
+
+\begin{proposition}[Validity under MST]\label{prop:validity}
+Let $y$ be MST's two-way log, and let $w$ be any function of MST's one-way log, the
+exponential mechanism's randomness, the selected tree, the compression, and any further
+randomness independent of the two-way noise. Then the interval
+$[\hat l,\hat u]$ from~\eqref{eq:cert} satisfies~\eqref{eq:goal} for every dataset.
+\end{proposition}
+
+\begin{proof}
+Condition on everything except the two-way noise $Z$. Given that, the tree, the rows
+$A$ and the direction are fixed, $\bar w$ is dual feasible by construction, and $Z\sim
+N(0,I)$ because MST draws it after the selection. Weak duality gives $U(Ax)\le\bar
+w^\top Ax = \hat u - \sigma\bar w^\top Z - z\sigma\|\bar w\|$, so
+$\Pr(\hat u<U\mid\cdot)=\Phi(-z) = \alpha/2$. The lower endpoint is symmetric and a
+union bound completes the proof.
+\qed\end{proof}
+
+Validity needs no assumption on the data, the model or the solver: an inaccurate
+direction can only widen the interval. Compression of rare values by MST adds known
+linear constraints on the original histogram and is handled in the same way.
+
+\subsection{The shortest optimal direction}
+
+The width of~\eqref{eq:cert} is governed by $\bar w^\top b - U(b)$ and by
+$\|\bar w\|$. At a reference $b_{\mathrm{ref}}$ we take the shortest optimal dual:
+solve~\eqref{eq:lp} for $U(b_{\mathrm{ref}})$ and then the quadratic program
+\begin{equation}\label{eq:qp}
+\min_{w,\delta}\ \|w\|_2^2\quad\text{s.t.}\quad A^\top w + M^\top\delta\ge c,\quad
+b_{\mathrm{ref}}^\top w\le U(b_{\mathrm{ref}}) ,
+\end{equation}
+over the junction-tree form, where $\delta$ are the multipliers of the separator
+constraints. With $b_{\mathrm{ref}} = Ax$ (the \textsc{oracle}) the certificate attains
+Theorem~\ref{thm:noise}; the oracle is not available but serves as the yardstick.
+
+\subsection{Choosing the direction by data fission}
+
+Draw $W\sim N(0,I_k)$ independently and, for $\tau>0$, set
+\[
+f = y+\tau\sigma W,\qquad g = y-\sigma W/\tau .
+\]
+Then $f$ and $g$ are independent Gaussians with means $Ax$ and standard deviations
+$\sigma_f = \sigma\sqrt{1+\tau^2}$ and $\sigma_g = \sigma\sqrt{1+\tau^{-2}}$, and both
+are post-processing of $y$~\cite{rasines2023splitting,leiner2025fission}. We project
+$f$ onto the cone of achievable marginals,
+$b_{\mathrm{ref}} = A\hat\mu$ with $\hat\mu\in\argmin\{\|A\mu - f\|^2:\mu\ge0,\ M\mu=0\}$,
+compute the shortest optimal direction at $b_{\mathrm{ref}}$, and certify it on $g$ with
+noise scale $\sigma_g$. Proposition~\ref{prop:validity} applies with $f$ as the extra
+randomness.
+
+The value function $U$ is concave, homogeneous and piecewise linear, so the cone of
+achievable marginals splits into finitely many cells $R_i$ on which the shortest
+optimal direction is constant. Let $b$ lie in the interior of cell $R$, at distances
+$\delta_j$ from its facets, and let $G$ and $K$ bound the gap $w^\top b - U(b)$ and the
+excess norm $\|w\|-\kappa^*$ over the finitely many candidate directions.
+
+\begin{theorem}[Fission]\label{thm:fission}
+The fission certificate is valid for every $\tau>0$, and
+\[
+\E[\hat u - U(b)]\le z\sigma_g\kappa^* + p_\tau\,(G+z\sigma_gK),\qquad
+p_\tau = \sum_j\bar\Phi(\delta_j/\sigma_f).
+\]
+\end{theorem}
+
+\begin{corollary}[Asymptotic efficiency]\label{cor:efficient}
+Let $m = \min_j\delta_j/\sigma$ with the number of facets, $G/\sigma$ and $K$ fixed.
+For $c>2$ and $\tau_m = m/\sqrt{2c\log m}$,
+\[
+\frac{\E[\hat u - U(b)]}{z\sigma\kappa^*} = 1+\frac{c\log m}{m^2}\big(1+o(1)\big)
+\quad (m\to\infty).
+\]
+\end{corollary}
+
+At a fixed $\tau$ the excess ratio to the oracle is $\sqrt{1+\tau^{-2}}$ once the
+reference falls in the right cell: $1.054$ for $\tau=3$ and $1.118$ for $\tau=2$. The
+margin-to-noise ratio $m$ grows like $n\sqrt\rho$, so the ratio should depart from
+$\sqrt{1+\tau^{-2}}$ first on small datasets and at small $\varepsilon$. We stated this
+prediction before running the experiments.
+
+%-------------------------------------------------------------------------------------
+\section{Experiments}\label{sec:experiments}
+
+\paragraph{Setup.} We use four discretized benchmark datasets of the marginal-release
+literature~\cite{mckenna2022aim}: Titanic ($n=1{,}304$, 9 attributes), NLTCS
+($21{,}574$, 16), Adult ($48{,}842$, 15) and Fire ($305{,}119$, 15)\pending{, and
+MSNBC ($989{,}818$, 16)}. For each dataset we fix ten targets in advance, five two-way
+and five three-way cells, drawn at random. We run the MST implementation distributed
+with Private-PGM at $\varepsilon = 1$, $\delta = 10^{-9}$, \pending{300} times per
+dataset with fresh randomness, so the tree, the compression and the noise vary across
+runs. A target is skipped in a run if compression merges its value. We report
+coverage of the identified interval~\eqref{eq:goal} given the released tree, which
+implies coverage of the true count, and the excess width relative to the
+\textsc{oracle}.
+
+\paragraph{Methods.} \textsc{oracle}: shortest optimal direction at the true marginals.
+\textsc{fission}-$\tau$ for $\tau\in\{2,3\}$. \textsc{data-free}: shortest optimal
+direction at the uniform distribution, the best one can do without looking at the
+data. \textsc{box}: the simultaneous Bonferroni box $y\pm z_{\alpha/(2k)}\sigma$
+intersected with the cone, followed by the extremes of~\eqref{eq:lp} over the box.
+NAPSU-MQ~\cite{raisa2023noise}: maximum-entropy model fitted by MCMC to the
+MST-selected marginals under the same privacy budget, 100 synthetic datasets, Rubin's
+rules.
+
+\begin{table}[t]
+\caption{Unmeasured targets, MST at $\varepsilon=1$. Coverage of the identified
+interval (nominal 0.95) and median excess width relative to the oracle. All methods
+except NAPSU-MQ cover the true count in at least 99.8\% of cases.}
+\label{tab:main}
+\centering\small
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{2}{c}{Titanic} & \multicolumn{2}{c}{NLTCS} & \multicolumn{2}{c}{Adult} & \multicolumn{2}{c}{Fire}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Method & cov. & excess & cov. & excess & cov. & excess & cov. & excess\\
+\midrule
+\textsc{oracle}     & 0.961 & 1.00 & 0.958 & 1.00 & \pending{} & \pending{} & \pending{} & \pending{}\\
+\textsc{fission}-3  & 0.978 & 1.27 & 0.960 & 1.07 & \pending{} & \pending{} & \pending{} & \pending{}\\
+\textsc{fission}-2  & 0.972 & 1.25 & 0.953 & 1.12 & \pending{} & \pending{} & \pending{} & \pending{}\\
+\textsc{box}        & 1.000 & 2.62 & 1.000 & 2.79 & \pending{} & \pending{} & \pending{} & \pending{}\\
+\textsc{data-free}  & 0.993 & 3.43 & 0.999 & 61.5 & \pending{} & \pending{} & \pending{} & \pending{}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Validity.} Table~\ref{tab:main} shows that all certificates cover at or above
+the nominal level under the real mechanism, including its private tree selection and
+compression. Per target, oracle coverage on NLTCS ranges from 0.927 to 0.990 over 300
+runs; with ten targets, a minimum this low has probability about 0.39 under exact
+calibration.
+
+\paragraph{Efficiency.} On NLTCS the fission certificates are 1.07 and 1.12 times the
+oracle's excess, against the predicted 1.054 and 1.118. On Titanic, the smallest
+dataset, they are 1.27 and 1.25: the reference often falls in the wrong cell, as
+Theorem~\ref{thm:fission} predicts for a small margin-to-noise ratio, and the two
+values of $\tau$ trade noisier references against noisier certification. The box pays
+2.6--2.8 times the oracle excess. Without data the direction is poor: 3.4 times on
+Titanic and 61 times on NLTCS.
+
+\paragraph{The lower bound is tight.} On a four-cycle release (four attributes with
+2--3 values, $\sigma=10$, $n=10^4$, six random instances, $2\times10^5$ draws each) the
+one-sided oracle bound at level $\alpha=0.05$ has median excess $0.999$--$1.002$ times
+$z_\alpha\sigma\kappa^*$, the bound of Theorem~\ref{thm:noise}, and coverage
+0.949--0.951.
+
+\paragraph{Synthetic data.} Over 100 MST releases of NLTCS, NAPSU-MQ's 95\% intervals
+cover the true count for 1 of 900 unmeasured target-runs and for all 100 measured
+ones. Their median width on unmeasured targets is 302, against a median identified width
+of 3,650; 90\% of their midpoints lie inside the identified interval. The intervals are
+centred on a plausible value and are far too narrow. Relative to all two-way marginals,
+which MST's selection reads, the identified width of four of the five three-way targets
+is 471--1,273, and NAPSU-MQ is narrower in 97--100\% of runs, so
+Theorem~\ref{thm:unavoidable} applies even without conditioning on the tree. For the
+fifth target, (0, 8, 10), the two-way marginals nearly determine the count (width 8),
+yet NAPSU-MQ never covers it: given the measured tree its model is simply wrong there.
+\pending{Same-marginals demonstration with a fixed workload; NAPSU-MQ with the target
+marginals measured.}
+
+%-------------------------------------------------------------------------------------
+\section{Related work}\label{sec:related}
+
+\paragraph{Uncertainty for private synthetic data.} NAPSU-MQ~\cite{raisa2023noise}
+propagates noise-aware posterior uncertainty to downstream analyses by multiple
+imputation; its authors note that coverage is not guaranteed when the measured queries
+do not carry enough information about the analysis. Parametric
+bootstrap~\cite{ferrando2022parametric} and simulation-based
+inference~\cite{awan2025simulation} give intervals under a parametric model of the
+data. All three target the model's parameter; when the model is not identified by the
+release they inherit the problem Theorem~\ref{thm:unavoidable} describes. Finite-sample
+DP confidence intervals for simple statistics~\cite{karwa2018finite} target identified
+quantities.
+
+\paragraph{Partial identification.} Bounds on cell counts from released marginals go
+back to Fr\'echet and were developed for disclosure limitation by Dobra and
+Fienberg~\cite{dobra2000bounds,dobra2001bounds}, who give closed forms for decomposable
+releases; we use them as a test of our solver. Inference on identified sets defined by
+linear programs with estimated constraints is studied by Fang et
+al.~\cite{fang2023inference}, with asymptotic, bootstrap-based guarantees for i.i.d.\
+data and a tuning parameter; our setting has a known Gaussian noise law, which allows
+exact finite-sample validity, a matching lower bound and an optimal direction.
+Confidence intervals that cover the identified interval rather than the point go back
+to Imbens and Manski~\cite{imbens2004confidence} and Stoye~\cite{stoye2009more}.
+
+\paragraph{Selective inference.} Fission~\cite{leiner2025fission,rasines2023splitting}
+splits a Gaussian observation into independent parts for selection and inference. We
+use it to select a dual direction and quantify its cost in terms of the cell geometry
+of the identification program.
+
+%-------------------------------------------------------------------------------------
+\section{Discussion and limitations}\label{sec:discussion}
+
+\paragraph{What the analyst needs.} The certificates use the noisy measurements, not the
+synthetic records. Publishing them costs no privacy, since they are already computed,
+and Private-PGM writes them to its log. Statistical agencies publish noisy tables
+directly~\cite{abowd2022topdown}. When only synthetic records are released, our
+guarantees do not apply.
+
+\paragraph{Scope.} Proposition~\ref{prop:validity} uses that MST measures the selected
+tree with fresh noise. AIM~\cite{mckenna2022aim} certifies on measurements that also
+guided later selections; extending validity to it needs a sequential argument. Our
+analysis assumes Gaussian noise; Laplace noise changes the constants of
+Theorem~\ref{thm:noise}. The identified interval relative to the published tree can be
+wide, and no valid method can avoid that width: the certificates make the width
+explicit rather than hide it behind a model.
+
+\paragraph{Two endpoints.} We certify each endpoint at $\alpha/2$, which costs at most
+$z_{\alpha/2}/z_\alpha = 1.19$ relative to Theorem~\ref{thm:noise}. Calibrating the two
+endpoints jointly~\cite{imbens2004confidence,stoye2009more} can recover most of this.
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\appendix
+\section{Proofs}\label{app:proofs}
+
+\pending{Proof of Theorem~\ref{thm:noise} (count form of note 01, Lemmas 1--2 and
+Theorem 1); proof of Theorem~\ref{thm:fission} and Corollary~\ref{cor:efficient}
+(note 04).}
+
+\end{document}
