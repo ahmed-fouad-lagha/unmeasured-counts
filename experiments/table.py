@@ -1,5 +1,7 @@
 """Main table of the paper from the coverage results: unmeasured targets, coverage of
-the identified interval and median excess width relative to the oracle, per dataset.
+the identified interval with its Monte Carlo standard error, clustered by release (the
+targets of one release share its noise), and median excess width relative to the oracle,
+per dataset.
 
 Usage: python experiments/table.py results/coverage/*_eps1.csv
 """
@@ -14,6 +16,15 @@ import pandas as pd
 METHODS = ("ORACLE", "FISSION-3", "FISSION-2", "BOX", "DATA-FREE")
 
 
+def clustered_se(covered: pd.Series, run: pd.Series) -> float:
+    """Standard error of a pooled proportion when cases are grouped into independent
+    releases: the ratio-estimator formula over per-release sums."""
+    per_run = covered.groupby(run).agg(["sum", "size"])
+    p, r = covered.mean(), len(per_run)
+    resid = per_run["sum"] - p * per_run["size"]
+    return float(np.sqrt(r / (r - 1) * (resid ** 2).sum()) / per_run["size"].sum())
+
+
 def summarize(path: Path) -> pd.DataFrame:
     data = pd.read_csv(path)
     data = data[data["id_low"].notna() & ~data["measured"].astype(bool)]
@@ -22,8 +33,10 @@ def summarize(path: Path) -> pd.DataFrame:
     rows = []
     for m in METHODS:
         low, high = data[f"{m}:low"], data[f"{m}:high"]
+        covered = (low <= data["id_low"] + 1e-6) & (high >= data["id_up"] - 1e-6)
         rows.append({"method": m,
-                     "cov": ((low <= data["id_low"] + 1e-6) & (high >= data["id_up"] - 1e-6)).mean(),
+                     "cov": covered.mean(),
+                     "cov_se": clustered_se(covered, data["run"]),
                      "cov_truth": ((low <= data["truth"]) & (data["truth"] <= high)).mean(),
                      "excess": float(np.median(high - low - width)) / oracle})
     out = pd.DataFrame(rows).set_index("method")

@@ -346,10 +346,13 @@ MSNBC ($989{,}818$, 16)}. For each dataset we fix ten targets in advance, five t
 and five three-way cells, drawn at random. We run the MST implementation distributed
 with Private-PGM at $\varepsilon = 1$, $\delta = 10^{-9}$, 300 times (Adult \pending{150}, Fire \pending{60}) per
 dataset with fresh randomness, so the tree, the compression and the noise vary across
-runs. A target is skipped in a run if compression merges its value. We report
-coverage of the identified interval~\eqref{eq:goal} given the released tree, which
-implies coverage of the true count, and the excess width relative to the
-\textsc{oracle}.
+runs. A target is skipped in a run if compression merges its value. We ask three questions.
+\textbf{RQ1}: do the certificates cover at the nominal rate under the real mechanism,
+with its private selection and compression? \textbf{RQ2}: how close is their width to
+the optimum of Theorem~\ref{thm:noise}? \textbf{RQ3}: what do model-based intervals
+from synthetic data cover? For RQ1 and RQ2 we report coverage of the identified
+interval~\eqref{eq:goal} given the released tree, which implies coverage of the true
+count, and the excess width relative to the \textsc{oracle}.
 
 \paragraph{Methods.} \textsc{oracle}: shortest optimal direction at the true marginals.
 \textsc{fission}-$\tau$ for $\tau\in\{2,3\}$. \textsc{data-free}: shortest optimal
@@ -362,8 +365,9 @@ rules.
 
 \begin{table}[t]
 \caption{Unmeasured targets, MST at $\varepsilon=1$. Coverage of the identified
-interval (nominal 0.95) and median excess width relative to the oracle. All methods
-except NAPSU-MQ cover the true count in at least 99.8\% of cases.}
+interval (nominal 0.95) and median excess width relative to the oracle. Monte Carlo
+standard errors of coverage, clustered by release, are at most 0.006. All methods
+cover the true count in at least 99.8\% of cases.}
 \label{tab:main}
 \centering\small
 \begin{tabular}{lcccccccc}
@@ -381,27 +385,28 @@ Method & cov. & excess & cov. & excess & cov. & excess & cov. & excess\\
 \end{tabular}
 \end{table}
 
-\paragraph{Validity.} Table~\ref{tab:main} shows that all certificates cover at or above
+\paragraph{RQ1: validity.} Table~\ref{tab:main} shows that all certificates cover at or above
 the nominal level under the real mechanism, including its private tree selection and
-compression. Per target, oracle coverage on NLTCS ranges from 0.927 to 0.990 over 300
-runs; with ten targets, a minimum this low has probability about 0.39 under exact
-calibration.
+compression. Per target, oracle coverage on NLTCS
+ranges from 0.927 to 0.990 over 300 runs; with ten targets, a minimum this low has
+probability about 0.39 under exact calibration. \emph{Answer:} yes, on every dataset.
 
-\paragraph{Efficiency.} On NLTCS the fission certificates are 1.07 and 1.12 times the
+\paragraph{RQ2: efficiency.} On NLTCS the fission certificates are 1.07 and 1.12 times the
 oracle's excess, against the predicted 1.054 and 1.118. On Titanic, the smallest
 dataset, they are 1.27 and 1.25: the reference often falls in the wrong cell, as
 Theorem~\ref{thm:fission} predicts for a small margin-to-noise ratio, and the two
-values of $\tau$ trade noisier references against noisier certification. The box pays
-2.6--2.8 times the oracle excess. Without data the direction is poor: 3.4 times on
-Titanic and 61 times on NLTCS.
+values of $\tau$ trade noisier references against noisier certification. On Adult they
+are 1.65 and 1.55. The box pays 2.6--7.2 times the oracle excess. Without data the
+direction is poor: 3.4 to 61 times.
 
-\paragraph{The lower bound is tight.} On a four-cycle release (four attributes with
+The lower bound itself is tight. On a four-cycle release (four attributes with
 2--3 values, $\sigma=10$, $n=10^4$, six random instances, $2\times10^5$ draws each) the
 one-sided oracle bound at level $\alpha=0.05$ has median excess $0.999$--$1.002$ times
 $z_\alpha\sigma\kappa^*$, the bound of Theorem~\ref{thm:noise}, and coverage
-0.949--0.951.
+0.949--0.951. \emph{Answer:} fission is within 7--65\% of the optimum and its excess is 2.1--4.4
+times smaller than the box's.
 
-\paragraph{Synthetic data.} Over 100 MST releases of NLTCS, NAPSU-MQ's 95\% intervals
+\paragraph{RQ3: synthetic data.} Over 100 MST releases of NLTCS, NAPSU-MQ's 95\% intervals
 cover the true count for 1 of 900 unmeasured target-runs and for all 100 measured
 ones. Their median width on unmeasured targets is 302, against a median identified width
 of 3,650; 90\% of their midpoints lie inside the identified interval. The intervals are
@@ -423,7 +428,10 @@ same output distribution on both datasets. We ran NAPSU-MQ with this workload 20
 on each. The median interval is $[5{,}914, 6{,}223]$ on NLTCS and $[5{,}922, 6{,}222]$
 on $D'$; none of the 40 intervals contains either true count. The certificates also
 have the same distribution on both datasets; on the first release
-\textsc{fission}-3 returns $[671, 11{,}177]$, which contains both.
+\textsc{fission}-3 returns $[671, 11{,}177]$, which contains both. \emph{Answer:} model-based
+intervals are narrow and almost never contain the true count of an unmeasured target,
+and Theorem~\ref{thm:unavoidable} shows that no narrow interval could do so for every
+dataset.
 \pending{NAPSU-MQ with the target marginals measured.}
 
 %-------------------------------------------------------------------------------------
