@@ -198,14 +198,15 @@ be the norm of the shortest optimal dual direction. It exists because $D^*(b)$ i
 nonempty polyhedron, and the minimizer lies in the range of $A$.
 
 \begin{theorem}[Noise lower bound]\label{thm:noise}
-Let $x_0$ have all cells positive and $\alpha\in(0,1/2)$. There are $\bar\sigma>0$ and
-$C<\infty$, depending on $(A,c,x_0)$, such that for $\sigma\le\bar\sigma$ every upper
-bound $\hat u$ with $\Pr_x(\hat u\ge U(Ax))\ge1-\alpha$ for all $x$ with
-$\|x-x_0\|_1\le C\sigma$ satisfies, for every $q\in(0,1)$,
+Let $x_0$ have all cells positive, $\alpha\in(0,1/2)$ and $q\in(0,1)$ with
+$z_\alpha+\Phi^{-1}(q)>0$. There are $\bar\sigma>0$ and $C<\infty$, depending on
+$(A,c,x_0,\alpha,q)$, such that for $\sigma\le\bar\sigma$ every upper bound $\hat u$
+with $\Pr_x(\hat u\ge U(Ax))\ge1-\alpha$ for all $x\ge0$ with $\|x-x_0\|_1\le C\sigma$
+satisfies
 \[
 \Pr_{x_0}\Big(\hat u - U(Ax_0) < \sigma\kappa^*(Ax_0)\big(z_\alpha+\Phi^{-1}(q)\big)\Big)\le q .
 \]
-In particular the median excess of $\hat u$ is at least $z_\alpha\sigma\kappa^*$. The
+With $q=1/2$: the median excess of $\hat u$ is at least $z_\alpha\sigma\kappa^*$. The
 same holds for $\hat l$.
 \end{theorem}
 
@@ -453,8 +454,83 @@ endpoints jointly~\cite{imbens2004confidence,stoye2009more} can recover most of 
 \appendix
 \section{Proofs}\label{app:proofs}
 
-\pending{Proof of Theorem~\ref{thm:noise} (count form of note 01, Lemmas 1--2 and
-Theorem 1); proof of Theorem~\ref{thm:fission} and Corollary~\ref{cor:efficient}
-(note 04).}
+Throughout, $B=\{Ax:x\ge0\}$ is the cone of achievable marginals, $\mathcal L$ the
+range of $A$ and $P$ the orthogonal projection onto $\mathcal L$. Histograms are real
+and nonnegative, as in the relaxation~\eqref{eq:lp}.
+
+\begin{lemma}\label{lem:range}
+For $b\in B$, $Pw\in D^*(b)$ whenever $w\in D^*(b)$. Hence the shortest optimal dual
+lies in $\mathcal L$, and $\kappa^*(b) = \min_{w\in D^*(b)}\|Pw\|$.
+\end{lemma}
+\begin{proof}
+$A^\top(I-P)=0$, so $A^\top Pw = A^\top w\ge c$; and $b\in\mathcal L$ gives
+$b^\top Pw = b^\top w$. Finally $\|Pw\|\le\|w\|$.
+\qed\end{proof}
+
+\begin{lemma}[Local linearity]\label{lem:linear}
+Let $x_0>0$, $b_0=Ax_0$ and $h\in\R^{\mathcal X}$. There is $\bar t>0$ such that for
+$0\le t\le\bar t$, $x_0+th\ge0$ and
+$U(b_0+tAh) = U(b_0) + t\min_{w\in D^*(b_0)}w^\top Ah$.
+\end{lemma}
+\begin{proof}
+$U$ is the optimal value of a linear program as a function of its right-hand side. It
+is concave and piecewise linear on $B$, and its directional derivative at $b_0$ in a
+feasible direction $v$ is $\min_{w\in D^*(b_0)}w^\top v$ (e.g.\ Bertsimas and
+Tsitsiklis, Sec.~5.2). Piecewise linearity makes the expansion exact on a segment, and
+$x_0>0$ keeps $x_0+th\ge0$ for small $t$.
+\qed\end{proof}
+
+\begin{lemma}[Least favourable direction]\label{lem:lf}
+$\sup_{v\in\mathcal L,\|v\|\le1}\min_{w\in D^*(b_0)}w^\top v=\kappa^*(b_0)$. If
+$\kappa^*>0$ the supremum is attained at $v^*=w^*/\kappa^*$, where $w^*\in
+D^*(b_0)\cap\mathcal L$ has norm $\kappa^*$.
+\end{lemma}
+\begin{proof}
+The map $(v,w)\mapsto w^\top v$ is bilinear, the unit ball of $\mathcal L$ is compact
+and convex, and $D^*(b_0)$ is closed and convex. By Sion's minimax theorem the supremum
+equals $\min_{w\in D^*}\sup_{v}w^\top v=\min_{w\in D^*}\|Pw\|=\kappa^*$ by
+Lemma~\ref{lem:range}; the saddle point is $(v^*,w^*)$.
+\qed\end{proof}
+
+\begin{proof}[of Theorem~\ref{thm:noise}]
+If $\kappa^*=0$ there is nothing to prove. Otherwise take $v^*$ from
+Lemma~\ref{lem:lf} and $h$ with $Ah=v^*$. Put $t_1=\sigma(z_\alpha+\Phi^{-1}(q))>0$
+and $x_1=x_0+t_1h$. Choose $\bar\sigma$ so that $t_1\le\bar t$ of
+Lemma~\ref{lem:linear}, and $C=(z_\alpha+\Phi^{-1}(q))\|h\|_1$. Then $x_1\ge0$,
+$\|x_1-x_0\|_1\le C\sigma$, and, by Lemmas~\ref{lem:linear} and~\ref{lem:lf},
+$U(Ax_1)=U(b_0)+t_1\kappa^*$. The event $\{\hat u<U(Ax_1)\}$ has probability at most
+$\alpha$ under $x_1$, so it is a level-$\alpha$ test of $x_1$ against $x_0$. The two
+release laws are $N(b_0+t_1v^*,\sigma^2I)$ and $N(b_0,\sigma^2I)$ with $\|v^*\|=1$; by
+the Neyman--Pearson lemma the most powerful such test rejects when
+$v^{*\top}(y-b_0)/\sigma<t_1/\sigma-z_\alpha$, and its power under $x_0$ is
+$\Phi(t_1/\sigma-z_\alpha)=q$. Hence $\Pr_{x_0}(\hat u<U(b_0)+t_1\kappa^*)\le q$.
+
+\emph{Attainment.} $\hat u = w^{*\top}y+z_\alpha\sigma\kappa^*$ is valid for every $x$
+by weak duality, and its excess at $x_0$ is $\sigma w^{*\top}Z+z_\alpha\sigma\kappa^*
+\sim N(z_\alpha\sigma\kappa^*,\sigma^2\kappa^{*2})$, whose $q$-quantile is the bound.
+\qed\end{proof}
+
+\begin{proof}[of Theorem~\ref{thm:fission}]
+Since $B\subseteq\mathcal L$, $\|b-f\|^2=\|b-Pf\|^2+\|(I-P)f\|^2$ for $b\in B$, so the
+reference $b_{\mathrm{ref}}=\Pi_B(f)$ equals $\Pi_B(Pf)$. \emph{Validity:} the
+direction is a function of $f$, which is independent of $g\sim N(b,\sigma_g^2I)$, and
+the argument of Proposition~\ref{prop:validity} applies conditionally on $f$.
+\emph{Width:} write
+$\hat u-U(b)=(\bar w^\top b-U(b))+\bar w^\top(g-b)+z\sigma_g\|\bar w\|$; the middle term
+has conditional mean zero. On the event $E=\{Pf\in\operatorname{int}R\}$ the projection
+leaves $Pf$ unchanged and the shortest optimal direction is that of $R$, so the gap is
+zero and the norm is $\kappa^*$. Otherwise the direction is the shortest element of the
+optimal face $D^*(b_{\mathrm{ref}})$, one of finitely many candidates, with gap at most
+$G$ and norm at most $\kappa^*+K$. Finally $Pf-b=\sigma_fPZ'$ with $Z'\sim N(0,I)$, and
+for each unit inward facet normal $g_j\in\mathcal L$, $g_j^\top PZ'=g_j^\top Z'\sim
+N(0,1)$; a union bound gives $\Pr(E^c)\le p_\tau$.
+\qed\end{proof}
+
+\begin{proof}[of Corollary~\ref{cor:efficient}]
+$\sigma_g/\sigma=\sqrt{1+\tau_m^{-2}}=1+c\log m/m^2+O(\log^2m/m^4)$. With
+$\bar\Phi(u)\le e^{-u^2/2}$ and $\delta_j\ge m\sigma$,
+$p_{\tau_m}\le J\exp(-m^2/(2(1+\tau_m^2)))=Jm^{-c}(1+o(1))$, which is
+$o(\log m/m^2)$ for $c>2$.
+\qed\end{proof}
 
 \end{document}
