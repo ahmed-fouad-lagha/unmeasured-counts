@@ -20,20 +20,50 @@ The direction is the minimum-norm optimal dual at a reference:
 | `src/private_structural_identification/releases.py` | MST as distributed with Private-PGM (zCDP, compression, private tree) |
 | `src/private_structural_identification/datasets.py` | benchmark datasets and targets |
 | `tests/` | closed-form check against Dobra–Fienberg bounds; exact dual feasibility; optimality against the full-table problem; coverage; MST structure |
-| `experiments/coverage.py` | coverage and width under real MST releases (main study) |
+| `experiments/coverage.py` | coverage and width under real MST releases (Table 1) |
+| `experiments/table.py` | Table 1 from the coverage results, with clustered standard errors |
 | `experiments/lower_bound.py` | numerical check that the oracle certificate attains the lower bound |
 | `experiments/napsu_mq.py` | NAPSU-MQ baseline, in its own environment (`requirements-napsu.txt`) |
+| `experiments/same_marginals.py` | a dataset with the same measured marginals as NLTCS and a different target count; certificates on both (Table 2) |
 | `results/` | outputs of the experiments, one folder per experiment |
-| `manuscript/notes/` | theory notes: lower bound, validity under MST and fission, fission efficiency, related work, point coverage |
+| `manuscript/` | the paper (`main.tex`), theory notes (`notes/`) and reading notes on related papers (`literature/`) |
 
 ## Reproduce
+
+Setup (Python 3.11 or later with [uv](https://docs.astral.sh/uv/)):
 
 ```bash
 uv sync --extra dev
 data/download.sh                       # benchmark datasets, checked against data/hd-datasets.sha256
-uv run pytest
-PYTHONPATH=src uv run python experiments/lower_bound.py results/lower_bound/lower_bound.csv
-PYTHONPATH=src uv run python experiments/coverage.py results/coverage/nltcs_eps1.csv nltcs 1.0 300
+uv run pytest                          # 23 tests
+export PYTHONPATH=src
 ```
+
+Each result in the paper, the command that produces it, and its run time on a laptop
+(coverage runs use 5 worker processes):
+
+| Paper | Command | Time |
+|---|---|---|
+| Table 1, Titanic | `uv run python experiments/coverage.py results/coverage/titanic_eps1.csv titanic 1.0 300` | < 1 h |
+| Table 1, NLTCS | `uv run python experiments/coverage.py results/coverage/nltcs_eps1.csv nltcs 1.0 300` | < 1 h |
+| Table 1, Adult | `uv run python experiments/coverage.py results/coverage/adult_eps1.csv adult 1.0 150` | ~3 h |
+| Table 1, Fire | `uv run python experiments/coverage.py results/coverage/fire_eps1.csv fire 1.0 60` | ~3 h |
+| Table 1 (summary) | `uv run python experiments/table.py results/coverage/*_eps1.csv` | seconds |
+| Lower bound is tight (Sec. 5) | `uv run python experiments/lower_bound.py results/lower_bound/lower_bound.csv` | short |
+| NAPSU-MQ on NLTCS (Sec. 5) | `.venv-napsu/bin/python experiments/napsu_mq.py results/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100` | ~9 h |
+| Table 2, dataset | `uv run python experiments/same_marginals.py results/same_marginals` | ~1 min |
+| Table 2, certificates | `uv run python experiments/same_marginals.py certify results/same_marginals 20` | seconds |
+| Table 2, NAPSU-MQ | `.venv-napsu/bin/python experiments/napsu_mq.py results/same_marginals/napsu_nltcs.csv nltcs 1.0 0 20 --workload results/same_marginals` and the same with `napsu_upper.csv` and `--records results/same_marginals/records.csv` | ~2 h each |
+
+The NAPSU-MQ environment is separate because twinify 2.0.0 needs older pins:
+
+```bash
+uv venv --python 3.11 .venv-napsu
+uv pip install --python .venv-napsu/bin/python -r experiments/requirements-napsu.txt
+```
+
+All randomness is seeded (coverage: from the dataset name, epsilon and run index;
+NAPSU-MQ: from the seed index), so reruns give the same releases. Times are approximate. `coverage.py` saves batches of 30 runs and skips saved batches, so an
+interrupted run can be restarted with the same command.
 
 The PoPETs-era library, the experiments of the dissertation chapter, and the exploratory checks are kept at git tag `pre-icml-refactor`.
