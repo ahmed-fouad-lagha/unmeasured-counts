@@ -41,3 +41,6 @@ manuscript/esorics2027/*.fdb_latexmk
 
 # Superseded results kept locally as a record of earlier decisions
 results/archive/
+
+# Regenerated deterministically by experiments/same_marginals.py
+results/same_marginals/records.csv

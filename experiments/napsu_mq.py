@@ -18,12 +18,17 @@ Inference is the package's plain MCMC (4 chains, 800 warm-up, 2000 draws): its L
 approximation does not converge on nltcs. R-hat and bulk ESS are recorded per release.
 With --include-targets, each target's own marginal is added to the measured queries (same
 rho / 3, so more noise per query): this separates misspecification from missing measurements.
+With --workload DIR (from experiments/same_marginals.py), the queries are fixed to
+DIR/workload.json instead of selected, measured with the same rho / 3; with --records PATH
+the records are replaced by another dataset over the same domain (e.g. DIR/records.csv).
 
-Usage: .venv-napsu/bin/python experiments/napsu_mq.py OUT.csv DATASET EPSILON FIRST_SEED NUM_SEEDS [--include-targets]
+Usage: .venv-napsu/bin/python experiments/napsu_mq.py OUT.csv DATASET EPSILON FIRST_SEED NUM_SEEDS
+       [--include-targets] [--workload DIR] [--records PATH]
 Releases already in OUT.csv are skipped, so an interrupted run resumes.
 """
 from __future__ import annotations
 
+import json
 import sys
 import time
 import warnings
@@ -61,7 +66,7 @@ def diagnostics(posterior: np.ndarray, chains: int = 4) -> tuple[float, float]:
     return float(az.rhat(draws)["lambdas"].max()), float(az.ess(draws)["lambdas"].min())
 
 
-def one_release(data, targets, rho, seed, include_targets):
+def one_release(data, targets, rho, seed, include_targets, fixed_queries=None):
     import d3p.random
     import jax
     from twinify.mst import MST_selection
@@ -74,9 +79,12 @@ def one_release(data, targets, rho, seed, include_targets):
     frame = pd.DataFrame(data.records, columns=names).astype("category")
     np.random.seed(seed)  # twinify's selection draws from numpy's global generator
     started = time.perf_counter()
-    domain = Domain(names, [int(data.records[:, i].max()) + 1 for i in range(len(names))])
-    queries = [tuple(q) for q in MST_selection(Dataset(pd.DataFrame(data.records, columns=names), domain),
-                                               selection_epsilon(rho, DELTA), DELTA)]
+    domain = Domain(names, list(data.cardinalities))
+    if fixed_queries is None:
+        queries = [tuple(q) for q in MST_selection(Dataset(pd.DataFrame(data.records, columns=names), domain),
+                                                   selection_epsilon(rho, DELTA), DELTA)]
+    else:
+        queries = [tuple(names[v] for v in q) for q in fixed_queries]
     if include_targets:
         covered = [set(q) for q in queries]
         for scope, _ in targets:
@@ -111,15 +119,23 @@ def main():
     warnings.filterwarnings("ignore")
     out, dataset, epsilon = Path(sys.argv[1]), sys.argv[2], float(sys.argv[3])
     first, count = int(sys.argv[4]), int(sys.argv[5])
-    include = "--include-targets" in sys.argv[6:]
+    options = sys.argv[6:]
+    include = "--include-targets" in options
+    value = {k: options[i + 1] for i, k in enumerate(options[:-1]) if k in ("--workload", "--records")}
     data = datasets.load(dataset)
-    targets = datasets.targets(data)
+    targets = datasets.targets(data)  # fixed by the original data, so both datasets share them
+    fixed = None
+    if "--workload" in value:
+        fixed = json.loads((Path(value["--workload"]) / "workload.json").read_text())["queries"]
+    if "--records" in value:
+        records = np.loadtxt(value["--records"], delimiter=",", dtype=np.int64)
+        data = datasets.Dataset(Path(value["--records"]).stem, data.cardinalities, records)
     rho = cdp_rho(epsilon, DELTA)
     done = set(pd.read_csv(out)["seed"]) if out.exists() else set()
     for seed in range(first, first + count):
         if seed in done:
             continue
-        rows = one_release(data, targets, rho, seed, include)
+        rows = one_release(data, targets, rho, seed, include, fixed)
         pd.DataFrame(rows).to_csv(out, mode="a", header=not out.exists(), index=False)
         print(f"done seed {seed} ({rows[0]['total_seconds']:.0f}s, rhat {rows[0]['rhat_max']:.3f})", flush=True)
 
