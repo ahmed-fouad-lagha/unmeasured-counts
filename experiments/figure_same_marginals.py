@@ -1,11 +1,10 @@
-"""Figure for the two-datasets example: NLTCS and the constructed dataset D' give the same
-release, so every method returns the same interval distribution on both. The figure shows
-the identified interval, the FISSION-3 certificate of the first release, NAPSU-MQ's 20
-intervals on each dataset and the two true counts.
+"""Figure for the two-datasets example, drawn as a zip plot (Morris, White and Crowther,
+Stat. Med. 2019): one horizontal line per release, the true count as a vertical line,
+intervals that miss it in red. Left NLTCS, right the constructed dataset D'; in each,
+20 FISSION-3 certificates (top) and 20 NAPSU-MQ intervals (bottom).
 
 Usage: python experiments/figure_same_marginals.py OUT.pdf
-Reads results/same_marginals/{workload.json,napsu_nltcs.csv,napsu_upper.csv} and
-results/coverage/nltcs_eps1.csv.
+Reads results/same_marginals/{workload.json,certificates.csv,napsu_nltcs.csv,napsu_upper.csv}.
 """
 from __future__ import annotations
 
@@ -20,56 +19,37 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker
 import pandas as pd
 
-RESULTS = Path(__file__).resolve().parents[1] / "results"
-INK, BAND = "black", "#e6e6e6"
+RESULTS = Path(__file__).resolve().parents[1] / "results" / "same_marginals"
+HIT, MISS = "black", "#c0392b"
 
 
 def main(out: str) -> None:
-    work = json.loads((RESULTS / "same_marginals" / "workload.json").read_text())
-    target = work["target_index"]
-    cov = pd.read_csv(RESULTS / "coverage" / "nltcs_eps1.csv")
-    first = cov[(cov["run"] == 0) & (cov["target"] == target)].iloc[0]
-    napsu = {name: pd.read_csv(RESULTS / "same_marginals" / f"napsu_{name}.csv")
-             .query("target == @target") for name in ("nltcs", "upper")}
-
+    work = json.loads((RESULTS / "workload.json").read_text())
+    certs = pd.read_csv(RESULTS / "certificates.csv")
     plt.rcParams.update({"text.usetex": True, "font.family": "serif", "font.size": 9,
                          "axes.linewidth": 0.5, "xtick.major.width": 0.5,
-                         "ytick.major.width": 0.5, "xtick.major.size": 2.5,
-                         "ytick.major.size": 0})
-    fig, ax = plt.subplots(figsize=(4.8, 1.45))
-
-    low, high = work["identified"]
-    ax.axvspan(low, high, color=BAND, lw=0)
-    ax.text((low + high) / 2, 3.62, "identified interval", ha="center", va="center",
-            fontsize=8)
-
-    def interval(lo, hi, y, color, lw=0.9, caps=True):
-        ax.plot([lo, hi], [y, y], color=color, lw=lw, solid_capstyle="butt")
-        if caps:
-            ax.plot([lo, lo], [y - 0.12, y + 0.12], color=color, lw=lw)
-            ax.plot([hi, hi], [y - 0.12, y + 0.12], color=color, lw=lw)
-
-    interval(first["FISSION-3:low"], first["FISSION-3:high"], 3, INK)
-    for name, y in (("nltcs", 2), ("upper", 1)):
-        for _, r in napsu[name].iterrows():
-            interval(r["low"], r["high"], y, INK, lw=2.5, caps=False)  # 20 overlapping
-
-    for value, label in ((work["truth_nltcs"], "NLTCS"), (work["truth_new"], "$D'$")):
-        ax.axvline(value, color=INK, lw=0.5, ls=(0, (3, 2)))
-        ax.text(value, 4.05, f"{label}: {value:,}".replace(",", "{,}"), ha="center",
-                va="bottom", fontsize=8)
-
-    ax.set_yticks([3, 2, 1], [r"certificate, one release", r"NAPSU-MQ on NLTCS",
-                              r"NAPSU-MQ on $D'$"])
-    ax.set_ylim(0.5, 4.0)
-    ax.set_xlim(0, 12500)
-    ax.set_xticks([0, 2500, 5000, 7500, 10000, 12500])
-    ax.xaxis.set_major_formatter(
-        matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}".replace(",", "{,}")))
-    ax.set_xlabel("count of cell $(0,7,12)$")
-    for side in ("top", "right", "left"):
-        ax.spines[side].set_visible(False)
-    fig.tight_layout(pad=0.3)
+                         "xtick.major.size": 2.5, "ytick.major.size": 0})
+    fig, axes = plt.subplots(1, 2, figsize=(4.8, 2.3), sharey=True)
+    panels = (("nltcs", "NLTCS", work["truth_nltcs"]), ("upper", "$D'$", work["truth_new"]))
+    for ax, (name, title, truth) in zip(axes, panels):
+        napsu = pd.read_csv(RESULTS / f"napsu_{name}.csv").query("target == @work['target_index']")
+        groups = ((certs[certs["dataset"] == name], 22), (napsu, 0))
+        for frame, base in groups:
+            for i, (low, high) in enumerate(zip(frame["low"], frame["high"])):
+                ax.plot([low, high], [base + i, base + i], lw=0.8, solid_capstyle="butt",
+                        color=HIT if low <= truth <= high else MISS)
+        ax.axvline(truth, color="black", lw=0.6, ls=(0, (3, 2)))
+        ax.set_title(f"{title}: true count {truth:,}".replace(",", "{,}"), fontsize=9)
+        ax.set_xlim(0, 12000)
+        ax.set_xticks([0, 4000, 8000, 12000])
+        ax.xaxis.set_major_formatter(
+            matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}".replace(",", "{,}")))
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+    axes[0].set_yticks([9.5, 31.5], ["NAPSU-MQ", "certificate"])
+    axes[0].set_ylim(-1.5, 42.5)
+    fig.supxlabel("count of cell $(0,7,12)$; one line per release", fontsize=9, y=0.02)
+    fig.tight_layout(pad=0.3, w_pad=1.0)
     fig.savefig(out)
 
 

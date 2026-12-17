@@ -420,12 +420,11 @@ yet NAPSU-MQ never covers it: given the measured tree its model is simply wrong 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{figures/same_marginals.pdf}
-\caption{Two datasets with the same measured marginals. NLTCS and $D'$ agree on $n$,
-every one-way marginal and the 15 two-way marginals of the released tree; the count of
-cell $(0,7,12)$ is 8,183 in NLTCS and 11,097 in $D'$ (dotted lines). Shaded: the
-identified interval. NAPSU-MQ's 95\% intervals from 20 releases on each dataset
-(drawn on top of each other) contain neither count; the \textsc{fission}-3 certificate
-of one release contains both.}
+\caption{Two datasets with the same measured marginals: NLTCS and $D'$ agree on $n$,
+every one-way marginal and the 15 two-way marginals of a fixed MST tree, but the count
+of cell $(0,7,12)$ differs (dashed). Each line is a 95\% interval from one release of
+these tables at $\varepsilon=1$; red intervals miss the true count. All 40
+\textsc{fission}-3 certificates contain it; none of the 40 NAPSU-MQ intervals does.}
 \label{fig:same}
 \end{figure}
 
@@ -438,9 +437,10 @@ vertex of the upper program~\eqref{eq:lp} is integral here, so $D'$ is a dataset
 records, not a fractional table. Any mechanism that reads only these tables has the
 same output distribution on both datasets. We ran NAPSU-MQ with this workload 20 times
 on each. The median interval is $[5{,}914, 6{,}223]$ on NLTCS and $[5{,}922, 6{,}222]$
-on $D'$; none of the 40 intervals contains either true count. The certificates also
-have the same distribution on both datasets; on the first release
-\textsc{fission}-3 returns $[671, 11{,}177]$, which contains both. \emph{Answer:} model-based
+on $D'$; none of the 40 intervals contains either true count. The \textsc{fission}-3
+certificates on 20 releases of the same tables per dataset have median
+$[750, 11{,}136]$ on NLTCS and $[737, 11{,}152]$ on $D'$, and all 40 contain the
+true count. \emph{Answer:} model-based
 intervals are narrow and almost never contain the true count of an unmeasured target,
 and Theorem~\ref{thm:unavoidable} shows that no narrow interval could do so for every
 dataset.

@@ -8,10 +8,14 @@ mechanism that releases only those marginals has the same output distribution on
 datasets, but its target count is U instead of the true count. On tree releases the LP
 optimum is integral (checked here), so the dataset exists.
 
-experiments/napsu_mq.py then runs NAPSU-MQ with these fixed queries on both datasets.
+experiments/napsu_mq.py then runs NAPSU-MQ with these fixed queries on both datasets, and
+the certify mode computes the FISSION-3 certificate on releases of the same tables, with
+MST's two-way noise scale at the same epsilon, for both datasets.
 
 Usage: PYTHONPATH=src python experiments/same_marginals.py OUT_DIR [TARGET_INDEX]
-Writes OUT_DIR/records.csv (the new dataset) and OUT_DIR/workload.json (queries, target).
+       PYTHONPATH=src python experiments/same_marginals.py certify OUT_DIR RELEASES
+Writes OUT_DIR/records.csv (the new dataset) and OUT_DIR/workload.json (queries, target);
+certify writes OUT_DIR/certificates.csv.
 """
 from __future__ import annotations
 
@@ -24,8 +28,16 @@ import numpy as np
 import scipy.sparse as sp
 
 from private_structural_identification import datasets
+from private_structural_identification.certificates import (
+    certify,
+    fission,
+    project_to_cone,
+    shortest_optimal_direction,
+)
 from private_structural_identification.junction_tree import CountLP, solve_lp
-from private_structural_identification.releases import run_mst
+from private_structural_identification.releases import cdp_rho, run_mst
+
+EPSILON, DELTA, TAU, ALPHA = 1.0, 1e-9, 3.0, 0.05
 
 
 def records_from_tables(model: CountLP, tables: np.ndarray) -> np.ndarray:
@@ -56,7 +68,39 @@ def records_from_tables(model: CountLP, tables: np.ndarray) -> np.ndarray:
     return records
 
 
+def certify_releases(out: Path, releases: int) -> None:
+    """FISSION-3 certificates for the workload's target on fresh Gaussian releases of the
+    measured two-way tables of NLTCS and of the constructed dataset."""
+    import pandas as pd
+    work = json.loads((out / "workload.json").read_text())
+    data = datasets.load("nltcs")
+    edges = [tuple(e) for e in work["queries"]]
+    scope = tuple(work["scope"])
+    table = np.zeros(tuple(data.cardinalities[v] for v in scope))
+    table[tuple(work["cell"])] = 1.0
+    model = CountLP(data.cardinalities, edges, scope, table)
+    d = len(data.cardinalities)
+    sigma = float(np.sqrt(3 / (2 * cdp_rho(EPSILON, DELTA)))) * np.sqrt(d - 1)  # MST's two-way scale
+    sources = {"nltcs": data.records,
+               "upper": np.loadtxt(out / "records.csv", dtype=np.int64, delimiter=",")}
+    rows = []
+    for name, records in sources.items():
+        b = model.A @ model.clique_counts(records)
+        for seed in range(releases):
+            rng = np.random.default_rng(zlib.crc32(f"same-marginals-{name}-{seed}".encode()))
+            y = b + rng.normal(0.0, sigma, b.shape)
+            f, g, _, sd_g = fission(y, sigma, TAU, rng)
+            low, high = certify(shortest_optimal_direction(model, project_to_cone(model, f)), g, sd_g, ALPHA)
+            rows.append({"dataset": name, "seed": seed, "low": low, "high": high,
+                         "truth": work[f"truth_{'nltcs' if name == 'nltcs' else 'new'}"]})
+            print(f"{name} {seed}: [{low:.0f}, {high:.0f}]", flush=True)
+    pd.DataFrame(rows).to_csv(out / "certificates.csv", index=False)
+
+
 def main():
+    if sys.argv[1] == "certify":
+        certify_releases(Path(sys.argv[2]), int(sys.argv[3]))
+        return
     out, index = Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 6
     data = datasets.load("nltcs")
     rng = np.random.default_rng(zlib.crc32(b"mst-coverage-nltcs-1.0-0"))
