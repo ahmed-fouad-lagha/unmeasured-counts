@@ -105,8 +105,8 @@ Under the real MST mechanism the certificates cover at the nominal rate on four
 benchmark datasets. On NLTCS at $\varepsilon = 1$ their excess width is 1.05--1.12 times
 the oracle optimum, as the theory predicts, against 2.8 times for a simultaneous
 confidence box. Our method requires the noisy measurements, not only the synthetic
-records; Private-PGM already writes them to its measurement log, and we recommend that
-generators publish them (Section~\ref{sec:discussion}).
+records; the MST implementation already returns them, and we recommend that generators
+publish them (Section~\ref{sec:discussion}).
 
 %-------------------------------------------------------------------------------------
 \section{Setting}\label{sec:setting}
@@ -336,7 +336,7 @@ implies coverage of the true count, and the excess width relative to the
 
 \paragraph{Methods.} \textsc{oracle}: shortest optimal direction at the true marginals.
 \textsc{fission}-$\tau$ for $\tau\in\{2,3\}$. \textsc{data-free}: shortest optimal
-direction at the uniform distribution, the best one can do without looking at the
+direction at the uniform distribution, a direction chosen without looking at the
 data. \textsc{box}: the simultaneous Bonferroni box $y\pm z_{\alpha/(2k)}\sigma$
 intersected with the cone, followed by the extremes of~\eqref{eq:lp} over the box.
 NAPSU-MQ~\cite{raisa2023noise}: maximum-entropy model fitted by MCMC to the
@@ -432,7 +432,7 @@ of the identification program.
 
 \paragraph{What the analyst needs.} The certificates use the noisy measurements, not the
 synthetic records. Publishing them costs no privacy, since they are already computed,
-and Private-PGM writes them to its log. Statistical agencies publish noisy tables
+and the MST implementation returns them alongside the synthetic data. Statistical agencies publish noisy tables
 directly~\cite{abowd2022topdown}. When only synthetic records are released, our
 guarantees do not apply.
 
