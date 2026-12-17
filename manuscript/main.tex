@@ -501,13 +501,25 @@ of the identification program.
 %-------------------------------------------------------------------------------------
 \section{Discussion and limitations}\label{sec:discussion}
 
-\paragraph{What the analyst needs.} The certificates use the noisy measurements, not the
-synthetic records. Publishing them costs no privacy, since they are already computed:
-in the reference implementation of MST~\cite{mckenna2021permute} they are an
-intermediate result that is discarded after the model is fitted. Marginal-based mechanisms used by statistical agencies, such as
-the TopDown algorithm of the 2020 U.S.\ Census~\cite{abowd2022topdown}, also start from
-noisy marginal measurements. When only synthetic records are released, our
-guarantees do not apply.
+\paragraph{Recommendations for curators.} Our results suggest three practices for
+anyone who releases marginal-based synthetic data.
+(i)~\emph{Publish the measurements.} The certificates need the noisy marginals $y$, the
+selected scopes and $\sigma$, not the synthetic records. Publishing them costs no
+privacy: they are the output of the private mechanism, and the synthetic data are
+computed from them. In the reference implementation of
+MST~\cite{mckenna2021permute} they are an intermediate result that is discarded after
+the model is fitted. Mechanisms used by statistical agencies, such as the TopDown
+algorithm of the 2020 U.S.\ Census~\cite{abowd2022topdown}, also start from noisy
+marginal measurements.
+(ii)~\emph{Say which statistics are measured.} A count whose scope lies in a measured
+marginal is identified, and its synthetic value carries only noise; any other count is
+fixed by the model's assumptions within its identified interval. Users cannot tell the
+two apart from the records alone.
+(iii)~\emph{Measure what matters.} If a count is known to be important, including its
+marginal in the workload makes it identified, at the price of a smaller budget per
+measured marginal; no modelling after the release can achieve this. When only synthetic records are released, our guarantees do not
+apply, and by Theorem~\ref{thm:unavoidable} no interval computed from them can be
+valid for every dataset and narrower than the identified interval.
 
 \paragraph{Scope.} Proposition~\ref{prop:validity} uses that MST measures the selected
 tree with fresh noise. AIM~\cite{mckenna2022aim} certifies on measurements that also
