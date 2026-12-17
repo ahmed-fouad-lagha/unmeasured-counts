@@ -27,7 +27,11 @@ def clustered_se(covered: pd.Series, run: pd.Series) -> float:
 
 def summarize(path: Path) -> pd.DataFrame:
     data = pd.read_csv(path)
-    data = data[data["id_low"].notna() & ~data["measured"].astype(bool)]
+    if "skipped" in data:  # target cell merged away by MST's compression
+        data = data[data["skipped"].isna()]
+    data = data[~data["measured"].fillna(False).astype(bool)]  # a failed release has no scope
+    failed = int(data["id_low"].isna().sum())  # releases or targets whose LP or QP failed
+    data = data[data["id_low"].notna()]
     width = data["id_up"] - data["id_low"]
     oracle = float(np.median(data["ORACLE:high"] - data["ORACLE:low"] - width))
     rows = []
@@ -40,7 +44,8 @@ def summarize(path: Path) -> pd.DataFrame:
                      "cov_truth": ((low <= data["truth"]) & (data["truth"] <= high)).mean(),
                      "excess": float(np.median(high - low - width)) / oracle})
     out = pd.DataFrame(rows).set_index("method")
-    out.attrs.update(runs=data["run"].nunique(), cases=len(data), id_width=float(np.median(width)))
+    out.attrs.update(runs=data["run"].nunique(), cases=len(data), failed=failed,
+                     id_width=float(np.median(width)))
     return out
 
 
@@ -48,7 +53,8 @@ def main():
     for name in sys.argv[1:]:
         table = summarize(Path(name))
         print(f"{Path(name).stem}: {table.attrs['runs']} releases, {table.attrs['cases']} unmeasured "
-              f"target-releases, median identified width {table.attrs['id_width']:.0f}")
+              f"target-releases ({table.attrs['failed']} failed), "
+              f"median identified width {table.attrs['id_width']:.0f}")
         print(table.round(3).to_string(), "\n")
 
 

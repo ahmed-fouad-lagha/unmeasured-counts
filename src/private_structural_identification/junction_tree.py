@@ -30,6 +30,9 @@ from scipy.optimize import linprog
 Scope = tuple[int, ...]
 
 
+LP_TIME_LIMIT = 300.0  # seconds per HiGHS call; the largest LPs here solve in a few seconds
+
+
 def solve_lp(c, **kwargs):
     """HiGHS interior point with crossover to a vertex. If presolve declares the LP
     infeasible, or the solve fails numerically, retry without presolve, then by dual
@@ -39,12 +42,16 @@ def solve_lp(c, **kwargs):
     constraints repeat marginals the released scopes already fix). Presolve uses
     absolute tolerances and can reject feasible LPs whose right-hand sides are
     non-integer and span several orders of magnitude (fission references).
+
+    Every call is limited to LP_TIME_LIMIT seconds; a call that reaches it returns
+    status 1, which the callers report as a failed LP.
     """
-    result = linprog(c, method="highs-ipm", **kwargs)
+    limit = {"time_limit": LP_TIME_LIMIT}
+    result = linprog(c, method="highs-ipm", options=limit, **kwargs)
     for method in ("highs-ipm", "highs-ds"):
         if result.status not in (2, 4):
             break
-        result = linprog(c, method=method, options={"presolve": False}, **kwargs)
+        result = linprog(c, method=method, options={"presolve": False, **limit}, **kwargs)
     return result
 
 
