@@ -417,8 +417,20 @@ Theorem~\ref{thm:unavoidable} applies even without conditioning on the tree. For
 fifth target, (0, 8, 10), the two-way marginals nearly determine the count (width 8),
 yet NAPSU-MQ never covers it: given the measured tree its model is simply wrong there.
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/same_marginals.pdf}
+\caption{Two datasets with the same measured marginals: NLTCS and $D'$ agree on $n$,
+every one-way marginal and the 15 two-way marginals of the released tree, but the count
+of cell $(0,7,12)$ is 8,183 in NLTCS and 11,097 in $D'$ (dashed). NAPSU-MQ's 95\%
+intervals, 20 releases on each dataset, have the same distribution on both and contain
+neither count. The \textsc{fission}-3 certificate of one release contains the
+identified interval and both counts.}
+\label{fig:same}
+\end{figure}
+
 \paragraph{Two datasets, one release.} Theorem~\ref{thm:unavoidable} can be made
-concrete. We fix the tree MST selected in the first NLTCS run and build a second
+concrete (Fig.~\ref{fig:same}). We fix the tree MST selected in the first NLTCS run and build a second
 dataset $D'$ with the same 21,574 records, the same one-way marginals and the same 15
 measured two-way marginals, but with the count of target $(0,7,12)$ at the upper end of
 its identified interval $[852, 11{,}097]$: 11,097 records, against 8,183 in NLTCS. A
