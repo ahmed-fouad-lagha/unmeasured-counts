@@ -105,7 +105,7 @@ converges to the lower bound as the release becomes informative
 (Theorem~\ref{thm:fission}, Corollary~\ref{cor:efficient}).
 
 Under the real MST mechanism the certificates cover at the nominal rate on four
-benchmark datasets. On NLTCS at $\varepsilon = 1$ their excess width is 1.05--1.12 times
+benchmark datasets. On NLTCS at $\varepsilon = 1$ their excess width is 1.07--1.12 times
 the oracle optimum, as the theory predicts, against 2.8 times for a simultaneous
 confidence box. Our method requires the noisy measurements, not only the synthetic
 records; the MST implementation computes them internally but returns only the synthetic
@@ -179,8 +179,10 @@ sum to $\mathbf 1^\top$ and no separate intercept is needed.
 Let $T(x)$ be any statistic such that the law of the mechanism's output depends on $x$
 only through $T(x)$. For a fixed workload $T(x) = Ax$. For MST, the tree selection reads
 every two-way marginal, so $T(x)$ is the set of all one- and two-way marginals. Define
-$L_T, U_T$ as in~\eqref{eq:lp} with the constraint $T(x') = T(x)$, and
-$\Delta_T = U_T - L_T$.
+$L_T(x)$ and $U_T(x)$ as the minimum and maximum of $c^\top x'$ over datasets (integer
+histograms) $x'$ with $T(x') = T(x)$, and $\Delta_T = U_T - L_T$. The linear relaxation
+of Section~\ref{sec:setting} can only be wider; for a fixed tree workload the two
+coincide~\cite{dobra2001bounds}.
 
 \begin{theorem}[Unavoidable width]\label{thm:unavoidable}
 Let $[\hat l,\hat u]$ be any interval computed from the mechanism's output, possibly
@@ -271,7 +273,7 @@ Condition on everything except the two-way noise $Z$. Given that, the tree, the 
 $A$ and the direction are fixed, $\bar w$ is dual feasible by construction, and $Z\sim
 N(0,I)$ because MST draws it after the selection. Weak duality gives $U(Ax)\le\bar
 w^\top Ax = \hat u - \sigma\bar w^\top Z - z\sigma\|\bar w\|$, so
-$\Pr(\hat u<U\mid\cdot)=\Phi(-z) = \alpha/2$. The lower endpoint is symmetric and a
+$\Pr(\hat u<U\mid\cdot)\le\Pr(\sigma\bar w^\top Z>z\sigma\|\bar w\|)=\alpha/2$. The lower endpoint is symmetric and a
 union bound completes the proof.
 \qed\end{proof}
 
@@ -322,7 +324,7 @@ p_\tau = \sum_j\bar\Phi(\delta_j/\sigma_f).
 \end{theorem}
 
 \begin{corollary}[Asymptotic efficiency]\label{cor:efficient}
-Let $m = \min_j\delta_j/\sigma$ with the number of facets, $G/\sigma$ and $K$ fixed.
+Let $m = \min_j\delta_j/\sigma$ with the number $J$ of facets, $G/\sigma$ and $K$ fixed.
 For $c>2$ and $\tau_m = m/\sqrt{2c\log m}$,
 \[
 \frac{\E[\hat u - U(b)]}{z\sigma\kappa^*} = 1+\frac{c\log m}{m^2}\big(1+o(1)\big)
@@ -388,15 +390,18 @@ Method & cov. & excess & cov. & excess & cov. & excess & cov. & excess\\
 \paragraph{RQ1: validity.} Table~\ref{tab:main} shows that all certificates cover at or above
 the nominal level under the real mechanism, including its private tree selection and
 compression. Per target, oracle coverage on NLTCS
-ranges from 0.927 to 0.990 over 300 runs; with ten targets, a minimum this low has
-probability about 0.39 under exact calibration. \emph{Answer:} yes, on every dataset.
+ranges from 0.927 to 0.990 over 300 runs; with nine unmeasured targets, a minimum this
+low has probability about 0.36 under exact calibration. \emph{Answer:} yes, on every dataset.
 
 \paragraph{RQ2: efficiency.} On NLTCS the fission certificates are 1.07 and 1.12 times the
 oracle's excess, against the predicted 1.054 and 1.118. On Titanic, the smallest
 dataset, they are 1.27 and 1.25: the reference often falls in the wrong cell, as
 Theorem~\ref{thm:fission} predicts for a small margin-to-noise ratio, and the two
 values of $\tau$ trade noisier references against noisier certification. On Adult they
-are 1.65 and 1.55. The box pays 2.6--7.2 times the oracle excess. Without data the
+are 1.65 and 1.55 although $n$ is large, against our prediction in terms of
+$n\sqrt\rho$. The excess comes from three-way targets with small counts (one is a
+single record), consistent with references close to a cell boundary: the margin $m$
+depends on the counts near the target, and $n\sqrt\rho$ is only a proxy for it. The box pays 2.6--7.2 times the oracle excess. Without data the
 direction is poor: 3.4 to 61 times.
 
 The lower bound itself is tight. On a four-cycle release (four attributes with
@@ -411,9 +416,11 @@ cover the true count for 1 of 900 unmeasured target-runs and for all 100 measure
 ones. Their median width on unmeasured targets is 302, against a median identified width
 of 3,650; 90\% of their midpoints lie inside the identified interval. The intervals are
 centred on a plausible value and are far too narrow. Relative to all two-way marginals,
-which MST's selection reads, the identified width of four of the five three-way targets
-is 471--1,273, and NAPSU-MQ is narrower in 97--100\% of runs, so
-Theorem~\ref{thm:unavoidable} applies even without conditioning on the tree. For the
+which MST's selection reads, the linear relaxation gives widths of 471--1,273 for four of
+the five three-way targets, and NAPSU-MQ is narrower in 97--100\% of runs. These widths
+are upper bounds on $\Delta_T$, since this workload is not decomposable, so they suggest
+but do not prove that Theorem~\ref{thm:unavoidable} applies without conditioning on the
+tree; the fixed-workload example below is exact. For the
 fifth target, (0, 8, 10), the two-way marginals nearly determine the count (width 8),
 yet NAPSU-MQ never covers it: given the measured tree its model is simply wrong there.
 
