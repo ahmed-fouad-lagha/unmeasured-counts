@@ -67,7 +67,21 @@ So the certificate's excess over $\Delta$ is optimal up to the $z_{\alpha/2}/z_\
    - For fixed workloads, including NAPSU-MQ with fixed queries, $T$ is the measured marginals and the theorem covers every unmeasured target.
    - The nltcs experiment used MST's selection in NAPSU-MQ. Pair targets there are covered by the fixed-tree version only, conditionally on the tree, which is not Theorem 5 as stated. The triples are covered as stated, once $\Delta_T$ is computed relative to all two-way marginals.
 
-   **To do:** compute $\Delta_T$ relative to all two-way marginals for the nltcs triples, and report it beside NAPSU-MQ's widths.
+   **Done (2026-12-17).** $\Delta_T$ relative to all two-way marginals for the nltcs triples (true data; NAPSU-MQ from `results/napsu_mq/nltcs_eps1.csv`, 100 releases, $\varepsilon = 1$):
+
+   | Target | Truth | $\Delta$, all pairs | $\Delta$, MST tree (median) | NAPSU width (median, max) | NAPSU narrower than all-pairs $\Delta$ | NAPSU coverage |
+   |---|---|---|---|---|---|---|
+   | (3, 10, 12) | 14857 | 471 | 4648 | 374, 490 | 0.97 | 0.00 |
+   | (0, 7, 12) | 8183 | 686 | 11097 | 296, 389 | 1.00 | 0.00 |
+   | (0, 1, 12) | 2868 | 1003 | 3268 | 140, 190 | 1.00 | 0.00 |
+   | (6, 14, 15) | 3080 | 1273 | 5347 | 134, 209 | 1.00 | 0.00 |
+   | (0, 8, 10) | 5971 | 8 | 6997 | 225, 330 | 0.00 | 0.00 |
+
+   **What this means:**
+   - Unconditionally, under MST's adaptive selection, Theorem 5 applies to four of the five triples (NAPSU-MQ is narrower than the all-pairs width in 97–100% of releases), but the forced width is modest: 471–1273, not 3000–11000.
+   - The large widths are relative to the tree MST *publishes*. The certificate must use those (it sees only the published marginals); the impossibility argument, stated for what the mechanism *reads*, gives the smaller widths.
+   - (0, 8, 10) is nearly determined by the two-way marginals, yet NAPSU-MQ never covers it. Its failure there is model error given the measured tree, not an unavoidable width. Theorem 5 explains narrow intervals failing; it does not explain all of NAPSU-MQ's misses.
+   - **For the paper:** state Theorem 5 for fixed workloads (census tables, NAPSU-MQ's own setting, analyses given the published tree), and report the all-pairs widths as the honest unconditional version under MST. The same-marginals demonstration (§5) should use a fixed workload.
 2. **Integers.** $L_T$ and $U_T$ are over integer histograms.
    - For decomposable releases and full-table cells, the integer bounds equal the LP bounds (Dobra & Fienberg, Theorem 1).
    - Otherwise, the LP width is an upper bound on $\Delta_T$. The theorem should be stated with the integer width, and the gap reported if it is ever material.
