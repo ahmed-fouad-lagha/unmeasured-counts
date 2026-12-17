@@ -417,30 +417,40 @@ Theorem~\ref{thm:unavoidable} applies even without conditioning on the tree. For
 fifth target, (0, 8, 10), the two-way marginals nearly determine the count (width 8),
 yet NAPSU-MQ never covers it: given the measured tree its model is simply wrong there.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{figures/same_marginals.pdf}
+\begin{table}[t]
 \caption{Two datasets with the same measured marginals: NLTCS and $D'$ agree on $n$,
-every one-way marginal and the 15 two-way marginals of a fixed MST tree, but the count
-of cell $(0,7,12)$ differs (dashed). Each line is a 95\% interval from one release of
-these tables at $\varepsilon=1$; red intervals miss the true count. All 40
-\textsc{fission}-3 certificates contain it; none of the 40 NAPSU-MQ intervals does.}
-\label{fig:same}
-\end{figure}
+every one-way marginal and the 15 two-way marginals of a fixed MST tree, so they have
+the same identified interval for cell $(0,7,12)$, but different counts. Medians of
+95\% intervals over 20 releases per dataset at $\varepsilon=1$, and the number that
+contain the true count.}
+\label{tab:same}
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{NLTCS (count 8,183)} & \multicolumn{2}{c}{$D'$ (count 11,097)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & interval & covers & interval & covers\\
+\midrule
+identified interval        & [852, 11,097] & -- & [852, 11,097] & --\\
+\textsc{fission}-3         & [750, 11,136] & 20/20 & [737, 11,152] & 20/20\\
+NAPSU-MQ                   & [5,914, 6,223] & 0/20 & [5,922, 6,222] & 0/20\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \paragraph{Two datasets, one release.} Theorem~\ref{thm:unavoidable} can be made
-concrete (Fig.~\ref{fig:same}). We fix the tree MST selected in the first NLTCS run and build a second
+concrete (Table~\ref{tab:same}). We fix the tree MST selected in the first NLTCS run and build a second
 dataset $D'$ with the same 21,574 records, the same one-way marginals and the same 15
 measured two-way marginals, but with the count of target $(0,7,12)$ at the upper end of
 its identified interval $[852, 11{,}097]$: 11,097 records, against 8,183 in NLTCS. A
 vertex of the upper program~\eqref{eq:lp} is integral here, so $D'$ is a dataset of
 records, not a fractional table. Any mechanism that reads only these tables has the
-same output distribution on both datasets. We ran NAPSU-MQ with this workload 20 times
-on each. The median interval is $[5{,}914, 6{,}223]$ on NLTCS and $[5{,}922, 6{,}222]$
-on $D'$; none of the 40 intervals contains either true count. The \textsc{fission}-3
-certificates on 20 releases of the same tables per dataset have median
-$[750, 11{,}136]$ on NLTCS and $[737, 11{,}152]$ on $D'$, and all 40 contain the
-true count. \emph{Answer:} model-based
+same output distribution on both datasets. We ran NAPSU-MQ and \textsc{fission}-3
+with this workload 20 times on each. No valid interval can be narrower than the
+identified interval, since both counts are possible; the certificates exceed it by
+1.3--1.5\% (median) and contain the true count in all 40 runs. NAPSU-MQ's intervals are 300
+wide, have the same distribution on both datasets, and contain neither count.
+\emph{Answer:} model-based
 intervals are narrow and almost never contain the true count of an unmeasured target,
 and Theorem~\ref{thm:unavoidable} shows that no narrow interval could do so for every
 dataset.
