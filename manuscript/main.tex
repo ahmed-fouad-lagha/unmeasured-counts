@@ -135,6 +135,19 @@ $(\varepsilon,\delta)$ by the conversion of Canonne et al.~\cite{canonne2020disc
 Since neighbouring datasets differ in size, $n$ is not public, and we work with counts
 rather than proportions.
 
+\paragraph{Parties and the failure we address.} A curator holds the confidential
+dataset, runs the mechanism, and publishes the synthetic records together with the
+selected scopes, the noise scale $\sigma$ and, as we argue in
+Section~\ref{sec:discussion}, the noisy measurements $y$. An analyst, for example a
+policy unit, a researcher or an auditor, sees only this publication. Differential
+privacy limits what anyone learns about an individual; that is not our concern here.
+Our concern is the failure on the other side: the analyst reports a count read from
+the synthetic data with a confidence statement that the publication does not support,
+and decisions based on the count, such as sizing a service for a subgroup, inherit an
+error that no number of synthetic samples reveals. Since the analyst cannot tell which
+of the datasets consistent with the publication produced it, we ask for intervals that
+are valid for all of them.
+
 \paragraph{Identified interval.} The release determines $x$ only through $b = Ax$. The
 \emph{identified interval} of the target is $\Id(b) = [L(b),U(b)]$, with
 \begin{equation}\label{eq:lp}
@@ -415,6 +428,18 @@ have the same distribution on both datasets; on the first release
 
 %-------------------------------------------------------------------------------------
 \section{Related work}\label{sec:related}
+
+\paragraph{Privacy risk of synthetic data.} Security work on synthetic data has
+focused on what it leaks. Stadler et al.~\cite{stadler2022groundhog} show that it is
+hard to predict which signals a synthetic dataset preserves, so both its privacy gain and
+its utility loss vary widely; membership inference is the standard audit, and proxy
+metrics such as the distance to the closest record can
+mislead~\cite{meeus2023achilles,yao2025dcr}. Annamalai et
+al.~\cite{annamalai2024linear} solve a linear program over three-way marginal queries
+answered on synthetic data to reconstruct secret attributes. We use linear programs
+over the measured marginals in the opposite direction: to bound what a release
+supports about a count, and to make the unpredictability of utility that Stadler et
+al.\ observe precise for counts the generator did not measure.
 
 \paragraph{Uncertainty for private synthetic data.} NAPSU-MQ~\cite{raisa2023noise}
 propagates noise-aware posterior uncertainty to downstream analyses by multiple
