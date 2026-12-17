@@ -105,8 +105,8 @@ Under the real MST mechanism the certificates cover at the nominal rate on four
 benchmark datasets. On NLTCS at $\varepsilon = 1$ their excess width is 1.05--1.12 times
 the oracle optimum, as the theory predicts, against 2.8 times for a simultaneous
 confidence box. Our method requires the noisy measurements, not only the synthetic
-records; the MST implementation already returns them, and we recommend that generators
-publish them (Section~\ref{sec:discussion}).
+records; the MST implementation computes them internally but returns only the synthetic
+data, and we recommend that generators publish them (Section~\ref{sec:discussion}).
 
 %-------------------------------------------------------------------------------------
 \section{Setting}\label{sec:setting}
@@ -431,8 +431,9 @@ of the identification program.
 \section{Discussion and limitations}\label{sec:discussion}
 
 \paragraph{What the analyst needs.} The certificates use the noisy measurements, not the
-synthetic records. Publishing them costs no privacy, since they are already computed,
-and the MST implementation returns them alongside the synthetic data. Statistical agencies publish noisy tables
+synthetic records. Publishing them costs no privacy, since they are already computed:
+in the reference implementation of MST~\cite{mckenna2021permute} they are an
+intermediate result that is discarded after the model is fitted. Statistical agencies publish noisy tables
 directly~\cite{abowd2022topdown}. When only synthetic records are released, our
 guarantees do not apply.
 
