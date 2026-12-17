@@ -16,6 +16,7 @@ interval, and kappa (norms of the oracle directions).
 Usage: PYTHONPATH=src python experiments/coverage.py OUT.csv DATASET EPSILON RUNS [WORKERS]
 Runs go in batches of 30 with fresh worker processes (bounds memory: each MST release
 compiles new Private-PGM programs); each batch is saved, and saved batches are skipped.
+Rerunning with a larger RUNS on a finished OUT.csv keeps its runs and adds the rest.
 """
 from __future__ import annotations
 
@@ -122,9 +123,13 @@ def main():
     out, dataset, epsilon, runs = sys.argv[1], sys.argv[2], float(sys.argv[3]), int(sys.argv[4])
     workers = int(sys.argv[5]) if len(sys.argv) > 5 else 4
     tasks = [(dataset, epsilon, i) for i in range(runs)]
+    merged = pd.read_csv(out) if Path(out).exists() else None  # extend an earlier, shorter run
     parts = []
     for start in range(0, runs, BATCH):
         part = Path(f"{out}.part{start:05d}.csv")
+        batch = set(range(start, min(start + BATCH, runs)))
+        if merged is not None and batch <= set(merged["run"]):
+            merged[merged["run"].isin(batch)].to_csv(part, index=False)
         if not part.exists():
             with ProcessPoolExecutor(workers) as pool:
                 rows = [r for result in pool.map(guarded, tasks[start:start + BATCH]) for r in result]
