@@ -25,15 +25,25 @@ def clustered_se(covered: pd.Series, run: pd.Series) -> float:
     return float(np.sqrt(r / (r - 1) * (resid ** 2).sum()) / per_run["size"].sum())
 
 
-def summarize(path: Path) -> pd.DataFrame:
+def unmeasured_cases(path: Path) -> tuple[pd.DataFrame, int]:
+    """Target-releases of an unmeasured target with an identified interval, and the
+    number of unmeasured target-releases whose LP or QP failed."""
     data = pd.read_csv(path)
     if "skipped" in data:  # target cell merged away by MST's compression
         data = data[data["skipped"].isna()]
     data = data[~data["measured"].fillna(False).astype(bool)]  # a failed release has no scope
-    failed = int(data["id_low"].isna().sum())  # releases or targets whose LP or QP failed
-    data = data[data["id_low"].notna()]
+    return data[data["id_low"].notna()], int(data["id_low"].isna().sum())
+
+
+def excess(data: pd.DataFrame, method: str) -> pd.Series:
+    """Width of a method's interval beyond the identified interval."""
+    return data[f"{method}:high"] - data[f"{method}:low"] - (data["id_up"] - data["id_low"])
+
+
+def summarize(path: Path) -> pd.DataFrame:
+    data, failed = unmeasured_cases(path)
     width = data["id_up"] - data["id_low"]
-    oracle = float(np.median(data["ORACLE:high"] - data["ORACLE:low"] - width))
+    oracle = float(np.median(excess(data, "ORACLE")))
     rows = []
     for m in METHODS:
         low, high = data[f"{m}:low"], data[f"{m}:high"]
@@ -42,7 +52,7 @@ def summarize(path: Path) -> pd.DataFrame:
                      "cov": covered.mean(),
                      "cov_se": clustered_se(covered, data["run"]),
                      "cov_truth": ((low <= data["truth"]) & (data["truth"] <= high)).mean(),
-                     "excess": float(np.median(high - low - width)) / oracle})
+                     "excess": float(np.median(excess(data, m))) / oracle})
     out = pd.DataFrame(rows).set_index("method")
     out.attrs.update(runs=data["run"].nunique(), cases=len(data), failed=failed,
                      id_width=float(np.median(width)))

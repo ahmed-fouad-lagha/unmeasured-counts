@@ -1,0 +1,190 @@
+"""Figures of the paper, computed from the committed results.
+
+For each figure, the values it plots are written to OUT_DIR/NAME.csv and the figure to
+OUT_DIR/NAME.pdf, typeset with LaTeX at the size it is printed (LNCS text width 122 mm).
+
+- intervals  Figure 1. One MST release of NLTCS (epsilon = 1): for each of the ten
+             targets, the identified interval of the released tree, NAPSU-MQ's 95%
+             interval from that release (results/napsu_mq/nltcs_eps1.csv, seed 0), and
+             the FISSION-3 certificate from a Gaussian release of the same tree at MST's
+             two-way noise scale. Values are divided by the true count.
+- epsilon    Figure 2. Median excess width of FISSION-3 over median oracle excess, as in
+             Table 1, at epsilon 0.3, 1 and 3 (results/coverage), on the targets that are
+             unmeasured in at least 90% of releases at every epsilon. Error bars: 95%
+             bootstrap intervals, resampling releases.
+
+Usage: PYTHONPATH=src python experiments/figures.py OUT_DIR [NAME ...]
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import zlib
+from pathlib import Path
+
+import matplotlib
+import numpy as np
+import pandas as pd
+
+from private_structural_identification import datasets
+from private_structural_identification.certificates import certify, fission, project_to_cone, shortest_optimal_direction
+from private_structural_identification.junction_tree import CountLP
+from private_structural_identification.releases import cdp_rho
+from table import excess, unmeasured_cases
+
+matplotlib.use("pdf")
+import matplotlib.pyplot as plt  # noqa: E402
+
+TEXT_WIDTH = 122 / 25.4  # inches
+EPSILON, DELTA, ALPHA, TAU = 1.0, 1e-9, 0.05, 3.0
+NAPSU_RESULTS, NAPSU_SEED = Path("results/napsu_mq/nltcs_eps1.csv"), 0
+EPSILONS = {0.3: "0p3", 1.0: "1", 3.0: "3"}
+EPSILON_DATASETS = {"nltcs": "NLTCS", "titanic": "Titanic", "adult": "Adult"}
+STABLE, BOOTSTRAP = 0.9, 2000
+GREY, ACCENT = "0.82", "#b2182b"
+
+
+def set_style() -> None:
+    plt.rcParams.update({
+        "text.usetex": True, "font.family": "serif", "font.size": 8,
+        "axes.linewidth": 0.5, "axes.spines.top": False, "axes.spines.right": False,
+        "xtick.major.width": 0.5, "ytick.major.width": 0.5,
+        "xtick.major.size": 2.5, "ytick.major.size": 2.5,
+        "legend.frameon": False, "savefig.bbox": "tight", "savefig.pad_inches": 0.01,
+    })
+
+
+# -- Figure 1 ---------------------------------------------------------------------------
+def intervals_data() -> pd.DataFrame:
+    data = datasets.load("nltcs")
+    napsu = pd.read_csv(NAPSU_RESULTS)
+    napsu = napsu[napsu["seed"] == NAPSU_SEED].reset_index(drop=True)
+    edges = ast.literal_eval(napsu["edges"].iloc[0])
+    sigma = float(np.sqrt(3 / (2 * cdp_rho(EPSILON, DELTA)) * (len(data.cardinalities) - 1)))
+    rows = []
+    for index, (scope, cell) in enumerate(datasets.targets(data)):
+        line = napsu.iloc[index]
+        if ast.literal_eval(line["scope"]) != tuple(scope) or line["truth"] != data.count(scope, cell):
+            raise ValueError(f"NAPSU-MQ results do not match target {index}.")
+        table = np.zeros(tuple(data.cardinalities[v] for v in scope))
+        table[tuple(cell)] = 1.0
+        model = CountLP(data.cardinalities, edges, scope, table)
+        counts = model.clique_counts(data.records)
+        id_low, id_up = model.identified_interval_at(counts)
+        b = model.A @ counts
+        rng = np.random.default_rng(zlib.crc32(f"figure-intervals-nltcs-{index}".encode()))
+        f, g, _, sd_g = fission(b + rng.normal(0.0, sigma, b.shape), sigma, TAU, rng)
+        low, high = certify(shortest_optimal_direction(model, project_to_cone(model, f)), g, sd_g, ALPHA)
+        rows.append({"target": index, "ways": len(scope), "measured": bool(line["measured"]),
+                     "truth": int(line["truth"]), "id_low": id_low, "id_up": id_up,
+                     "napsu_low": line["low"], "napsu_high": line["high"],
+                     "certificate_low": low, "certificate_high": high})
+    return pd.DataFrame(rows)
+
+
+def plot_intervals(frame: pd.DataFrame, out: Path) -> None:
+    frame = frame.sort_values(["measured", "ways", "target"], ascending=[False, True, True])
+    number = frame.groupby(["measured", "ways"]).cumcount() + 1
+    labels = np.where(frame["measured"], "measured pair",
+                      frame["ways"].map({2: "pair", 3: "triple"}) + " " + number.astype(str))
+    rel = frame[[c for c in frame if c.endswith(("_low", "_up", "_high"))]].div(frame["truth"], axis=0)
+    rows = -np.arange(len(frame))
+
+    fig, ax = plt.subplots(figsize=(0.9 * TEXT_WIDTH, 2.4))
+    ax.hlines(rows, rel["id_low"], rel["id_up"], color=GREY, lw=6, label="identified interval")
+    ax.hlines(rows + 0.22, rel["certificate_low"], rel["certificate_high"], color="black", lw=1,
+              label=r"certificate (\textsc{fission}-3)")
+    ax.hlines(rows - 0.22, rel["napsu_low"], rel["napsu_high"], color=ACCENT, lw=2.2,
+              label=r"NAPSU-MQ 95\% interval")
+    ax.vlines(1.0, rows[-1] - 0.5, 0.55, color="black", lw=0.6, linestyles=(0, (3, 2)))
+    ax.text(1.0, 0.65, "true count", ha="center", va="bottom", fontsize=7)
+    ax.set_yticks(rows, labels)
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    ax.set_xlim(0, 1.8)
+    ax.set_xticks([0, 0.5, 1, 1.5], ["0", "0.5", "1", "1.5"])
+    ax.set_ylim(rows[-1] - 0.5, 0.9)
+    ax.set_xlabel("count divided by the true count")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=3, handlelength=1.5, columnspacing=1.2)
+    fig.savefig(out)
+    plt.close(fig)
+
+
+# -- Figure 2 ---------------------------------------------------------------------------
+def ratio_with_interval(data: pd.DataFrame, rng: np.random.Generator) -> tuple[float, float, float]:
+    """Median FISSION-3 excess over median oracle excess, with a 95% bootstrap interval
+    that resamples releases (the targets of one release share its noise)."""
+    oracle, fission3 = excess(data, "ORACLE").to_numpy(), excess(data, "FISSION-3").to_numpy()
+    groups = [np.flatnonzero(data["run"].to_numpy() == run) for run in data["run"].unique()]
+    draws = np.empty(BOOTSTRAP)
+    for i in range(BOOTSTRAP):
+        pick = np.concatenate([groups[j] for j in rng.integers(len(groups), size=len(groups))])
+        draws[i] = np.median(fission3[pick]) / np.median(oracle[pick])
+    low, high = np.percentile(draws, [2.5, 97.5])
+    return float(np.median(fission3) / np.median(oracle)), float(low), float(high)
+
+
+def epsilon_data() -> pd.DataFrame:
+    rng = np.random.default_rng(0)
+    rows = []
+    for name, label in EPSILON_DATASETS.items():
+        cases = {eps: unmeasured_cases(Path(f"results/coverage/{name}_eps{tag}.csv"))[0]
+                 for eps, tag in EPSILONS.items()}
+        shares = [c.groupby("target").size() / c["run"].nunique() for c in cases.values()]
+        stable = sorted(set.intersection(*[set(s.index[s >= STABLE]) for s in shares]))
+        for eps, c in cases.items():
+            kept = c[c["target"].isin(stable)]
+            ratio, low, high = ratio_with_interval(kept, rng)
+            rows.append({"dataset": label, "epsilon": eps, "targets": " ".join(map(str, stable)),
+                         "releases": kept["run"].nunique(), "ratio": ratio, "low": low, "high": high})
+    return pd.DataFrame(rows)
+
+
+def plot_epsilon(frame: pd.DataFrame, out: Path) -> None:
+    fig, ax = plt.subplots(figsize=(0.66 * TEXT_WIDTH, 2.1))
+    limit = np.sqrt(1 + TAU ** -2)
+    ax.axhline(limit, color="0.5", lw=0.6, ls=(0, (3, 2)), zorder=0)
+    ax.annotate(r"$\sqrt{1+\tau^{-2}}$", (0.25, limit), xytext=(2, -2), textcoords="offset points",
+                ha="left", va="top", fontsize=7, color="0.35")
+    for (label, group), marker in zip(frame.groupby("dataset", sort=False), ("o", "s", "^")):
+        ax.errorbar(group["epsilon"], group["ratio"],
+                    yerr=[group["ratio"] - group["low"], group["high"] - group["ratio"]],
+                    color="black", lw=0.8, marker=marker, ms=3.5, mfc="white", mew=0.8,
+                    capsize=1.5, elinewidth=0.6)
+        ax.annotate(label, (group["epsilon"].iloc[-1], group["ratio"].iloc[-1]), xytext=(6, 0),
+                    textcoords="offset points", va="center",
+                    bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.5})
+    ax.set_xscale("log")
+    ax.set_xticks(list(EPSILONS), [f"{e:g}" for e in EPSILONS])
+    ax.minorticks_off()
+    ax.set_xlim(0.25, 4.6)
+    ax.set_ylim(0.95, None)
+    ax.set_xlabel(r"$\varepsilon$")
+    ax.set_ylabel("excess width / oracle excess")
+    fig.savefig(out)
+    plt.close(fig)
+
+
+FIGURES = {"intervals": (intervals_data, plot_intervals), "epsilon": (epsilon_data, plot_epsilon)}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("out_dir", type=Path)
+    parser.add_argument("names", nargs="*", help=f"figures to make (default: all of {', '.join(FIGURES)})")
+    args = parser.parse_args()
+    unknown = set(args.names) - set(FIGURES)
+    if unknown:
+        parser.error(f"unknown figure(s): {', '.join(sorted(unknown))}")
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    set_style()
+    for name in args.names or FIGURES:
+        compute, plot = FIGURES[name]
+        frame = compute()
+        frame.to_csv(args.out_dir / f"{name}.csv", index=False)
+        plot(frame, args.out_dir / f"{name}.pdf")
+        print(f"{name}: {args.out_dir / name}.pdf")
+
+
+if __name__ == "__main__":
+    main()

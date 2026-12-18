@@ -50,6 +50,9 @@ Each result in the paper, the command that produces it, and its run time on a la
 | Table 1, Fire | `uv run python experiments/coverage.py results/coverage/fire_eps1.csv fire 1.0 60` | ~3 h |
 | Table 1, MSNBC | `uv run python experiments/coverage.py results/coverage/msnbc_eps1.csv msnbc 1.0 30` | ~2 h |
 | Table 1 (summary) | `uv run python experiments/table.py results/coverage/*_eps1.csv` | seconds |
+| Figure 2, other ε | the Titanic, NLTCS (300 releases) and Adult (60) commands above with `0.3` and `3.0` in place of `1.0`, writing `*_eps0p3.csv` and `*_eps3.csv` | ~1 h each; Adult ~1–2 h |
+| RQ2, gap and noise terms of fission | `uv run python experiments/fission_gap.py results/fission_gap/titanic_eps1.csv titanic 1.0 30`; likewise NLTCS 20, Adult 6, Fire 3, MSNBC 3 releases | ~1 h in all |
+| Figures 1 and 2 | `uv run python experiments/figures.py results/figures` (needs LaTeX; writes each figure's values as CSV next to its PDF) | seconds |
 | Lower bound is tight (Sec. 5) | `uv run python experiments/lower_bound.py results/lower_bound/lower_bound.csv` | short |
 | NAPSU-MQ on NLTCS (Sec. 5) | `.venv-napsu/bin/python experiments/napsu_mq.py results/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100` | ~9 h |
 | Table 2, dataset | `uv run python experiments/same_marginals.py results/same_marginals` | ~1 min |
