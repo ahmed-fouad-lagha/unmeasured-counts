@@ -46,8 +46,8 @@ both bounds: duality yields an interval that is valid for every dataset and ever
 direction, exact message passing on a junction tree makes it valid regardless of solver
 accuracy, and data fission selects the direction from the release itself at a cost of a
 factor $\sqrt{1+\tau^{-2}}$ that vanishes as the release becomes informative. Under
-the real MST mechanism on four benchmark datasets the certificates cover at the nominal
-rate and are within \pending{7--65\%} of the oracle optimum, whereas model-based
+the real MST mechanism on five benchmark datasets the certificates cover at the nominal
+rate and are within 7--65\% of the oracle optimum, whereas model-based
 intervals from synthetic data (NAPSU-MQ) cover the true count in 1 of 900 unmeasured
 cases on NLTCS.
 \keywords{Differential privacy \and Synthetic data \and Partial identification \and
@@ -104,7 +104,7 @@ $\sqrt{1+\tau^{-2}}$ once the first copy identifies the optimal face, and the ex
 converges to the lower bound as the release becomes informative
 (Theorem~\ref{thm:fission}, Corollary~\ref{cor:efficient}).
 
-Under the real MST mechanism the certificates cover at the nominal rate on four
+Under the real MST mechanism the certificates cover at the nominal rate on five
 benchmark datasets. On NLTCS at $\varepsilon = 1$ their excess width is 1.07--1.12 times
 the oracle optimum, as the theory predicts, against 2.8 times for a simultaneous
 confidence box. Our method requires the noisy measurements, not only the synthetic
@@ -341,12 +341,12 @@ prediction before running the experiments.
 %-------------------------------------------------------------------------------------
 \section{Experiments}\label{sec:experiments}
 
-\paragraph{Setup.} We use four discretized benchmark datasets of the marginal-release
+\paragraph{Setup.} We use five discretized benchmark datasets of the marginal-release
 literature~\cite{mckenna2022aim}: Titanic ($n=1{,}304$, 9 attributes), NLTCS
-($21{,}574$, 16), Adult ($48{,}842$, 15) and Fire ($305{,}119$, 15)\pending{, and
-MSNBC ($989{,}818$, 16)}. For each dataset we fix ten targets in advance, five two-way
+($21{,}574$, 16), Adult ($48{,}842$, 15), Fire ($305{,}119$, 15) and
+MSNBC ($989{,}818$, 16). For each dataset we fix ten targets in advance, five two-way
 and five three-way cells, drawn at random. We run the MST implementation distributed
-with Private-PGM at $\varepsilon = 1$, $\delta = 10^{-9}$, 300 times (Adult 150, Fire 60) per
+with Private-PGM at $\varepsilon = 1$, $\delta = 10^{-9}$, 300 times (Adult 150, Fire 60, MSNBC 30) per
 dataset with fresh randomness, so the tree, the compression and the noise vary across
 runs. A target is skipped in a run if compression merges its value. We ask three questions.
 \textbf{RQ1}: do the certificates cover at the nominal rate under the real mechanism,
@@ -368,21 +368,23 @@ rules.
 \begin{table}[t]
 \caption{Unmeasured targets, MST at $\varepsilon=1$. Coverage of the identified
 interval (nominal 0.95) and median excess width relative to the oracle. Monte Carlo
-standard errors of coverage, clustered by release, are at most 0.006. All methods
-cover the true count in at least 99.8\% of cases.}
+standard errors of coverage, clustered by release, are at most 0.006 (MSNBC, with 30
+releases: 0.018). All methods cover the true count in at least 99.8\% of cases (MSNBC:
+97.8\%).}
 \label{tab:main}
 \centering\small
-\begin{tabular}{lcccccccc}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccccccc}
 \toprule
- & \multicolumn{2}{c}{Titanic} & \multicolumn{2}{c}{NLTCS} & \multicolumn{2}{c}{Adult} & \multicolumn{2}{c}{Fire}\\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
-Method & cov. & excess & cov. & excess & cov. & excess & cov. & excess\\
+ & \multicolumn{2}{c}{Titanic} & \multicolumn{2}{c}{NLTCS} & \multicolumn{2}{c}{Adult} & \multicolumn{2}{c}{Fire} & \multicolumn{2}{c}{MSNBC}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+Method & cov. & excess & cov. & excess & cov. & excess & cov. & excess & cov. & excess\\
 \midrule
-\textsc{oracle}     & 0.961 & 1.00 & 0.958 & 1.00 & 0.962 & 1.00 & 0.981 & 1.00\\
-\textsc{fission}-3  & 0.978 & 1.27 & 0.960 & 1.07 & 0.978 & 1.65 & 0.993 & 1.61\\
-\textsc{fission}-2  & 0.972 & 1.25 & 0.953 & 1.12 & 0.978 & 1.55 & 0.987 & 1.52\\
-\textsc{box}        & 1.000 & 2.62 & 1.000 & 2.79 & 1.000 & 7.23 & 1.000 & 7.27\\
-\textsc{data-free}  & 0.993 & 3.43 & 0.999 & 61.5 & 0.992 & 29.0 & 0.989 & 1.12\\
+\textsc{oracle}     & 0.961 & 1.00 & 0.958 & 1.00 & 0.962 & 1.00 & 0.981 & 1.00 & 0.952 & 1.00\\
+\textsc{fission}-3  & 0.978 & 1.27 & 0.960 & 1.07 & 0.978 & 1.65 & 0.993 & 1.61 & 0.981 & 1.49\\
+\textsc{fission}-2  & 0.972 & 1.25 & 0.953 & 1.12 & 0.978 & 1.55 & 0.987 & 1.52 & 0.981 & 1.44\\
+\textsc{box}        & 1.000 & 2.62 & 1.000 & 2.79 & 1.000 & 7.23 & 1.000 & 7.27 & 1.000 & 12.4\\
+\textsc{data-free}  & 0.993 & 3.43 & 0.999 & 61.5 & 0.992 & 29.0 & 0.989 & 1.12 & 0.993 & 983\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -403,16 +405,18 @@ values of $\tau$ trade noisier references against noisier certification. On Adul
 are 1.65 and 1.55 although $n$ is large, against our prediction in terms of
 $n\sqrt\rho$. The excess comes from three-way targets with small counts (one is a
 single record), consistent with references close to a cell boundary: the margin $m$
-depends on the counts near the target, and $n\sqrt\rho$ is only a proxy for it. The box pays 2.6--7.3 times the oracle excess. A direction chosen
+depends on the counts near the target, and $n\sqrt\rho$ is only a proxy for it. Small
+counts do not explain MSNBC, however: there \textsc{fission}-3's excess is 1.1--1.75
+times the oracle's on every target, including targets with counts above 600,000. The box pays 2.6--12.4 times the oracle excess. A direction chosen
 without data can be good or poor: 1.12 times on Fire, where it beats fission, but 3.4
-to 61 times elsewhere, and nothing in the release tells the analyst which case holds.
+to 983 times elsewhere, and nothing in the release tells the analyst which case holds.
 
 The lower bound itself is tight. On a four-cycle release (four attributes with
 2--3 values, $\sigma=10$, $n=10^4$, six random instances, $2\times10^5$ draws each) the
 one-sided oracle bound at level $\alpha=0.05$ has median excess $0.999$--$1.002$ times
 $z_\alpha\sigma\kappa^*$, the bound of Theorem~\ref{thm:noise}, and coverage
-0.949--0.951. \emph{Answer:} fission is within 7--65\% of the optimum on every dataset and its
-excess is 2.1--4.5 times smaller than the box's.
+0.949--0.951. \emph{Answer:} fission is within 7--65\% of the optimum on every dataset, and the
+box's excess is 2.1--8.4 times larger.
 
 \paragraph{RQ3: synthetic data.} Over 100 MST releases of NLTCS, NAPSU-MQ's 95\% intervals
 cover the true count for 1 of 900 unmeasured target-runs and for all 100 measured

@@ -48,6 +48,7 @@ Each result in the paper, the command that produces it, and its run time on a la
 | Table 1, NLTCS | `uv run python experiments/coverage.py results/coverage/nltcs_eps1.csv nltcs 1.0 300` | < 1 h |
 | Table 1, Adult | `uv run python experiments/coverage.py results/coverage/adult_eps1.csv adult 1.0 150` | ~3 h |
 | Table 1, Fire | `uv run python experiments/coverage.py results/coverage/fire_eps1.csv fire 1.0 60` | ~3 h |
+| Table 1, MSNBC | `uv run python experiments/coverage.py results/coverage/msnbc_eps1.csv msnbc 1.0 30` | ~2 h |
 | Table 1 (summary) | `uv run python experiments/table.py results/coverage/*_eps1.csv` | seconds |
 | Lower bound is tight (Sec. 5) | `uv run python experiments/lower_bound.py results/lower_bound/lower_bound.csv` | short |
 | NAPSU-MQ on NLTCS (Sec. 5) | `.venv-napsu/bin/python experiments/napsu_mq.py results/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100` | ~9 h |
