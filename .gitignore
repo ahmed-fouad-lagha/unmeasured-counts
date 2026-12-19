@@ -23,11 +23,5 @@ data/hd-datasets/
 # Downloaded papers and third-party code (read-only reference material)
 .references/
 
-# Local planning notes, not part of the project
-.notes/
-
-# Superseded results kept locally as a record of earlier decisions
-results/archive/
-
 # Regenerated deterministically by experiments/same_marginals.py
 results/same_marginals/records.csv

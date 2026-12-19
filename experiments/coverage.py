@@ -4,7 +4,8 @@ Each run is a fresh MST release of the same dataset (new one-way noise, compress
 private tree and two-way noise). The targets are fixed cells of fixed attribute pairs and
 triples (datasets.targets). Every method certifies from the tree's two-way log only:
 
-- ORACLE      shortest optimal dual at the true released marginals (attains the bound);
+- ORACLE      shortest optimal dual at the true released marginals (the reference: it attains
+              the noise lower bound when the true marginals are interior);
 - FISSION-t   shortest optimal dual at the projection of f = y + t W onto the marginal
               cone, certified on g = y - W / t (valid: f and g are independent);
 - DATA-FREE   shortest optimal dual at the uniform distribution;

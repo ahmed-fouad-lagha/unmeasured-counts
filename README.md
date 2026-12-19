@@ -1,6 +1,6 @@
 # Finite-sample certification of count targets from private marginal releases
 
-A differentially private mechanism such as MST releases noisy marginal counts. Released marginals usually do not determine a count that was not released (an *unmeasured* count): they fix only an interval of possible values, the identified interval. This code certifies that interval from the noisy release alone, in finite samples and without a model of the data, and compares the certificates with the best width possible and with model-based intervals.
+A differentially private mechanism such as MST releases noisy marginal counts. Released marginals usually do not determine a count that was not released (an *unmeasured* count): they fix only an interval of possible values, the identified interval. This code certifies that interval from the noisy release alone, in finite samples and without a model of the data, and compares the certificates with the oracle direction, a simultaneous box and model-based intervals.
 
 ## Method
 
@@ -22,7 +22,9 @@ The direction is the minimum-norm optimal dual at a reference:
 | `tests/` | closed-form check against Dobra–Fienberg bounds; exact dual feasibility; optimality against the full-table problem; coverage; MST structure |
 | `experiments/coverage.py` | coverage and width under real MST releases (Table 1) |
 | `experiments/table.py` | Table 1 from the coverage results, with clustered standard errors |
-| `experiments/lower_bound.py` | numerical check that the oracle certificate attains the lower bound |
+| `experiments/fission_gap.py` | fission's excess split into the gap and noise terms (RQ2) |
+| `experiments/boundary.py` | which cases have a zero released cell, and the excess ratios on each side (RQ2) |
+| `experiments/figures.py` | Figures 1 and 2 |
 | `experiments/napsu_mq.py` | NAPSU-MQ baseline, in its own environment (`requirements-napsu.txt`) |
 | `experiments/same_marginals.py` | a dataset with the same measured marginals as NLTCS and a different target count; certificates on both (Table 2) |
 | `results/` | outputs of the experiments, one folder per experiment |
@@ -34,7 +36,7 @@ Setup (Python 3.11 or later with [uv](https://docs.astral.sh/uv/)):
 ```bash
 uv sync --extra dev
 data/download.sh                       # benchmark datasets, checked against data/hd-datasets.sha256
-uv run pytest                          # 23 tests
+uv run pytest                          # 29 tests
 export PYTHONPATH=src
 ```
 
@@ -51,9 +53,9 @@ Each result in the paper, the command that produces it, and its run time on a la
 | Table 1 (summary) | `uv run python experiments/table.py results/coverage/*_eps1.csv` | seconds |
 | Figure 2, other ε | the Titanic, NLTCS (300 releases) and Adult (60) commands above with `0.3` and `3.0` in place of `1.0`, writing `*_eps0p3.csv` and `*_eps3.csv` | ~1 h each; Adult ~1–2 h |
 | RQ2, gap and noise terms of fission | `uv run python experiments/fission_gap.py results/fission_gap/titanic_eps1.csv titanic 1.0 30`; likewise NLTCS 20, Adult 6, Fire 3, MSNBC 3 releases | ~1 h in all |
+| RQ2, interior and boundary cases | `uv run python experiments/boundary.py results/boundary/titanic_eps1.csv results/coverage/titanic_eps1.csv titanic 1.0 4`; likewise the other datasets | 10–50 min each |
 | Figures 1 and 2 | `uv run python experiments/figures.py results/figures` (needs LaTeX; writes each figure's values as CSV next to its PDF) | seconds |
-| Lower bound is tight (Sec. 5) | `uv run python experiments/lower_bound.py results/lower_bound/lower_bound.csv` | short |
-| NAPSU-MQ on NLTCS (Sec. 5) | `.venv-napsu/bin/python experiments/napsu_mq.py results/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100` | ~9 h |
+| NAPSU-MQ on NLTCS (Sec. 5) | `.venv-napsu/bin/python experiments/napsu_mq.py results/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100` | ~5 h |
 | Table 2, dataset | `uv run python experiments/same_marginals.py results/same_marginals` | ~1 min |
 | Table 2, certificates | `uv run python experiments/same_marginals.py certify results/same_marginals 20` | seconds |
 | Table 2, NAPSU-MQ | `.venv-napsu/bin/python experiments/napsu_mq.py results/same_marginals/napsu_nltcs.csv nltcs 1.0 0 20 --workload results/same_marginals` and the same with `napsu_upper.csv` and `--records results/same_marginals/records.csv` | ~2 h each |

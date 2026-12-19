@@ -12,7 +12,7 @@ three equal parts:
    Gaussian noise.
 
 Neighbouring datasets differ by adding or removing one record (counts, unknown n).
-Only log 2 is certified on (``theory/03_validity_mst_fission.md``): its noise is
+Only log 2 is certified on (the paper's Proposition 1): its noise is
 drawn after, and independently of, everything the selection used.
 """
 from __future__ import annotations

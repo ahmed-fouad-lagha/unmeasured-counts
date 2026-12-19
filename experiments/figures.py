@@ -35,7 +35,7 @@ from table import excess, unmeasured_cases
 matplotlib.use("pdf")
 import matplotlib.pyplot as plt  # noqa: E402
 
-TEXT_WIDTH = 122 / 25.4  # inches
+COLUMN_WIDTH = 3.25  # inches, one column of the UAI two-column layout
 EPSILON, DELTA, ALPHA, TAU = 1.0, 1e-9, 0.05, 3.0
 NAPSU_RESULTS, NAPSU_SEED = Path("results/napsu_mq/nltcs_eps1.csv"), 0
 EPSILONS = {0.3: "0p3", 1.0: "1", 3.0: "3"}
@@ -47,6 +47,7 @@ GREY, ACCENT = "0.82", "#b2182b"
 def set_style() -> None:
     plt.rcParams.update({
         "text.usetex": True, "font.family": "serif", "font.size": 8,
+        "text.latex.preamble": r"\usepackage{mathptmx}",  # Times, as in the paper
         "axes.linewidth": 0.5, "axes.spines.top": False, "axes.spines.right": False,
         "xtick.major.width": 0.5, "ytick.major.width": 0.5,
         "xtick.major.size": 2.5, "ytick.major.size": 2.5,
@@ -90,7 +91,7 @@ def plot_intervals(frame: pd.DataFrame, out: Path) -> None:
     rel = frame[[c for c in frame if c.endswith(("_low", "_up", "_high"))]].div(frame["truth"], axis=0)
     rows = -np.arange(len(frame))
 
-    fig, ax = plt.subplots(figsize=(0.9 * TEXT_WIDTH, 2.4))
+    fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 2.6))
     ax.hlines(rows, rel["id_low"], rel["id_up"], color=GREY, lw=6, label="identified interval")
     ax.hlines(rows + 0.22, rel["certificate_low"], rel["certificate_high"], color="black", lw=1,
               label=r"certificate (\textsc{fission}-3)")
@@ -105,7 +106,7 @@ def plot_intervals(frame: pd.DataFrame, out: Path) -> None:
     ax.set_xticks([0, 0.5, 1, 1.5], ["0", "0.5", "1", "1.5"])
     ax.set_ylim(rows[-1] - 0.5, 0.9)
     ax.set_xlabel("count divided by the true count")
-    ax.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=3, handlelength=1.5, columnspacing=1.2)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=2, handlelength=1.5, columnspacing=1.2)
     fig.savefig(out)
     plt.close(fig)
 
@@ -141,7 +142,7 @@ def epsilon_data() -> pd.DataFrame:
 
 
 def plot_epsilon(frame: pd.DataFrame, out: Path) -> None:
-    fig, ax = plt.subplots(figsize=(0.66 * TEXT_WIDTH, 2.1))
+    fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 2.0))
     limit = np.sqrt(1 + TAU ** -2)
     ax.axhline(limit, color="0.5", lw=0.6, ls=(0, (3, 2)), zorder=0)
     ax.annotate(r"$\sqrt{1+\tau^{-2}}$", (0.25, limit), xytext=(2, -2), textcoords="offset points",
