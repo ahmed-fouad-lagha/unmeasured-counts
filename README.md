@@ -26,7 +26,6 @@ The direction is the minimum-norm optimal dual at a reference:
 | `experiments/napsu_mq.py` | NAPSU-MQ baseline, in its own environment (`requirements-napsu.txt`) |
 | `experiments/same_marginals.py` | a dataset with the same measured marginals as NLTCS and a different target count; certificates on both (Table 2) |
 | `results/` | outputs of the experiments, one folder per experiment |
-| `manuscript/` | the paper (`main.tex`), theory notes (`notes/`) and reading notes on related papers (`literature/`) |
 
 ## Reproduce
 

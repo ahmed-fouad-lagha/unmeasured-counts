@@ -26,14 +26,6 @@ data/hd-datasets/
 # Local planning notes, not part of the project
 .notes/
 
-# Manuscript: the theory notes and the ESORICS 2027 paper are tracked; older drafts are local
-manuscript/*
-!manuscript/notes/
-!manuscript/literature/
-!manuscript/figures/
-!manuscript/main.tex
-!manuscript/references.bib
-
 # Superseded results kept locally as a record of earlier decisions
 results/archive/
 
