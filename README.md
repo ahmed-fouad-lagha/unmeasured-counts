@@ -21,7 +21,7 @@ The direction is the minimum-norm optimal dual at a reference:
 | `src/private_structural_identification/datasets.py` | benchmark datasets and targets |
 | `tests/` | closed-form check against Dobra–Fienberg bounds; exact dual feasibility; optimality against the full-table problem; coverage; MST structure |
 | `experiments/coverage.py` | coverage and width under real MST releases (Table 1) |
-| `experiments/table.py` | Table 1 from the coverage results, with clustered standard errors |
+| `experiments/table.py` | Table 1 from the coverage results, with clustered standard errors, and the run times (Sec. 5) |
 | `experiments/fission_gap.py` | fission's excess split into the gap and noise terms (RQ2) |
 | `experiments/boundary.py` | which cases have a zero released cell, and the excess ratios on each side (RQ2) |
 | `experiments/figures.py` | Figures 1 and 2 |

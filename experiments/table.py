@@ -55,7 +55,12 @@ def summarize(path: Path) -> pd.DataFrame:
                      "excess": float(np.median(excess(data, m))) / oracle})
     out = pd.DataFrame(rows).set_index("method")
     out.attrs.update(runs=data["run"].nunique(), cases=len(data), failed=failed,
-                     id_width=float(np.median(width)))
+                     id_width=float(np.median(width)),
+                     # wall-clock seconds per release (MST) and per target (all five methods)
+                     mst_seconds=float(data.groupby("run")["mst_seconds"].first().median()),
+                     method_seconds=float(data["method_seconds"].median()),
+                     method_seconds_max=float(data["method_seconds"].max()),
+                     cells=float(data["cells"].median()))
     return out
 
 
@@ -65,6 +70,9 @@ def main():
         print(f"{Path(name).stem}: {table.attrs['runs']} releases, {table.attrs['cases']} unmeasured "
               f"target-releases ({table.attrs['failed']} failed), "
               f"median identified width {table.attrs['id_width']:.0f}")
+        print(f"time: MST release {table.attrs['mst_seconds']:.1f} s (median); all methods per target "
+              f"{table.attrs['method_seconds']:.2f} s (median), {table.attrs['method_seconds_max']:.1f} s (max); "
+              f"junction-tree cells {table.attrs['cells']:.0f} (median)")
         print(table.round(3).to_string(), "\n")
 
 
