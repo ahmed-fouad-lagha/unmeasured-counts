@@ -28,7 +28,7 @@ from private_structural_identification.junction_tree import CountLP, prune_scope
 from private_structural_identification.releases import run_mst
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from table import METHODS, excess, unmeasured_cases  # noqa: E402
+from table import METHODS, excess, unmeasured_cases
 
 DELTA = 1e-9
 

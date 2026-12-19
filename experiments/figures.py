@@ -25,15 +25,20 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 import pandas as pd
-
-from private_structural_identification import datasets
-from private_structural_identification.certificates import certify, fission, project_to_cone, shortest_optimal_direction
-from private_structural_identification.junction_tree import CountLP
-from private_structural_identification.releases import cdp_rho
 from table import excess, unmeasured_cases
 
+from private_structural_identification import datasets
+from private_structural_identification.certificates import (
+    certify,
+    fission,
+    project_to_cone,
+    shortest_optimal_direction,
+)
+from private_structural_identification.junction_tree import CountLP
+from private_structural_identification.releases import cdp_rho
+
 matplotlib.use("pdf")
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
 COLUMN_WIDTH = 3.25  # inches, one column of the UAI two-column layout
 EPSILON, DELTA, ALPHA, TAU = 1.0, 1e-9, 0.05, 3.0

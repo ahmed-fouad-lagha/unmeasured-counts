@@ -25,7 +25,11 @@ import pandas as pd
 from scipy.stats import norm
 
 from private_structural_identification import datasets
-from private_structural_identification.certificates import fission, project_to_cone, shortest_optimal_direction
+from private_structural_identification.certificates import (
+    fission,
+    project_to_cone,
+    shortest_optimal_direction,
+)
 from private_structural_identification.junction_tree import CountLP, prune_scopes
 from private_structural_identification.releases import run_mst
 
