@@ -1,7 +1,7 @@
 """Figures of the paper, computed from the committed results.
 
 For each figure, the values it plots are written to OUT_DIR/NAME.csv and the figure to
-OUT_DIR/NAME.pdf, typeset with LaTeX at the size it is printed (LNCS text width 122 mm).
+OUT_DIR/NAME.pdf, typeset with LaTeX at the size it is printed.
 
 - intervals  Figure 1. One MST release of NLTCS (epsilon = 1): for each of the ten
              targets, the identified interval of the released tree, NAPSU-MQ's 95%
@@ -12,6 +12,8 @@ OUT_DIR/NAME.pdf, typeset with LaTeX at the size it is printed (LNCS text width 
              Table 1, at epsilon 0.3, 1 and 3 (results/coverage), on the targets that are
              unmeasured in at least 90% of releases at every epsilon. Error bars: 95%
              bootstrap intervals, resampling releases.
+- width_count  Empirical CDF of FISSION-3 width divided by the true count at epsilon 1,
+               by dataset and target order, on unmeasured target-releases.
 
 Usage: PYTHONPATH=src python experiments/figures.py OUT_DIR [NAME ...]
 """
@@ -45,6 +47,7 @@ EPSILON, DELTA, ALPHA, TAU = 1.0, 1e-9, 0.05, 3.0
 NAPSU_RESULTS, NAPSU_SEED = Path("results/napsu_mq/nltcs_eps1.csv"), 0
 EPSILONS = {0.3: "0p3", 1.0: "1", 3.0: "3"}
 EPSILON_DATASETS = {"nltcs": "NLTCS", "titanic": "Titanic", "adult": "Adult"}
+WIDTH_DATASETS = {**EPSILON_DATASETS, "fire": "Fire", "msnbc": "MSNBC"}
 STABLE, BOOTSTRAP = 0.9, 2000
 GREY, ACCENT = "0.82", "#b2182b"
 
@@ -171,7 +174,47 @@ def plot_epsilon(frame: pd.DataFrame, out: Path) -> None:
     plt.close(fig)
 
 
-FIGURES = {"intervals": (intervals_data, plot_intervals), "epsilon": (epsilon_data, plot_epsilon)}
+def width_count_data() -> pd.DataFrame:
+    frames = []
+    for name in WIDTH_DATASETS:
+        cases, _ = unmeasured_cases(Path(f"results/coverage/{name}_eps1.csv"))
+        cases = cases[["dataset", "run", "target", "scope", "truth",
+                       "FISSION-3:low", "FISSION-3:high"]].copy()
+        cases["ways"] = cases["scope"].map(lambda scope: len(ast.literal_eval(scope)))
+        cases["width"] = cases["FISSION-3:high"] - cases["FISSION-3:low"]
+        if not (cases["truth"].gt(0) & cases["width"].gt(0) & np.isfinite(cases["width"])).all():
+            raise ValueError(f"{name}: width/count requires positive counts and finite positive widths")
+        cases["width_count"] = cases["width"] / cases["truth"]
+        cases["cdf"] = cases.groupby("ways")["width_count"].rank(method="max", pct=True)
+        frames.append(cases.sort_values(["ways", "width_count"]))
+    return pd.concat(frames, ignore_index=True)
+
+
+def plot_width_count(frame: pd.DataFrame, out: Path) -> None:
+    fig, axes = plt.subplots(2, 3, figsize=(2 * COLUMN_WIDTH, 3.25),
+                             sharex=True, sharey=True, layout="constrained")
+    left, right = 1e-4, 1e4
+    for ax, (name, label) in zip(axes.flat, WIDTH_DATASETS.items()):
+        ax.axvline(1, color="0.7", lw=0.6)
+        for ways, color, style in [(2, "black", "-"), (3, ACCENT, "--")]:
+            group = frame[(frame["dataset"] == name) & (frame["ways"] == ways)]
+            ax.step(np.r_[left, group["width_count"], right], np.r_[0, group["cdf"], 1],
+                    where="post", color=color, ls=style, lw=1, label=f"{ways}-way")
+        ax.set_title(label)
+        ax.set(xscale="log", xlim=(left, right), ylim=(0, 1.03), yticks=[0, 0.5, 1],
+               xticks=[1e-4, 1e-2, 1, 1e2, 1e4])
+        ax.minorticks_off()
+        ax.tick_params(labelbottom=True)
+    axes[-1, -1].axis("off")
+    axes[-1, -1].legend(*axes[0, 0].get_legend_handles_labels(), loc="center")
+    fig.supxlabel("certified width / true count", fontsize=8)
+    fig.supylabel("fraction of target-releases", fontsize=8)
+    fig.savefig(out)
+    plt.close(fig)
+
+
+FIGURES = {"intervals": (intervals_data, plot_intervals), "epsilon": (epsilon_data, plot_epsilon),
+           "width_count": (width_count_data, plot_width_count)}
 
 
 def main() -> None:
