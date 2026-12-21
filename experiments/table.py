@@ -45,7 +45,8 @@ def summarize(path: Path) -> pd.DataFrame:
     width = data["id_up"] - data["id_low"]
     oracle = float(np.median(excess(data, "ORACLE")))
     rows = []
-    for m in METHODS:
+    methods = (*METHODS, "NAIVE-REUSE") if "NAIVE-REUSE:low" in data else METHODS
+    for m in methods:
         low, high = data[f"{m}:low"], data[f"{m}:high"]
         covered = (low <= data["id_low"] + 1e-6) & (high >= data["id_up"] - 1e-6)
         rows.append({"method": m,

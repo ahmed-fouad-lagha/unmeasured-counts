@@ -72,7 +72,21 @@ uv pip install --python .venv-napsu/bin/python -r experiments/requirements-napsu
 ```
 
 All randomness is seeded (coverage: from the dataset name, epsilon and run index;
-NAPSU-MQ: from the seed index), so reruns give the same releases. Times are approximate. `coverage.py` saves batches of 30 runs and skips saved batches, so an
-interrupted run can be restarted with the same command.
+NAPSU-MQ: from the seed index), so reruns give the same releases. Times are approximate.
+`coverage.py` saves each completed release and starts a fresh worker pool every 30 runs.
+Restart an interrupted run with the same command.
+
+To add the naive-reuse comparison to the NLTCS coverage results, replay the releases
+and summarize the combined results:
+
+```bash
+systemd-run --user --scope -q -p MemoryMax=10G -p MemorySwapMax=1G \
+  uv run python -u experiments/coverage.py /tmp/nltcs_reuse.csv nltcs 1.0 300 4 \
+  --reuse-from results/coverage/nltcs_eps1.csv
+uv run python experiments/table.py /tmp/nltcs_reuse.csv
+```
+
+The replay computes the new intervals and copies the original estimates and timing
+results into the output CSV.
 
 The PoPETs-era library, the experiments of the dissertation chapter, and the exploratory checks are kept at git tag `pre-icml-refactor`.

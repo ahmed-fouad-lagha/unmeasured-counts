@@ -32,9 +32,9 @@ def target_efficiency(data: pd.DataFrame, rng: np.random.Generator) -> list[dict
             if (draws[:, 1] <= 0).any():
                 raise ValueError(f"{dataset} target {target}: nonpositive bootstrap denominator")
             low, high = np.quantile(draws[:, 0] / draws[:, 1], [.025, .975])
-        rows.append(dict(dataset=dataset, target=target, scope=group["scope"].iloc[0],
-                         releases=len(group), fission_median=fission, oracle_median=oracle,
-                         ratio=fission / oracle, ci_low=low, ci_high=high))
+        rows.append({"dataset": dataset, "target": target, "scope": group["scope"].iloc[0],
+                     "releases": len(group), "fission_median": fission, "oracle_median": oracle,
+                     "ratio": fission / oracle, "ci_low": low, "ci_high": high})
     return rows
 
 
@@ -45,10 +45,10 @@ def endpoint_misses(data: pd.DataFrame) -> list[dict]:
         for method in METHODS:
             lower = group[f"{method}:low"] > group["id_low"] + TOLERANCE
             upper = group[f"{method}:high"] < group["id_up"] - TOLERANCE
-            rows.append(dict(dataset=dataset, lower_zero=lower_zero, method=method,
-                             releases=group["run"].nunique(), cases=len(group),
-                             lower_misses=lower.sum(), upper_misses=upper.sum(),
-                             lower_rate=lower.mean(), upper_rate=upper.mean()))
+            rows.append({"dataset": dataset, "lower_zero": lower_zero, "method": method,
+                         "releases": group["run"].nunique(), "cases": len(group),
+                         "lower_misses": lower.sum(), "upper_misses": upper.sum(),
+                         "lower_rate": lower.mean(), "upper_rate": upper.mean()})
     return rows
 
 
