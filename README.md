@@ -22,6 +22,7 @@ The direction is the minimum-norm optimal dual at a reference:
 | `tests/` | closed-form check against Dobra–Fienberg bounds; exact dual feasibility; optimality against the full-table problem; coverage; MST structure |
 | `experiments/coverage.py` | coverage and width under real MST releases (Table 1) |
 | `experiments/table.py` | Table 1 from the coverage results, with clustered standard errors, and the run times (Sec. 5) |
+| `experiments/target_diagnostics.py` | Appendix upper-end efficiency and endpoint miss rates |
 | `experiments/fission_gap.py` | fission's excess split into the gap and noise terms (RQ2) |
 | `experiments/boundary.py` | which cases have a zero released cell, and the excess ratios on each side (RQ2) |
 | `experiments/figures.py` | Figures 1 and 2 and the appendix CDF of certified width relative to the true count |
@@ -52,6 +53,7 @@ Each result in the paper, the command that produces it, and its run time on a la
 | Table 1, Fire | `uv run python experiments/coverage.py results/coverage/fire_eps1.csv fire 1.0 60` | ~3 h |
 | Table 1, MSNBC | `uv run python experiments/coverage.py results/coverage/msnbc_eps1.csv msnbc 1.0 30` | ~2 h |
 | Table 1 (summary) | `uv run python experiments/table.py results/coverage/*_eps1.csv` | seconds |
+| Appendix target diagnostics | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/*_eps1.csv` | seconds |
 | Figure 2, other ε | the Titanic, NLTCS (300 releases) and Adult (60) commands above with `0.3` and `3.0` in place of `1.0`, writing `*_eps0p3.csv` and `*_eps3.csv` | ~1 h each; Adult ~1–2 h |
 | RQ2, gap and noise terms of fission | `uv run python experiments/fission_gap.py results/fission_gap/titanic_eps1.csv titanic 1.0 30`; likewise NLTCS 20, Adult 6, Fire 3, MSNBC 3 releases | ~1 h in all |
 | RQ2, interior and boundary cases | `uv run python experiments/boundary.py results/boundary/titanic_eps1.csv results/coverage/titanic_eps1.csv titanic 1.0 4`; likewise the other datasets | 10–50 min each |
