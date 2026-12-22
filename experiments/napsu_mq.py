@@ -21,7 +21,7 @@ DIR/workload.json instead of selected, measured with the same rho / 3; with --re
 the records are replaced by another dataset over the same domain (e.g. DIR/records.csv).
 
 Usage: .venv-napsu/bin/python experiments/napsu_mq.py OUT.csv DATASET EPSILON FIRST_SEED NUM_SEEDS
-       [--workload DIR] [--records PATH]
+       [--workload DIR] [--records PATH] [--include-targets]
 Releases already in OUT.csv are skipped, so an interrupted run resumes.
 """
 from __future__ import annotations
@@ -64,7 +64,7 @@ def diagnostics(posterior: np.ndarray, chains: int = 4) -> tuple[float, float]:
     return float(az.rhat(draws)["lambdas"].max()), float(az.ess(draws)["lambdas"].min())
 
 
-def one_release(data, targets, rho, seed, fixed_queries=None):
+def one_release(data, targets, rho, seed, fixed_queries=None, include_targets=False):
     import d3p.random
     import jax
     from twinify.mst import MST_selection
@@ -83,6 +83,13 @@ def one_release(data, targets, rho, seed, fixed_queries=None):
                                                    selection_epsilon(rho, DELTA), DELTA)]
     else:
         queries = [tuple(names[v] for v in q) for q in fixed_queries]
+    if include_targets:
+        seen = {frozenset(q) for q in queries}
+        for scope, _ in targets:
+            t = tuple(names[v] for v in scope)
+            if frozenset(t) not in seen:
+                queries.append(t)
+                seen.add(frozenset(t))
     fit_rng, gen_rng = d3p.random.split(d3p.random.PRNGKey(seed), 2)
     model = NapsuMQModel(column_feature_set=[], use_laplace_approximation=False)
     result = model.fit(frame, fit_rng, measurement_epsilon(rho, DELTA, len(queries)), DELTA,
@@ -111,6 +118,7 @@ def main():
     out, dataset, epsilon = Path(sys.argv[1]), sys.argv[2], float(sys.argv[3])
     first, count = int(sys.argv[4]), int(sys.argv[5])
     options = sys.argv[6:]
+    include_targets = "--include-targets" in options
     value = {k: options[i + 1] for i, k in enumerate(options[:-1]) if k in ("--workload", "--records")}
     data = datasets.load(dataset)
     targets = datasets.targets(data)  # fixed by the original data, so both datasets share them
@@ -125,7 +133,7 @@ def main():
     for seed in range(first, first + count):
         if seed in done:
             continue
-        rows = one_release(data, targets, rho, seed, fixed)
+        rows = one_release(data, targets, rho, seed, fixed, include_targets=include_targets)
         pd.DataFrame(rows).to_csv(out, mode="a", header=not out.exists(), index=False)
         print(f"done seed {seed} ({rows[0]['total_seconds']:.0f}s, rhat {rows[0]['rhat_max']:.3f})", flush=True)
 
