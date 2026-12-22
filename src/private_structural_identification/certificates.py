@@ -15,7 +15,7 @@ max-sum message passing, so solver accuracy affects width, never coverage.
 Directions:
 - ``shortest_optimal_direction``: the minimum-norm optimal dual at the marginals of
   reference clique tables (an LP, then a QP). At the true marginals this is the oracle
-  certificate, which attains the lower bound z sigma kappa* (manuscript, Theorem 1).
+  certificate, which attains the lower bound z sigma kappa* (manuscript, Theorem 2).
 - references: the truth (oracle), the uniform distribution (data-free), or the projection
   of the fission half f = y + tau W onto the marginal cone (fission), certified on
   g = y - W / tau, which is independent of f.
