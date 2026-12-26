@@ -69,7 +69,7 @@ Each result in the paper, the command that produces it, and its run time on a la
 | Appendix C, interior and boundary cases | `uv run python experiments/boundary.py results/boundary/titanic_eps1.csv results/coverage/titanic_eps1.csv titanic 1.0 4`; likewise the other datasets | 10–50 min each |
 | Saving of point coverage (Sec. 8.3) | `uv run python experiments/point_coverage.py results/point_coverage/point_coverage.csv results/coverage/{titanic,nltcs,adult,fire,msnbc}_eps1.csv` | seconds |
 | All figures | `uv run python experiments/figures.py results/figures` (needs LaTeX; writes each figure's values as CSV next to its PDF) | seconds |
-| NAPSU-MQ on NLTCS (Sec. 7.2) | `.venv-napsu/bin/python experiments/napsu_mq.py results/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100` | ~5 h |
+| NAPSU-MQ on NLTCS (Sec. 7.3) | `.venv-napsu/bin/python experiments/napsu_mq.py results/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100` | ~5 h |
 | Table 5, datasets D′ and D″ | `uv run python experiments/same_marginals.py results/same_marginals`, then `uv run python experiments/same_marginals.py model results/same_marginals` | ~1 min |
 | Table 5, certificates | `uv run python experiments/same_marginals.py certify results/same_marginals 20` | seconds |
 | Table 5, NAPSU-MQ | `.venv-napsu/bin/python experiments/napsu_mq.py results/same_marginals/napsu_nltcs.csv nltcs 1.0 0 20 --workload results/same_marginals` and the same with `napsu_upper.csv` and `--records results/same_marginals/records.csv`, and with `napsu_model.csv` and `--records results/same_marginals/records_model.csv` | ~2 h each |
