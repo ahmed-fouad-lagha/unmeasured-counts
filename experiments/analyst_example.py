@@ -12,7 +12,8 @@ Private-PGM model fitted to its noisy counts. Designs:
               tree from the data. Its one-way counts also enter the synthetic data model.
 
 Each release records the count in the synthetic data with the 95% binomial interval of an
-analyst who treats the synthetic records as real, the FISSION-3 certificate, the identified
+analyst who treats the synthetic records as real, the FISSION-3 certificate (and SHRINK-3 for
+MST, the only design with one-way counts), the identified
 interval of the released tree, the true count, how many pairs of the question the tree
 contains, and the count under the tree's model fitted to the exact marginals (the synthetic
 answer without any noise).
@@ -38,6 +39,7 @@ from private_structural_identification.certificates import (
     fission,
     project_to_cone,
     shortest_optimal_direction,
+    shrink_reference,
 )
 from private_structural_identification.junction_tree import CountLP, prune_scopes
 from private_structural_identification.releases import MSTRelease, random_tree, run_mst, run_tree
@@ -114,8 +116,13 @@ def one_release(task: tuple[str, int]) -> dict:
     kept = prune_scopes(edges, scope)
     model = CountLP(data.cardinalities, [edges[i] for i in kept], scope, table)
     y, sigma = np.concatenate([release.twoway[i] for i in kept]), release.twoway_stddev
-    f, g, _, sd_g = fission(y, sigma, TAU, rng)
+    f, g, sd_f, sd_g = fission(y, sigma, TAU, rng)
     low, high = certify(shortest_optimal_direction(model, project_to_cone(model, f)), g, sd_g, ALPHA)
+    shrink = {}
+    if isinstance(release, MSTRelease):
+        reference = shrink_reference(model, f, sd_f, sigma, release.oneway)
+        ends = certify(shortest_optimal_direction(model, reference), g, sd_g, ALPHA)
+        shrink = dict(zip(("SHRINK-3:low", "SHRINK-3:high"), ends))
     id_low, id_up = model.identified_interval_at(model.clique_counts(data.records))
 
     synthetic = synthetic_records(release, seed)
@@ -124,8 +131,9 @@ def one_release(task: tuple[str, int]) -> dict:
     pairs = sum(set(e) <= set(scope) for e in edges)
     return {"design": design, "run": run, "truth": data.count(scope, (1,) * len(scope)),
             "synthetic": count, "synthetic:low": count - half, "synthetic:high": count + half,
-            "FISSION-3:low": low, "FISSION-3:high": high, "id_low": id_low, "id_up": id_up,
-            "noiseless": noiseless_model_count(data.records, edges, kept, scope), "question_pairs": pairs, "tree": " ".join(f"{a}-{b}" for a, b in edges)}
+            "FISSION-3:low": low, "FISSION-3:high": high, **shrink, "id_low": id_low, "id_up": id_up,
+            "noiseless": noiseless_model_count(data.records, edges, kept, scope), "question_pairs": pairs,
+            "tree": " ".join(f"{a}-{b}" for a, b in edges)}
 
 
 def main() -> None:
@@ -143,7 +151,7 @@ def main() -> None:
 
     summary = frame.assign(synthetic_covers=covers("synthetic"), certificate_covers=covers("FISSION-3"))
     print(summary.drop(columns=["run", "tree"]).groupby("design", sort=False).agg(
-        {**{c: "median" for c in frame.columns[2:-1]}, "synthetic_covers": "mean",
+        {**{c: "median" for c in frame.select_dtypes("number").columns.drop("run")}, "synthetic_covers": "mean",
          "certificate_covers": "mean"}).round(2).to_string())
 
 
