@@ -48,7 +48,7 @@ EPSILON, DELTA, ALPHA, TAU = 1.0, 1e-9, 0.05, 3.0
 NAPSU_RESULTS, NAPSU_SEED = Path("results/napsu_mq/nltcs_eps1.csv"), 0
 EPSILONS = {0.3: "0p3", 1.0: "1", 3.0: "3"}
 EPSILON_METHODS = ("FISSION-3", "SHRINK-3")
-DATASETS = {"nltcs": "NLTCS", "titanic": "Titanic", "adult": "Adult", "fire": "Fire", "msnbc": "MSNBC"}
+DATASETS = {"titanic": "Titanic", "nltcs": "NLTCS", "adult": "Adult", "fire": "Fire", "msnbc": "MSNBC"}
 STABLE, BOOTSTRAP = 0.9, 2000
 GREY, ACCENT = "0.82", "#b2182b"
 
