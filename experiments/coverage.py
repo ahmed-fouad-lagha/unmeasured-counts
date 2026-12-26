@@ -183,12 +183,17 @@ def summarize(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def append_added(original: pd.DataFrame, replay: pd.DataFrame, methods) -> pd.DataFrame:
-    """Keep the original results and verify that the replay covers the same cases."""
+    """Keep the original results and verify that the replay covers the same cases. A case that
+    failed in the original has nothing to compare with: it keeps its error and gets no interval."""
     keys = ["dataset", "epsilon", "run", "target"]
     checks = ["scope", "measured", "cells", "id_low", "id_up", "truth"]
     original = original.set_index(keys)
     replay = replay.set_index(keys)
-    pd.testing.assert_frame_equal(original[checks].sort_index(), replay[checks].sort_index(),
+    if set(original.index) != set(replay.index):
+        raise ValueError("The replay does not cover the same target-releases")
+    if "error" in original:
+        replay = replay.loc[original.index[original["error"].isna()]]
+    pd.testing.assert_frame_equal(original.loc[replay.index, checks], replay[checks],
                                   check_dtype=False, rtol=0, atol=1e-6)
     if replay.loc[replay["id_low"].notna(), columns(methods)].isna().any().any():
         raise ValueError("Added results are missing for eligible target-releases")
@@ -228,7 +233,8 @@ def main():
                 if saved(run).exists():
                     continue
                 rows.to_csv(saved(run), index=False)
-    todo = [(dataset, epsilon, i, tuple(args.add) if original is not None else (), args.mechanism) for i in range(runs) if not saved(i).exists()]
+    added = tuple(args.add) if original is not None else ()
+    todo = [(dataset, epsilon, i, added, args.mechanism) for i in range(runs) if not saved(i).exists()]
     for start in range(0, len(todo), BATCH):
         with ProcessPoolExecutor(workers) as pool:
             futures = [pool.submit(guarded, task) for task in todo[start:start + BATCH]]

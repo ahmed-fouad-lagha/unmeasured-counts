@@ -118,12 +118,10 @@ def project_to_cone(model: CountLP, f: np.ndarray, sd: np.ndarray | None = None)
     mu = cp.Variable(model.N, nonneg=True)
     constraints = [model.M @ mu == 0] if model.M.shape[0] else []
     residual = model.A @ mu - f
-    if sd is None:
-        _solve(cp.Problem(cp.Minimize(cp.sum_squares(residual)), constraints))
-    else:
+    if sd is not None:
         residual = cp.multiply(np.min(sd) / sd, residual)
-        _solve(cp.Problem(cp.Minimize(cp.sum_squares(residual)), constraints),
-               cp.Problem(cp.Minimize(cp.norm(residual)), constraints))
+    _solve(cp.Problem(cp.Minimize(cp.sum_squares(residual)), constraints),
+           cp.Problem(cp.Minimize(cp.norm(residual)), constraints))
     return model.consistent_tables(np.asarray(mu.value, dtype=np.float64))
 
 
