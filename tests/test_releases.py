@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from private_structural_identification.releases import cdp_delta, cdp_rho, run_mst
+from private_structural_identification.releases import cdp_delta, cdp_rho, random_tree, run_mst, run_tree
 
 CARDS = (2, 3, 2, 3)
 
@@ -31,3 +31,27 @@ def test_run_mst_returns_a_spanning_tree_on_the_compressed_domain():
     assert seen == set(range(len(CARDS)))
     cc = release.compression.cardinalities
     assert [y.size for y in release.twoway] == [cc[a] * cc[b] for a, b in release.edges]
+
+
+def test_random_tree_spans_the_attributes():
+    for seed in range(50):
+        d = 2 + seed % 9
+        edges = random_tree(d, np.random.default_rng(seed))
+        component = list(range(d))
+        for a, b in edges:
+            assert a < b and component[a] != component[b]  # no cycle
+            component = [component[a] if c == component[b] else c for c in component]
+        assert len(edges) == d - 1 and len(set(component)) == 1
+
+
+def test_run_tree_adds_noise_of_the_full_budget_to_the_given_pairs():
+    rng = np.random.default_rng(0)
+    cards, edges = (60, 80, 60), ((0, 1), (1, 2))  # 9,600 noise draws
+    records = np.stack([rng.integers(c, size=500) for c in cards], axis=1)
+    release = run_tree(records, cards, edges, 1.0, 1e-9, rng)
+    exact = np.concatenate([np.histogramdd(records[:, e], [range(cards[v] + 1) for v in e])[0].ravel()
+                            for e in edges])
+    noise = release.twoway_vector - exact
+    sigma = release.twoway_stddev
+    assert sigma == np.sqrt(2 / (2 * release.rho)) and release.rho == cdp_rho(1.0, 1e-9)
+    assert abs(noise.std() / sigma - 1) < 0.05 and abs(noise.mean()) < 0.05 * sigma

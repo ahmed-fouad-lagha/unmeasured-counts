@@ -1,4 +1,6 @@
-"""Real marginal-release mechanisms, reimplemented to produce their measurement logs.
+"""Marginal-release mechanisms that return their measurement logs.
+
+``run_tree`` measures the pairs of a tree chosen without the data.
 
 ``run_mst`` follows MST as distributed with Private-PGM (``mechanisms/mst.py``,
 McKenna, Miklau & Sheldon 2021): zCDP with rho = cdp_rho(epsilon, delta), split in
@@ -85,20 +87,16 @@ class Compression:
         return int(np.sum(m == m[value])) > 1
 
 
-@dataclass(frozen=True)
-class MSTRelease:
-    """Output of ``run_mst``.
+@dataclass(frozen=True, kw_only=True)
+class TreeRelease:
+    """Noisy 2-way counts of the edges of a tree on the attributes.
 
-    ``oneway`` holds the noisy 1-way counts on the original domain (log 1, stddev
-    ``oneway_stddev``). ``edges`` are the tree's attribute pairs and ``twoway`` their
-    noisy counts on the compressed domain, flattened in C order (log 2, stddev
-    ``twoway_stddev``).
+    ``twoway`` holds the counts of each pair in ``edges`` on the compressed domain,
+    flattened in C order, with Gaussian noise of stddev ``twoway_stddev``.
     """
 
     cardinalities: tuple[int, ...]
     rho: float
-    oneway: tuple[np.ndarray, ...]
-    oneway_stddev: float
     compression: Compression
     edges: tuple[tuple[int, int], ...]
     twoway: tuple[np.ndarray, ...]
@@ -107,6 +105,15 @@ class MSTRelease:
     @property
     def twoway_vector(self) -> np.ndarray:
         return np.concatenate(self.twoway)
+
+
+@dataclass(frozen=True, kw_only=True)
+class MSTRelease(TreeRelease):
+    """Output of ``run_mst``: the tree release (log 2) and the noisy 1-way counts on the
+    original domain (log 1, stddev ``oneway_stddev``)."""
+
+    oneway: tuple[np.ndarray, ...]
+    oneway_stddev: float
 
 
 def _counts(records: np.ndarray, scope: Sequence[int], cards: Sequence[int]) -> np.ndarray:
@@ -220,5 +227,39 @@ def run_mst(records: np.ndarray, cardinalities: Sequence[int], epsilon: float, d
     twoway_stddev = sigma * np.sqrt(d - 1)
     twoway = tuple(_counts(compressed, e, ccards) + rng.normal(0.0, twoway_stddev, ccards[e[0]] * ccards[e[1]])
                    for e in edges)
-    return MSTRelease(cards, rho, oneway, float(oneway_stddev), compression, tuple(edges),
-                      twoway, float(twoway_stddev))
+    return MSTRelease(cardinalities=cards, rho=rho, compression=compression, edges=tuple(edges),
+                      twoway=twoway, twoway_stddev=float(twoway_stddev),
+                      oneway=oneway, oneway_stddev=float(oneway_stddev))
+
+
+def random_tree(attributes: int, rng: np.random.Generator) -> tuple[tuple[int, int], ...]:
+    """A uniformly random spanning tree on the attributes (Pruefer sequence), as sorted pairs."""
+    if attributes == 2:
+        return ((0, 1),)
+    code = [int(v) for v in rng.integers(attributes, size=attributes - 2)]
+    degree = np.bincount(code, minlength=attributes) + 1
+    edges = []
+    for v in code:
+        leaf = int(np.flatnonzero(degree == 1)[0])
+        edges.append((min(leaf, v), max(leaf, v)))
+        degree[leaf] -= 1
+        degree[v] -= 1
+    a, b = np.flatnonzero(degree == 1)
+    return (*edges, (int(a), int(b)))
+
+
+def run_tree(records: np.ndarray, cardinalities: Sequence[int], edges: Sequence[tuple[int, int]],
+             epsilon: float, delta: float, rng: np.random.Generator) -> TreeRelease:
+    """Release the 2-way counts of a tree that was chosen without the data.
+
+    Nothing is selected or compressed, so the whole budget rho measures the edges: one record
+    changes one cell of each, which gives stddev sqrt(#edges / (2 rho))."""
+    records = np.asarray(records, dtype=np.int64)
+    cards = tuple(int(c) for c in cardinalities)
+    rho = cdp_rho(epsilon, delta)
+    stddev = float(np.sqrt(len(edges) / (2 * rho)))
+    twoway = tuple(_counts(records, e, cards) + rng.normal(0.0, stddev, cards[e[0]] * cards[e[1]])
+                   for e in edges)
+    return TreeRelease(cardinalities=cards, rho=rho, edges=tuple(edges), twoway=twoway,
+                       compression=Compression(tuple(np.arange(c) for c in cards)),
+                       twoway_stddev=stddev)

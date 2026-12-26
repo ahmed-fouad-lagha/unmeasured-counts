@@ -1,7 +1,7 @@
-"""Coverage and width of certificates for count targets under real MST releases.
+"""Coverage and width of certificates for count targets under real releases.
 
-Each run is a fresh MST release of the same dataset (new one-way noise, compression,
-private tree and two-way noise). The targets are fixed cells of fixed attribute pairs and
+Each run is a fresh release of the same dataset; for MST, with new one-way noise, compression,
+private tree and two-way noise. The targets are fixed cells of fixed attribute pairs and
 triples (datasets.targets). The methods use the tree's two-way log:
 
 - ORACLE      shortest optimal dual at the true released marginals (the reference: with
@@ -23,7 +23,11 @@ Per target and run it records the identified interval, the true count, each meth
 interval, and kappa (norms of the oracle directions).
 
 Usage: PYTHONPATH=src python experiments/coverage.py OUT.csv DATASET EPSILON RUNS [WORKERS]
-       [--reuse-from ORIGINAL.csv [--add METHOD ...]]
+       [--mechanism {mst,tree}] [--reuse-from ORIGINAL.csv [--add METHOD ...]]
+The mechanism tree releases the pairs of a tree drawn without the data; run i uses tree
+i mod 10. The release law then depends on the data only through these pairs, so the identified
+interval is the range of Theorem 1. Targets whose junction-tree tables exceed MAX_CELLS cells
+are skipped.
 With --reuse-from, replay releases at the same seeds, compute only the methods of --add
 (NAIVE-REUSE by default; also ONE-WAY, SIMULTANEOUS and SHRINK-3), and append them to the original
 results after checking that the target records match.
@@ -57,9 +61,10 @@ from private_structural_identification.certificates import (
     simultaneous_interval,
 )
 from private_structural_identification.junction_tree import CountLP, prune_scopes
-from private_structural_identification.releases import run_mst
+from private_structural_identification.releases import random_tree, run_mst, run_tree
 
-ALPHA, DELTA, TAUS, BATCH = 0.05, 1e-9, (2.0, 3.0), 30
+ALPHA, DELTA, TAUS, BATCH, TREES = 0.05, 1e-9, (2.0, 3.0), 30, 10
+MAX_CELLS = 100_000  # mechanism tree: larger junction trees are skipped, a rule that does not use the data
 METHODS = ("ORACLE", *(f"FISSION-{t:g}" for t in TAUS), "DATA-FREE", "BOX")
 ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3")  # computed by replaying the releases
 
@@ -80,23 +85,30 @@ def added_interval(method, model, y, sigma, oneway, split):
 
 
 def one_release(task):
-    dataset, epsilon, run, added = task
+    dataset, epsilon, run, added, mechanism = task
     warnings.filterwarnings("ignore")
     data = datasets.load(dataset)
-    rng = np.random.default_rng(zlib.crc32(f"mst-coverage-{dataset}-{epsilon}-{run}".encode()))
+    rng = np.random.default_rng(zlib.crc32(f"{mechanism}-coverage-{dataset}-{epsilon}-{run}".encode()))
     started = time.perf_counter()
-    release = run_mst(data.records, data.cardinalities, epsilon, DELTA, rng)
+    if mechanism == "tree":
+        tree = random_tree(len(data.cardinalities), np.random.default_rng(run % TREES))
+        release = run_tree(data.records, data.cardinalities, tree, epsilon, DELTA, rng)
+    else:
+        release = run_mst(data.records, data.cardinalities, epsilon, DELTA, rng)
     mst_seconds = time.perf_counter() - started
     comp, sigma, edges = release.compression, release.twoway_stddev, list(release.edges)
     cards, records = comp.cardinalities, comp.records(data.records)
     starts = np.cumsum([0] + [cards[a] * cards[b] for a, b in edges])
     y_all = release.twoway_vector
     splits = {tau: fission(y_all, sigma, tau, rng) for tau in TAUS}
-    oneway = [np.bincount(m, weights=noisy, minlength=q) for m, noisy, q in zip(comp.maps, release.oneway, cards)]
+    oneway = [np.bincount(m, weights=noisy, minlength=q)
+              for m, noisy, q in zip(comp.maps, release.oneway, cards)] if mechanism == "mst" else []
     rows = []
     for index, (scope, cell) in enumerate(datasets.targets(data)):
         row = {"dataset": dataset, "epsilon": epsilon, "run": run, "target": index, "scope": scope,
                "measured": any(set(scope) <= set(e) for e in edges), "mst_seconds": mst_seconds}
+        if mechanism == "tree":
+            row["tree"] = run % TREES
         if any(comp.merged(v, value) for v, value in zip(scope, cell)):
             rows.append({**row, "skipped": "merged value"})  # the cell no longer exists
             continue
@@ -106,6 +118,9 @@ def one_release(task):
             table[tuple(int(comp.maps[v][value]) for v, value in zip(scope, cell))] = 1.0
             kept = prune_scopes(edges, scope)
             model = CountLP(cards, [edges[i] for i in kept], scope, table)
+            if mechanism == "tree" and model.N > MAX_CELLS:
+                rows.append({**row, "cells": model.N, "skipped": "junction tree too large"})
+                continue
             take = np.concatenate([np.arange(starts[i], starts[i + 1]) for i in kept])
             counts = model.clique_counts(records)
             id_low, id_up = model.identified_interval_at(counts)
@@ -189,9 +204,12 @@ def main():
     parser.add_argument("runs", type=int)
     parser.add_argument("workers", type=int, nargs="?", default=4)
     parser.add_argument("--reuse-from", type=Path)
+    parser.add_argument("--mechanism", choices=("mst", "tree"), default="mst")
     parser.add_argument("--add", nargs="+", choices=ADDED, default=["NAIVE-REUSE"])
     args = parser.parse_args()
     out, dataset, epsilon, runs, workers = args.out, args.dataset, args.epsilon, args.runs, args.workers
+    if args.mechanism == "tree" and args.reuse_from:
+        parser.error("--reuse-from replays MST releases only")
     original = pd.read_csv(args.reuse_from) if args.reuse_from else None
     if original is not None and (not original["dataset"].eq(dataset).all()
                                  or not original["epsilon"].eq(epsilon).all()
@@ -210,7 +228,7 @@ def main():
                 if saved(run).exists():
                     continue
                 rows.to_csv(saved(run), index=False)
-    todo = [(dataset, epsilon, i, tuple(args.add) if original is not None else ()) for i in range(runs) if not saved(i).exists()]
+    todo = [(dataset, epsilon, i, tuple(args.add) if original is not None else (), args.mechanism) for i in range(runs) if not saved(i).exists()]
     for start in range(0, len(todo), BATCH):
         with ProcessPoolExecutor(workers) as pool:
             futures = [pool.submit(guarded, task) for task in todo[start:start + BATCH]]
