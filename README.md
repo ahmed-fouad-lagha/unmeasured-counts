@@ -29,7 +29,7 @@ The direction is the minimum-norm optimal dual at a reference:
 | `experiments/fission_gap.py` | fission's excess split into the gap and noise terms, and the lower bound of Theorem 2 (Appendix C) |
 | `experiments/boundary.py` | which cases have a zero released cell, and the excess ratios on each side (Appendix C) |
 | `experiments/figures.py` | Figures 1 and 2 and the appendix CDF of certified width relative to the true count |
-| `experiments/point_coverage.py` | how much an interval covering only the true count could save (Sec. 7) |
+| `experiments/point_coverage.py` | how much an interval covering only the true count could save (Sec. 8.3) |
 | `experiments/napsu_mq.py` | NAPSU-MQ baseline, in its own environment (`requirements-napsu.txt`) |
 | `experiments/same_marginals.py` | two datasets with the same measured marginals as NLTCS and different target counts; certificates on all three (Table 4) |
 | `results/` | outputs of the experiments, one folder per experiment |
@@ -62,14 +62,14 @@ Each result in the paper, the command that produces it, and its run time on a la
 | Figure 2, other ε | the Titanic, NLTCS (300 releases) and Adult (60) commands above with `0.3` and `3.0` in place of `1.0`, writing `*_eps0p3.csv` and `*_eps3.csv` | ~1 h each; Adult ~1–2 h |
 | Figure 2, other ε, Fire and MSNBC | the Fire and MSNBC commands above with `0.3` and `3.0` in place of `1.0` and 20 releases | ~25 min each on 20 cores |
 | Table 1, tree chosen without the data | `uv run python experiments/coverage.py results/tree_release/nltcs_eps1.csv nltcs 1.0 300 --mechanism tree`; likewise Titanic (300), Adult (150), Fire (60) and MSNBC (30) | < 10 min each for NLTCS and Titanic; on 24-30 cores ~45 min for Adult, ~5 min each for Fire and MSNBC |
-| Sec. 5.1, whole-number range of those trees | `uv run python experiments/integer_range.py results/integer_range/tree_eps1.csv 4 results/tree_release/*_eps1.csv` | < 1 min |
+| Sec. 7.1, whole-number range of those trees | `uv run python experiments/integer_range.py results/integer_range/tree_eps1.csv 4 results/tree_release/*_eps1.csv` | < 1 min |
 | Table 5, analyst example | `uv run python experiments/analyst_example.py results/analyst_example/nltcs.csv 30 5` | ~5 min |
 | Appendix C, gap and noise terms of fission, distance to the lower bound | `uv run python experiments/fission_gap.py results/fission_gap/titanic_eps1.csv titanic 1.0 30 3`; likewise NLTCS 20, Adult 6, Fire 3, MSNBC 3 releases (last argument: worker processes) | ~1 h in all |
 | Appendix C, bound of Theorem 3 on NLTCS | `uv run python experiments/fission_gap.py results/fission_gap/nltcs_theorem3.csv nltcs 1.0 20 5 100` | ~6 min |
 | Appendix C, interior and boundary cases | `uv run python experiments/boundary.py results/boundary/titanic_eps1.csv results/coverage/titanic_eps1.csv titanic 1.0 4`; likewise the other datasets | 10–50 min each |
-| Saving of point coverage (Sec. 7) | `uv run python experiments/point_coverage.py results/point_coverage/point_coverage.csv results/coverage/{titanic,nltcs,adult,fire,msnbc}_eps1.csv` | seconds |
+| Saving of point coverage (Sec. 8.3) | `uv run python experiments/point_coverage.py results/point_coverage/point_coverage.csv results/coverage/{titanic,nltcs,adult,fire,msnbc}_eps1.csv` | seconds |
 | All figures | `uv run python experiments/figures.py results/figures` (needs LaTeX; writes each figure's values as CSV next to its PDF) | seconds |
-| NAPSU-MQ on NLTCS (Sec. 5) | `.venv-napsu/bin/python experiments/napsu_mq.py results/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100` | ~5 h |
+| NAPSU-MQ on NLTCS (Sec. 7.2) | `.venv-napsu/bin/python experiments/napsu_mq.py results/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100` | ~5 h |
 | Table 4, datasets D′ and D″ | `uv run python experiments/same_marginals.py results/same_marginals`, then `uv run python experiments/same_marginals.py model results/same_marginals` | ~1 min |
 | Table 4, certificates | `uv run python experiments/same_marginals.py certify results/same_marginals 20` | seconds |
 | Table 4, NAPSU-MQ | `.venv-napsu/bin/python experiments/napsu_mq.py results/same_marginals/napsu_nltcs.csv nltcs 1.0 0 20 --workload results/same_marginals` and the same with `napsu_upper.csv` and `--records results/same_marginals/records.csv`, and with `napsu_model.csv` and `--records results/same_marginals/records_model.csv` | ~2 h each |
