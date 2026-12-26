@@ -1,6 +1,7 @@
 """Main table of the paper from the coverage results: unmeasured targets, coverage of
 the identified interval with its Monte Carlo standard error, clustered by release (the
-targets of one release share its noise), and median excess width relative to the oracle,
+targets of one release share its noise), median excess width relative to the oracle, and
+the 95th percentile over cases of the excess divided by the oracle's in the same case,
 per dataset.
 
 Usage: python experiments/table.py results/coverage/*_eps1.csv
@@ -14,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 METHODS = ("ORACLE", "FISSION-3", "FISSION-2", "BOX", "DATA-FREE")
+ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3")  # present after coverage.py --reuse-from
 
 
 def clustered_se(covered: pd.Series, run: pd.Series) -> float:
@@ -45,7 +47,7 @@ def summarize(path: Path) -> pd.DataFrame:
     width = data["id_up"] - data["id_low"]
     oracle = float(np.median(excess(data, "ORACLE")))
     rows = []
-    methods = (*METHODS, "NAIVE-REUSE") if "NAIVE-REUSE:low" in data else METHODS
+    methods = (*METHODS, *(m for m in ADDED if f"{m}:low" in data))
     for m in methods:
         low, high = data[f"{m}:low"], data[f"{m}:high"]
         covered = (low <= data["id_low"] + 1e-6) & (high >= data["id_up"] - 1e-6)
@@ -53,7 +55,8 @@ def summarize(path: Path) -> pd.DataFrame:
                      "cov": covered.mean(),
                      "cov_se": clustered_se(covered, data["run"]),
                      "cov_truth": ((low <= data["truth"]) & (data["truth"] <= high)).mean(),
-                     "excess": float(np.median(excess(data, m))) / oracle})
+                     "excess": float(np.median(excess(data, m))) / oracle,
+                     "excess_p95": float(np.percentile(excess(data, m) / excess(data, "ORACLE"), 95))})
     out = pd.DataFrame(rows).set_index("method")
     out.attrs.update(runs=data["run"].nunique(), cases=len(data), failed=failed,
                      id_width=float(np.median(width)),

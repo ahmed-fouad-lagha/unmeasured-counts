@@ -4,22 +4,29 @@ Each run is a fresh MST release of the same dataset (new one-way noise, compress
 private tree and two-way noise). The targets are fixed cells of fixed attribute pairs and
 triples (datasets.targets). The methods use the tree's two-way log:
 
-- ORACLE      shortest optimal dual at the true released marginals (the reference: it attains
-              the noise lower bound when the true marginals are interior);
+- ORACLE      shortest optimal dual at the true released marginals (the reference: with
+              the one-sided z_alpha it attains the noise lower bound when the true marginals
+              are interior and the noise is small);
 - FISSION-t   shortest optimal dual at the projection of f = y + t W onto the marginal
               cone, certified on g = y - W / t (valid: f and g are independent);
 - DATA-FREE   shortest optimal dual at the uniform distribution;
 - NAIVE-REUSE shortest optimal dual at the projection of y, evaluated on the same y
               (an empirical comparison without the fission coverage guarantee);
+- ONE-WAY     shortest optimal dual at the product of MST's noisy one-way marginals, certified
+              on the full y (valid: their noise is independent of the two-way noise);
+- SHRINK-3    as FISSION-3 on the same split, with f shrunk toward the product of the noisy
+              one-way marginals before the projection (valid: neither sees the noise of g);
+- SIMULTANEOUS  strict bound with one chi-square radius for all directions, optimized on y;
 - BOX         Bonferroni box on every released cell, then the count LP.
 
 Per target and run it records the identified interval, the true count, each method's
 interval, and kappa (norms of the oracle directions).
 
 Usage: PYTHONPATH=src python experiments/coverage.py OUT.csv DATASET EPSILON RUNS [WORKERS]
-       [--reuse-from ORIGINAL.csv]
-With --reuse-from, replay releases at the same seeds, compute only NAIVE-REUSE, and
-append it to the original results after checking that the target records match.
+       [--reuse-from ORIGINAL.csv [--add METHOD ...]]
+With --reuse-from, replay releases at the same seeds, compute only the methods of --add
+(NAIVE-REUSE by default; also ONE-WAY, SIMULTANEOUS and SHRINK-3), and append them to the original
+results after checking that the target records match.
 Runs go in batches of 30 with fresh worker processes (bounds memory: each MST release
 compiles new Private-PGM programs). Each finished release is checkpointed beside OUT.csv
 and skipped on a restart. A target whose LP or QP fails gets a
@@ -46,18 +53,34 @@ from private_structural_identification.certificates import (
     fission,
     project_to_cone,
     shortest_optimal_direction,
+    shrink_reference,
+    simultaneous_interval,
 )
 from private_structural_identification.junction_tree import CountLP, prune_scopes
 from private_structural_identification.releases import run_mst
 
 ALPHA, DELTA, TAUS, BATCH = 0.05, 1e-9, (2.0, 3.0), 30
 METHODS = ("ORACLE", *(f"FISSION-{t:g}" for t in TAUS), "DATA-FREE", "BOX")
-REUSE = "NAIVE-REUSE"
-REUSE_COLUMNS = [f"{REUSE}:low", f"{REUSE}:high"]
+ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3")  # computed by replaying the releases
+
+
+def columns(methods) -> list[str]:
+    return [f"{m}:{end}" for m in methods for end in ("low", "high")]
+
+
+def added_interval(method, model, y, sigma, oneway, split):
+    if method == "SHRINK-3":
+        f, g, sd_f, sd_g = split
+        reference = shrink_reference(model, f, sd_f, sigma, oneway)
+        return certify(shortest_optimal_direction(model, reference), g, sd_g, ALPHA)
+    if method == "SIMULTANEOUS":
+        return simultaneous_interval(model, y, sigma, ALPHA)
+    reference = project_to_cone(model, y) if method == "NAIVE-REUSE" else model.product_tables(oneway)
+    return certify(shortest_optimal_direction(model, reference), y, sigma, ALPHA)
 
 
 def one_release(task):
-    dataset, epsilon, run, reuse_only = task
+    dataset, epsilon, run, added = task
     warnings.filterwarnings("ignore")
     data = datasets.load(dataset)
     rng = np.random.default_rng(zlib.crc32(f"mst-coverage-{dataset}-{epsilon}-{run}".encode()))
@@ -68,7 +91,8 @@ def one_release(task):
     cards, records = comp.cardinalities, comp.records(data.records)
     starts = np.cumsum([0] + [cards[a] * cards[b] for a, b in edges])
     y_all = release.twoway_vector
-    splits = {} if reuse_only else {tau: fission(y_all, sigma, tau, rng) for tau in TAUS}
+    splits = {tau: fission(y_all, sigma, tau, rng) for tau in TAUS}
+    oneway = [np.bincount(m, weights=noisy, minlength=q) for m, noisy, q in zip(comp.maps, release.oneway, cards)]
     rows = []
     for index, (scope, cell) in enumerate(datasets.targets(data)):
         row = {"dataset": dataset, "epsilon": epsilon, "run": run, "target": index, "scope": scope,
@@ -87,9 +111,11 @@ def one_release(task):
             id_low, id_up = model.identified_interval_at(counts)
             y = y_all[take]
             row.update(cells=model.N, id_low=id_low, id_up=id_up, truth=data.count(scope, cell))
-            if reuse_only:
-                reuse = shortest_optimal_direction(model, project_to_cone(model, y))
-                row[REUSE_COLUMNS[0]], row[REUSE_COLUMNS[1]] = certify(reuse, y, sigma, ALPHA)
+            if added:
+                f, g, sd_f, sd_g = splits[3.0]
+                split = f[take], g[take], sd_f, sd_g
+                for name in added:
+                    row[f"{name}:low"], row[f"{name}:high"] = added_interval(name, model, y, sigma, oneway, split)
                 rows.append(row)
                 continue
             clock = time.perf_counter()
@@ -126,7 +152,7 @@ def guarded(task):
 
 def summarize(data: pd.DataFrame) -> pd.DataFrame:
     ok = data[data["id_low"].notna()]
-    methods = (*METHODS, REUSE) if REUSE_COLUMNS[0] in data else METHODS
+    methods = (*METHODS, *(m for m in ADDED if f"{m}:low" in data))
     lines = []
     for (scope, measured), g in ok.groupby(["scope", "measured"]):
         line = {"scope": scope, "measured": measured, "runs": len(g),
@@ -141,7 +167,7 @@ def summarize(data: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(lines)
 
 
-def append_reuse(original: pd.DataFrame, replay: pd.DataFrame) -> pd.DataFrame:
+def append_added(original: pd.DataFrame, replay: pd.DataFrame, methods) -> pd.DataFrame:
     """Keep the original results and verify that the replay covers the same cases."""
     keys = ["dataset", "epsilon", "run", "target"]
     checks = ["scope", "measured", "cells", "id_low", "id_up", "truth"]
@@ -149,10 +175,10 @@ def append_reuse(original: pd.DataFrame, replay: pd.DataFrame) -> pd.DataFrame:
     replay = replay.set_index(keys)
     pd.testing.assert_frame_equal(original[checks].sort_index(), replay[checks].sort_index(),
                                   check_dtype=False, rtol=0, atol=1e-6)
-    if replay.loc[replay["id_low"].notna(), REUSE_COLUMNS].isna().any().any():
-        raise ValueError("Naive reuse results are missing for eligible target-releases")
-    return original.drop(columns=REUSE_COLUMNS, errors="ignore").join(
-        replay[REUSE_COLUMNS], validate="one_to_one").reset_index()
+    if replay.loc[replay["id_low"].notna(), columns(methods)].isna().any().any():
+        raise ValueError("Added results are missing for eligible target-releases")
+    return original.drop(columns=columns(methods), errors="ignore").join(
+        replay[columns(methods)], validate="one_to_one").reset_index()
 
 
 def main():
@@ -163,6 +189,7 @@ def main():
     parser.add_argument("runs", type=int)
     parser.add_argument("workers", type=int, nargs="?", default=4)
     parser.add_argument("--reuse-from", type=Path)
+    parser.add_argument("--add", nargs="+", choices=ADDED, default=["NAIVE-REUSE"])
     args = parser.parse_args()
     out, dataset, epsilon, runs, workers = args.out, args.dataset, args.epsilon, args.runs, args.workers
     original = pd.read_csv(args.reuse_from) if args.reuse_from else None
@@ -178,12 +205,12 @@ def main():
 
     if out.exists():  # extend an earlier, shorter run
         previous = pd.read_csv(out)
-        if original is None or set(REUSE_COLUMNS) <= set(previous):
+        if original is None or set(columns(args.add)) <= set(previous):
             for run, rows in previous.groupby("run"):
                 if saved(run).exists():
                     continue
                 rows.to_csv(saved(run), index=False)
-    todo = [(dataset, epsilon, i, original is not None) for i in range(runs) if not saved(i).exists()]
+    todo = [(dataset, epsilon, i, tuple(args.add) if original is not None else ()) for i in range(runs) if not saved(i).exists()]
     for start in range(0, len(todo), BATCH):
         with ProcessPoolExecutor(workers) as pool:
             futures = [pool.submit(guarded, task) for task in todo[start:start + BATCH]]
@@ -193,7 +220,7 @@ def main():
         print(f"done {runs - len(todo) + min(start + BATCH, len(todo))}/{runs}", flush=True)
     data = pd.concat([pd.read_csv(saved(i)) for i in range(runs)], ignore_index=True)
     if original is not None:
-        data = append_reuse(original, data)
+        data = append_added(original, data, args.add)
     combined = folder / "combined.csv"
     data.to_csv(combined, index=False)
     combined.replace(out)
