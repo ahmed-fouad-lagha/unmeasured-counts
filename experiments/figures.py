@@ -8,10 +8,10 @@ OUT_DIR/NAME.pdf, typeset with LaTeX at the size it is printed.
              interval from that release (results/napsu_mq/nltcs_eps1.csv, seed 0), and
              the FISSION-3 certificate from a Gaussian release of the same tree at MST's
              two-way noise scale. Values are divided by the true count.
-- epsilon    Figure 2. Median excess width of FISSION-3 over median oracle excess, as in
-             Table 1, at epsilon 0.3, 1 and 3 (results/coverage), on the targets that are
-             unmeasured in at least 90% of releases at every epsilon. Error bars: 95%
-             bootstrap intervals, resampling releases.
+- epsilon    Figure 2. Median excess width of FISSION-3 and SHRINK-3 over median oracle
+             excess, as in the MST table, at epsilon 0.3, 1 and 3 (results/coverage), on the
+             targets that are unmeasured in at least 90% of releases at every epsilon. Error
+             bars: 95% bootstrap intervals, resampling releases.
 - width_count  Empirical CDF of FISSION-3 width divided by the true count at epsilon 1,
                by dataset and target order, on unmeasured target-releases.
 
@@ -42,12 +42,13 @@ from private_structural_identification.releases import cdp_rho
 matplotlib.use("pdf")
 import matplotlib.pyplot as plt
 
-COLUMN_WIDTH = 3.25  # inches, one column of the UAI two-column layout
+COLUMN_WIDTH = 3.25  # inches
+TEXT_WIDTH = 5.15  # inches, the text width of the Springer class
 EPSILON, DELTA, ALPHA, TAU = 1.0, 1e-9, 0.05, 3.0
 NAPSU_RESULTS, NAPSU_SEED = Path("results/napsu_mq/nltcs_eps1.csv"), 0
 EPSILONS = {0.3: "0p3", 1.0: "1", 3.0: "3"}
-EPSILON_DATASETS = {"nltcs": "NLTCS", "titanic": "Titanic", "adult": "Adult"}
-WIDTH_DATASETS = {**EPSILON_DATASETS, "fire": "Fire", "msnbc": "MSNBC"}
+EPSILON_METHODS = ("FISSION-3", "SHRINK-3")
+DATASETS = {"nltcs": "NLTCS", "titanic": "Titanic", "adult": "Adult", "fire": "Fire", "msnbc": "MSNBC"}
 STABLE, BOOTSTRAP = 0.9, 2000
 GREY, ACCENT = "0.82", "#b2182b"
 
@@ -120,63 +121,67 @@ def plot_intervals(frame: pd.DataFrame, out: Path) -> None:
 
 
 # -- Figure 2 ---------------------------------------------------------------------------
-def ratio_with_interval(data: pd.DataFrame, rng: np.random.Generator) -> tuple[float, float, float]:
-    """Median FISSION-3 excess over median oracle excess, with a 95% bootstrap interval
-    that resamples releases (the targets of one release share its noise)."""
-    oracle, fission3 = excess(data, "ORACLE").to_numpy(), excess(data, "FISSION-3").to_numpy()
+def ratios_with_intervals(data: pd.DataFrame, rng: np.random.Generator) -> dict[str, tuple[float, float, float]]:
+    """Per method, median excess over median oracle excess, with a 95% bootstrap interval that
+    resamples releases (the targets of one release share its noise; the methods share the draws)."""
+    values = np.stack([excess(data, m).to_numpy() for m in ("ORACLE", *EPSILON_METHODS)])
     groups = [np.flatnonzero(data["run"].to_numpy() == run) for run in data["run"].unique()]
-    draws = np.empty(BOOTSTRAP)
+    draws = np.empty((BOOTSTRAP, len(EPSILON_METHODS)))
     for i in range(BOOTSTRAP):
         pick = np.concatenate([groups[j] for j in rng.integers(len(groups), size=len(groups))])
-        draws[i] = np.median(fission3[pick]) / np.median(oracle[pick])
-    low, high = np.percentile(draws, [2.5, 97.5])
-    return float(np.median(fission3) / np.median(oracle)), float(low), float(high)
+        oracle, *methods = np.median(values[:, pick], axis=1)
+        draws[i] = np.array(methods) / oracle
+    oracle, *methods = np.median(values, axis=1)
+    low, high = np.percentile(draws, [2.5, 97.5], axis=0)
+    return {m: (methods[k] / oracle, low[k], high[k]) for k, m in enumerate(EPSILON_METHODS)}
 
 
 def epsilon_data() -> pd.DataFrame:
     rng = np.random.default_rng(0)
     rows = []
-    for name, label in EPSILON_DATASETS.items():
+    for name, label in DATASETS.items():
         cases = {eps: unmeasured_cases(Path(f"results/coverage/{name}_eps{tag}.csv"))[0]
                  for eps, tag in EPSILONS.items()}
         shares = [c.groupby("target").size() / c["run"].nunique() for c in cases.values()]
         stable = sorted(set.intersection(*[set(s.index[s >= STABLE]) for s in shares]))
         for eps, c in cases.items():
             kept = c[c["target"].isin(stable)]
-            ratio, low, high = ratio_with_interval(kept, rng)
-            rows.append({"dataset": label, "epsilon": eps, "targets": " ".join(map(str, stable)),
-                         "releases": kept["run"].nunique(), "ratio": ratio, "low": low, "high": high})
+            for method, (ratio, low, high) in ratios_with_intervals(kept, rng).items():
+                rows.append({"dataset": label, "method": method, "epsilon": eps,
+                             "targets": " ".join(map(str, stable)), "releases": kept["run"].nunique(),
+                             "ratio": ratio, "low": low, "high": high})
     return pd.DataFrame(rows)
 
 
 def plot_epsilon(frame: pd.DataFrame, out: Path) -> None:
-    fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 2.0))
+    fig, axes = plt.subplots(1, len(DATASETS), figsize=(TEXT_WIDTH, 1.75), sharey=True, layout="constrained")
+    styles = {"FISSION-3": (r"\textsc{fission}-3", "black", "o", "-", 0.95),
+              "SHRINK-3": (r"\textsc{shrink}-3", ACCENT, "^", "--", 1.05)}  # offsets keep the bars apart
     limit = np.sqrt(1 + TAU ** -2)
-    ax.axhline(limit, color="0.5", lw=0.6, ls=(0, (3, 2)), zorder=0)
-    ax.annotate(r"$\sqrt{1+\tau^{-2}}$", (0.25, limit), xytext=(2, -2), textcoords="offset points",
-                ha="left", va="top", fontsize=7, color="0.35")
-    for (label, group), marker in zip(frame.groupby("dataset", sort=False), ("o", "s", "^")):
-        ax.errorbar(group["epsilon"], group["ratio"],
-                    yerr=[group["ratio"] - group["low"], group["high"] - group["ratio"]],
-                    color="black", lw=0.8, marker=marker, ms=3.5, mfc="white", mew=0.8,
-                    capsize=1.5, elinewidth=0.6)
-        ax.annotate(label, (group["epsilon"].iloc[-1], group["ratio"].iloc[-1]), xytext=(6, 0),
-                    textcoords="offset points", va="center",
-                    bbox={"facecolor": "white", "edgecolor": "none", "pad": 0.5})
-    ax.set_xscale("log")
-    ax.set_xticks(list(EPSILONS), [f"{e:g}" for e in EPSILONS])
-    ax.minorticks_off()
-    ax.set_xlim(0.25, 4.6)
-    ax.set_ylim(0.95, None)
-    ax.set_xlabel(r"$\varepsilon$")
-    ax.set_ylabel("excess width / oracle excess")
+    for ax, label in zip(axes, DATASETS.values()):
+        ax.axhline(limit, color="0.6", lw=0.6, ls=":", zorder=0)
+        for method, (name, color, marker, line, shift) in styles.items():
+            group = frame[(frame["dataset"] == label) & (frame["method"] == method)]
+            ax.errorbar(group["epsilon"] * shift, group["ratio"],
+                        yerr=[group["ratio"] - group["low"], group["high"] - group["ratio"]],
+                        color=color, lw=0.9, ls=line, marker=marker, ms=3.5, mfc="white", mew=0.8,
+                        capsize=1.5, elinewidth=0.6, label=name)
+        ax.set_title(label, fontsize=8)
+        ax.set_xscale("log")
+        ax.set_xticks(list(EPSILONS), [f"{e:g}" for e in EPSILONS])
+        ax.minorticks_off()
+        ax.set_xlim(0.2, 4.5)
+    axes[0].set_ylim(0.95, None)
+    axes[0].set_ylabel("excess / oracle excess")
+    fig.supxlabel(r"privacy parameter $\varepsilon$", fontsize=8)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncol=2, handlelength=2.4)
     fig.savefig(out)
     plt.close(fig)
 
 
 def width_count_data() -> pd.DataFrame:
     frames = []
-    for name in WIDTH_DATASETS:
+    for name in DATASETS:
         cases, _ = unmeasured_cases(Path(f"results/coverage/{name}_eps1.csv"))
         cases = cases[["dataset", "run", "target", "scope", "truth",
                        "FISSION-3:low", "FISSION-3:high"]].copy()
@@ -194,7 +199,7 @@ def plot_width_count(frame: pd.DataFrame, out: Path) -> None:
     fig, axes = plt.subplots(2, 3, figsize=(2 * COLUMN_WIDTH, 3.25),
                              sharex=True, sharey=True, layout="constrained")
     left, right = 1e-4, 1e4
-    for ax, (name, label) in zip(axes.flat, WIDTH_DATASETS.items()):
+    for ax, (name, label) in zip(axes.flat, DATASETS.items()):
         ax.axvline(1, color="0.7", lw=0.6)
         for ways, color, style in [(2, "black", "-"), (3, ACCENT, "--")]:
             group = frame[(frame["dataset"] == name) & (frame["ways"] == ways)]
