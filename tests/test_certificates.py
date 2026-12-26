@@ -10,10 +10,13 @@ from private_structural_identification.certificates import (
     Directions,
     box_interval,
     certify,
+    endpoint_modulus,
     fission,
     fold,
     project_to_cone,
     shortest_optimal_direction,
+    shrink_reference,
+    simultaneous_interval,
 )
 from private_structural_identification.junction_tree import CountLP
 
@@ -51,6 +54,82 @@ def test_fold_makes_any_direction_exactly_dual_feasible():
         w = rng.normal(size=model.k)
         assert _on_every_cell(model, fold(model, w, upper=True)).min() >= -1e-12
         assert _on_every_cell(model, fold(model, w, upper=False)).max() <= 1e-12
+
+
+def test_endpoint_modulus_is_a_supremum_of_the_value_function():
+    """kappa* times the radius when it is small; below that, and above U on random points
+    of the ball, when it is large or when a released cell is zero."""
+    model, counts, _ = _setup()
+    kappa = np.linalg.norm(shortest_optimal_direction(model, counts).upper)
+    assert endpoint_modulus(model, counts, 0.01) == pytest.approx(0.01 * kappa, rel=1e-3)
+    rng = np.random.default_rng(3)
+    joint = rng.dirichlet(np.full(int(np.prod(CARDS)), 0.8)) * 300
+    joint = joint.reshape(CARDS)
+    joint[0, 1] = 0.0  # a zero cell of the released scope (0, 1)
+    for tables, radius in ((counts, 400.0), (model.clique_tables_of_joint(joint), 60.0)):
+        b0, up = model.A @ tables, model.identified_interval_at(tables)[1]
+        kappa = np.linalg.norm(shortest_optimal_direction(model, tables).upper)
+        omega = endpoint_modulus(model, tables, radius)
+        assert 0 < omega <= radius * kappa * (1 + 1e-6)
+        for _ in range(20):
+            other = model.clique_tables_of_joint(rng.dirichlet(np.full(joint.size, 0.5)) * tables[:6].sum())
+            step = other - tables
+            near = tables + step * min(1.0, radius / np.linalg.norm(model.A @ step))
+            assert model.identified_interval_at(near)[1] - up <= omega + 1e-4
+            assert np.linalg.norm(model.A @ near - b0) <= radius * (1 + 1e-9)
+
+
+def test_simultaneous_interval_matches_its_primal_and_covers():
+    import cvxpy as cp
+    from scipy.stats import chi2
+
+    model, _, b = _setup()
+    cells = np.array(list(itertools.product(*(range(c) for c in CARDS))))
+    full = np.array([[float(all(x[v] == q for v, q in zip(s, cell))) for x in cells]
+                     for s in TREE for cell in np.ndindex(*(CARDS[v] for v in s))])
+    normal = model.tree_constraints()
+    rank = np.linalg.matrix_rank(full)
+    assert model.k - len(normal) == rank and np.abs(normal @ full).max() < 1e-9
+    low, up = model.identified_interval(b)
+    rng = np.random.default_rng(4)
+    sigma, covered = 10.0, 0
+    for _ in range(40):
+        y = b + sigma * rng.standard_normal(model.k)
+        lo, hi = simultaneous_interval(model, y, sigma)
+        covered += lo <= low + 1e-6 and hi >= up - 1e-6
+    assert covered >= 38
+    center = y - normal.T @ (normal @ y)
+    mu = cp.Variable(model.N, nonneg=True)
+    ball = [cp.norm(model.A @ mu - center) <= sigma * np.sqrt(chi2.isf(0.05, rank)), model.M @ mu == 0]
+    assert hi == pytest.approx(cp.Problem(cp.Maximize(model.c @ mu), ball).solve(solver="CLARABEL"), rel=1e-4)
+
+
+def test_shrink_reference_follows_the_product_or_the_split_and_keeps_coverage():
+    model, _, b = _setup()
+    pairs = [b[model.scope_rows(j)].reshape([CARDS[v] for v in s]) for j, s in enumerate(TREE)]
+    oneway = [pairs[0].sum(1)] + [table.sum(0) for table in pairs]
+    product = model.A @ model.product_tables(oneway)
+    near = model.A @ shrink_reference(model, product, 1.0, 1.0, oneway)
+    np.testing.assert_allclose(near, product, atol=1e-2)  # theta = 0: stays at the product
+    far = model.A @ shrink_reference(model, b, 0.01, 0.01, oneway)
+    np.testing.assert_allclose(far, b, atol=0.1)  # dependent table, precise f: stays at f
+    low, up = model.identified_interval(b)
+    rng = np.random.default_rng(6)
+    sigma, covered = 10.0, 0
+    for _ in range(200):
+        noisy = [m + sigma * rng.standard_normal(m.size) for m in oneway]
+        f, g, sd_f, sd_g = fission(b + sigma * rng.standard_normal(model.k), sigma, 3.0, rng)
+        lo, hi = certify(shortest_optimal_direction(model, shrink_reference(model, f, sd_f, sigma, noisy)), g, sd_g)
+        covered += lo <= low + 1e-6 and hi >= up - 1e-6
+    assert covered / 200 > 0.95 - 3 * np.sqrt(0.95 * 0.05 / 200)
+
+
+def test_product_tables_are_the_cliques_of_the_product():
+    model, _, _ = _setup()
+    rng = np.random.default_rng(5)
+    shares = [rng.dirichlet(np.ones(c)) for c in CARDS]
+    joint = 50 * np.einsum("a,b,c,d->abcd", *shares)
+    np.testing.assert_allclose(model.product_tables([50 * p for p in shares]), model.clique_tables_of_joint(joint))
 
 
 def test_shortest_optimal_direction_matches_the_full_table_problem():

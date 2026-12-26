@@ -287,6 +287,45 @@ class CountLP:
         return np.concatenate([np.full(self._clique_size(j), 1.0 / self._clique_size(j))
                                for j in range(len(self.cliques))])
 
+    def product_tables(self, marginals: Sequence[np.ndarray]) -> np.ndarray:
+        """Clique tables of the product distribution with the given one-way tables, one per
+        attribute; negative entries are set to 0 and each table is scaled to their mean total."""
+        clipped = [np.maximum(np.asarray(m, dtype=np.float64), 0.0) for m in marginals]
+        total = float(np.mean([m.sum() for m in clipped]))
+        shares = [m / m.sum() if m.sum() > 0 else np.full(m.size, 1.0 / m.size) for m in clipped]
+        parts = []
+        for clique in self.cliques:
+            table = np.array(total)
+            for v in clique:
+                table = np.multiply.outer(table, shares[v])
+            parts.append(table.ravel())
+        return np.concatenate(parts)
+
+    def tree_constraints(self) -> np.ndarray:
+        """Orthonormal rows spanning the complement of L = range(A) in the release space, for
+        released scopes that form a tree of attribute pairs: there L is the set of tables that
+        agree on shared attributes (manuscript, Lemma 2)."""
+        seen: dict[int, int] = {}
+        rows = []
+        for i, scope in enumerate(self.scopes):
+            if len(scope) != 2:
+                raise ValueError("Released scopes must be the edges of a tree.")
+            for v in scope:
+                if v in seen:
+                    for value in range(self.cardinalities[v]):
+                        row = np.zeros(self.k)
+                        for sign, j in ((1.0, i), (-1.0, seen[v])):
+                            cells = _projection(self.scopes[j], self.cardinalities, (v,)) == value
+                            row[self.scope_rows(j)[cells]] = sign
+                        rows.append(row)
+                seen[v] = i
+        if len(seen) != len(self.scopes) + 1:
+            raise ValueError("Released scopes must be the edges of a tree.")
+        if not rows:
+            return np.zeros((0, self.k))
+        _, values, right = np.linalg.svd(np.array(rows), full_matrices=False)
+        return right[values > 1e-9 * values[0]]
+
     # -- identification ----------------------------------------------------------------
     def _equalities(self, b: np.ndarray):
         A_eq = sp.vstack([self.A, self.M], format="csr")

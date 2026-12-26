@@ -15,18 +15,20 @@ max-sum message passing, so solver accuracy affects width, never coverage.
 Directions:
 - ``shortest_optimal_direction``: the minimum-norm optimal dual at the marginals of
   reference clique tables (an LP, then a QP). At the true marginals this is the oracle
-  certificate, which attains the lower bound z sigma kappa* (manuscript, Theorem 2).
+  certificate, whose median excess z sigma kappa* attains the lower bound for an
+  endpoint at the level of z when the noise is small (manuscript, Theorem 2).
 - references: the truth (oracle), the uniform distribution (data-free), or the projection
   of the fission half f = y + tau W onto the marginal cone (fission), certified on
   g = y - W / tau, which is independent of f.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import cvxpy as cp
 import numpy as np
-from scipy.stats import norm
+from scipy.stats import chi2, norm
 
 from private_structural_identification.junction_tree import CountLP
 
@@ -49,13 +51,16 @@ def fold(model: CountLP, w: np.ndarray, upper: bool) -> np.ndarray:
     return folded
 
 
-def _solve(problem: cp.Problem) -> None:
-    for options in ({"solver": "CLARABEL"}, {"solver": "SCS", "eps": 1e-8, "max_iters": 200_000}):
+def _solve(problem: cp.Problem, *equivalents: cp.Problem) -> None:
+    """Solve with Clarabel; if it fails, try problems with the same variables and the same
+    solution, then SCS (slow on large problems)."""
+    attempts = [(p, {"solver": "CLARABEL"}) for p in (problem, *equivalents)]
+    for attempt, options in (*attempts, (problem, {"solver": "SCS", "eps": 1e-8, "max_iters": 200_000})):
         try:
-            problem.solve(**options)
+            attempt.solve(**options)
         except cp.error.SolverError:
             continue
-        if problem.status in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE):
+        if attempt.status in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE):
             return
     raise RuntimeError(f"Direction QP failed: {problem.status}")
 
@@ -70,27 +75,75 @@ def shortest_optimal_direction(model: CountLP, tables: np.ndarray, scales: np.nd
     low_ref, up_ref = model.identified_interval_at(tables) if interval is None else interval
     directions = []
     for upper, value in ((True, up_ref), (False, low_ref)):
+        tol = 1e-7 * max(1.0, abs(value), float(np.abs(b_ref).max()))  # width only, not validity
+        if not upper and value <= tol and np.all(model.c >= 0):  # w = 0 is feasible and shortest
+            directions.append(np.zeros(model.k))
+            continue
         w, delta = cp.Variable(model.k), cp.Variable(model.M.shape[0])
         reduced = model.A.T @ w + model.M.T @ delta
-        tol = 1e-7 * max(1.0, abs(value), float(np.abs(b_ref).max()))  # width only, not validity
         if upper:  # dual of max c^T mu: A^T w + M^T delta >= c, value w^T b_ref = U(b_ref)
-            constraints = [reduced >= model.c, b_ref @ w <= value + tol]
+            feasible, slack = reduced >= model.c, value + tol - b_ref @ w
         else:
-            constraints = [reduced <= model.c, b_ref @ w >= value - tol]
-        _solve(cp.Problem(cp.Minimize(cp.sum_squares(cp.multiply(s, w))), constraints))
+            feasible, slack = reduced <= model.c, b_ref @ w - value + tol
+        size = max(1.0, float(np.abs(b_ref).max()))
+        _solve(cp.Problem(cp.Minimize(cp.sum_squares(cp.multiply(s, w))), [feasible, slack >= 0]),
+               cp.Problem(cp.Minimize(cp.norm(cp.multiply(s, w))), [feasible, slack / size >= 0]))
         directions.append(fold(model, np.asarray(w.value, dtype=np.float64), upper))
     return Directions(*directions)
 
 
-def project_to_cone(model: CountLP, f: np.ndarray) -> np.ndarray:
+def endpoint_modulus(model: CountLP, tables: np.ndarray, radius: float) -> float:
+    """max {U(b) - U(b0) : b achievable, ||b - b0|| <= radius} at b0 = A tables.
+
+    With radius sigma (z_alpha + z_q) this is the lower bound on the q-quantile of the
+    excess of any valid upper bound (manuscript, Theorem 2), at every noise level and also
+    when b0 has zero cells. It is at most radius * kappa*, with equality for small radius."""
+    tables = np.asarray(tables, dtype=np.float64)
+    up = model.identified_interval_at(tables)[1]
+    d = cp.Variable(model.N)  # (mu - tables) / radius
+    constraints = [cp.norm(model.A @ d) <= 1, d >= -tables / radius]
+    if model.M.shape[0]:
+        constraints.append(model.M @ d == 0)
+    problem = cp.Problem(cp.Maximize(model.c @ d), constraints)
+    _solve(problem)
+    return float(model.c @ tables + radius * problem.value - up)
+
+
+def project_to_cone(model: CountLP, f: np.ndarray, sd: np.ndarray | None = None) -> np.ndarray:
     """Clique tables mu of the histogram whose marginals are closest to f in least
-    squares: argmin ||A mu - f||^2 subject to M mu = 0, mu >= 0, made exactly
+    squares, weighted by 1 / sd^2 if sd is given:
+    argmin ||(A mu - f) / sd||^2 subject to M mu = 0, mu >= 0, made exactly
     consistent (the solver meets M mu = 0 only to its tolerance, and directions need
     the tables of a histogram)."""
     mu = cp.Variable(model.N, nonneg=True)
     constraints = [model.M @ mu == 0] if model.M.shape[0] else []
-    _solve(cp.Problem(cp.Minimize(cp.sum_squares(model.A @ mu - f)), constraints))
+    residual = model.A @ mu - f
+    if sd is None:
+        _solve(cp.Problem(cp.Minimize(cp.sum_squares(residual)), constraints))
+    else:
+        residual = cp.multiply(np.min(sd) / sd, residual)
+        _solve(cp.Problem(cp.Minimize(cp.sum_squares(residual)), constraints),
+               cp.Problem(cp.Minimize(cp.norm(residual)), constraints))
     return model.consistent_tables(np.asarray(mu.value, dtype=np.float64))
+
+
+def shrink_reference(model: CountLP, f: np.ndarray, sd_f: float, sigma: float,
+                     oneway: Sequence[np.ndarray]) -> np.ndarray:
+    """Reference tables of SHRINK: f shrunk toward the product p of the noisy one-way
+    marginals, then projected onto the cone.
+
+    Empirical Bayes: each released cell is modelled as N(p_i, theta p_i) and f_i as that cell
+    plus N(0, sd_f^2). theta is the moment estimate over the scope's table, so a scope whose
+    marginal is far from the product keeps f and one close to it moves to p. The model
+    affects width only: f and the one-way log are independent of the noise in g."""
+    p = model.A @ model.product_tables(oneway)
+    variance = np.empty(model.k)
+    for i in range(len(model.scopes)):
+        rows = model.scope_rows(i)
+        theta = max(0.0, float(((f[rows] - p[rows]) ** 2 - sd_f ** 2).sum() / p[rows].sum()))
+        variance[rows] = np.maximum(theta * p[rows], 0.01 * sigma ** 2)
+    precision = 1 / sd_f ** 2 + 1 / variance
+    return project_to_cone(model, (f / sd_f ** 2 + p / variance) / precision, np.sqrt(1 / precision))
 
 
 def certify(directions: Directions, y: np.ndarray, sigma: np.ndarray | float,
@@ -109,6 +162,34 @@ def fission(y: np.ndarray, sigma: float, tau: float, rng: np.random.Generator):
     (Leiner et al., 2023). Returns f, g and their noise sds."""
     w = rng.normal(0.0, sigma, np.shape(y))
     return y + tau * w, y - w / tau, sigma * np.sqrt(1 + tau ** 2), sigma * np.sqrt(1 + tau ** -2)
+
+
+def simultaneous_interval(model: CountLP, y: np.ndarray, sigma: float, alpha: float = 0.05) -> tuple[float, float]:
+    """SIMULTANEOUS baseline: the classical simultaneous strict bound, for a tree release.
+
+    With probability 1 - alpha the projection of the noise onto L = range(A), of dimension
+    d, has norm at most r = sigma * sqrt(chi2_d quantile), so w'P y + r ||P w|| is an upper
+    bound at every dual-feasible w at once and w may be optimized on the same y. The optimum
+    is the largest target over histograms whose marginals lie within r of P y. As in the
+    other certificates, solver accuracy affects width only. If no histogram is that close,
+    the interval is [0, inf)."""
+    normal = model.tree_constraints()
+    center = y - normal.T @ (normal @ y)
+    radius = sigma * float(np.sqrt(chi2.isf(alpha, model.k - len(normal))))
+    if np.linalg.norm(model.A @ project_to_cone(model, center) - center) > radius:
+        return 0.0, np.inf
+    scale = max(1.0, float(np.abs(center).max()))
+    ends = []
+    for upper in (True, False):
+        sign = 1.0 if upper else -1.0
+        w, delta = cp.Variable(model.k), cp.Variable(model.M.shape[0])
+        reduced = model.A.T @ w + model.M.T @ delta
+        _solve(cp.Problem(cp.Minimize(sign * (center / scale) @ w + (radius / scale) * cp.norm(w)),
+                          [sign * (reduced - model.c) >= 0]))
+        folded = fold(model, np.asarray(w.value, dtype=np.float64), upper)
+        inside = folded - normal.T @ (normal @ folded)
+        ends.append(float(inside @ center + sign * radius * np.linalg.norm(inside)))
+    return max(ends[1], 0.0), ends[0]
 
 
 def box_interval(model: CountLP, y: np.ndarray, sigma: float, alpha: float = 0.05) -> tuple[float, float]:
