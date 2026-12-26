@@ -8,13 +8,19 @@ mechanism that releases only those marginals has the same output distribution on
 datasets, but its target count is U instead of the true count. On tree releases the LP
 optimum is integral (checked here), so the dataset exists.
 
-experiments/napsu_mq.py then runs NAPSU-MQ with these fixed queries on both datasets, and
+The model mode adds a third dataset, drawn uniformly from the datasets of n records with
+these measured marginals. That is the law of a sample from any model on the tree given its
+sufficient statistics, so NAPSU-MQ's maximum-entropy model is correct for it.
+
+experiments/napsu_mq.py then runs NAPSU-MQ with these fixed queries on each dataset, and
 the certify mode computes the FISSION-3 certificate on releases of the same tables, with
-MST's two-way noise scale at the same epsilon, for both datasets.
+MST's two-way noise scale at the same epsilon, for each dataset.
 
 Usage: PYTHONPATH=src python experiments/same_marginals.py OUT_DIR [TARGET_INDEX]
+       PYTHONPATH=src python experiments/same_marginals.py model OUT_DIR
        PYTHONPATH=src python experiments/same_marginals.py certify OUT_DIR RELEASES
 Writes OUT_DIR/records.csv (the new dataset) and OUT_DIR/workload.json (queries, target);
+model writes OUT_DIR/records_model.csv and adds its target count to workload.json;
 certify writes OUT_DIR/certificates.csv.
 """
 from __future__ import annotations
@@ -68,6 +74,40 @@ def records_from_tables(model: CountLP, tables: np.ndarray) -> np.ndarray:
     return records
 
 
+def draw_with_tree_marginals(records: np.ndarray, edges: list[tuple[int, int]],
+                             rng: np.random.Generator) -> np.ndarray:
+    """A uniform draw from the datasets (sequences of records) whose marginals on the edges
+    of a spanning tree equal those of ``records``: from a root, each attribute's values are
+    those it takes next to each value of its tree neighbour, in random order."""
+    new = np.full_like(records, -1)
+    new[:, 0] = rng.permutation(records[:, 0])
+    done, left = {0}, list(edges)
+    while left:
+        parent, child, edge = next((a, b, e) for e in left for a, b in (e, e[::-1]) if a in done and b not in done)
+        for value in np.unique(records[:, parent]):
+            new[new[:, parent] == value, child] = rng.permutation(records[records[:, parent] == value, child])
+        done.add(child)
+        left.remove(edge)
+    if (new < 0).any():
+        raise ValueError("The edges do not span the attributes.")
+    return new
+
+
+def model_dataset(out: Path) -> None:
+    work = json.loads((out / "workload.json").read_text())
+    data = datasets.load("nltcs")
+    edges = [tuple(e) for e in work["queries"]]
+    new = draw_with_tree_marginals(data.records, edges, np.random.default_rng(zlib.crc32(b"same-marginals-model")))
+    model = datasets.Dataset("nltcs-model", data.cardinalities, new)
+    for edge in edges:
+        for cell in np.ndindex(*(data.cardinalities[v] for v in edge)):
+            assert model.count(edge, cell) == data.count(edge, cell), "measured marginals differ"
+    work["truth_model"] = model.count(tuple(work["scope"]), tuple(work["cell"]))
+    np.savetxt(out / "records_model.csv", new, fmt="%d", delimiter=",")
+    (out / "workload.json").write_text(json.dumps(work, indent=1))
+    print(f"target {work['scope']}: {work['truth_model']} in the dataset drawn from the tree model")
+
+
 def certify_releases(out: Path, releases: int) -> None:
     """FISSION-3 certificates for the workload's target on fresh Gaussian releases of the
     measured two-way tables of NLTCS and of the constructed dataset."""
@@ -82,7 +122,9 @@ def certify_releases(out: Path, releases: int) -> None:
     d = len(data.cardinalities)
     sigma = float(np.sqrt(3 / (2 * cdp_rho(EPSILON, DELTA)))) * np.sqrt(d - 1)  # MST's two-way scale
     sources = {"nltcs": data.records,
-               "upper": np.loadtxt(out / "records.csv", dtype=np.int64, delimiter=",")}
+               "upper": np.loadtxt(out / "records.csv", dtype=np.int64, delimiter=","),
+               "model": np.loadtxt(out / "records_model.csv", dtype=np.int64, delimiter=",")}
+    truths = {"nltcs": work["truth_nltcs"], "upper": work["truth_new"], "model": work["truth_model"]}
     rows = []
     for name, records in sources.items():
         b = model.A @ model.clique_counts(records)
@@ -92,7 +134,7 @@ def certify_releases(out: Path, releases: int) -> None:
             f, g, _, sd_g = fission(y, sigma, TAU, rng)
             low, high = certify(shortest_optimal_direction(model, project_to_cone(model, f)), g, sd_g, ALPHA)
             rows.append({"dataset": name, "seed": seed, "low": low, "high": high,
-                         "truth": work[f"truth_{'nltcs' if name == 'nltcs' else 'new'}"]})
+                         "truth": truths[name]})
             print(f"{name} {seed}: [{low:.0f}, {high:.0f}]", flush=True)
     pd.DataFrame(rows).to_csv(out / "certificates.csv", index=False)
 
@@ -100,6 +142,9 @@ def certify_releases(out: Path, releases: int) -> None:
 def main():
     if sys.argv[1] == "certify":
         certify_releases(Path(sys.argv[2]), int(sys.argv[3]))
+        return
+    if sys.argv[1] == "model":
+        model_dataset(Path(sys.argv[2]))
         return
     out, index = Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 6
     data = datasets.load("nltcs")
