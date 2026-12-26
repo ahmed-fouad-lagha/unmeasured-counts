@@ -8,13 +8,13 @@ OUT_DIR/NAME.pdf, typeset with LaTeX at the size it is printed.
              interval from that release (results/napsu_mq/nltcs_eps1.csv, seed 0), and
              the FISSION-3 certificate from a Gaussian release of the same tree at MST's
              two-way noise scale. Values are divided by the true count.
-- epsilon    Figure 2. Median excess width of FISSION-3 and SHRINK-3 over median oracle
+- width_count  Figure 2. FISSION-3 width divided by the true count at epsilon 1: the
+               median of each target over the releases that leave it unmeasured, by dataset
+               and target order.
+- epsilon    Figure 3. Median excess width of FISSION-3 and SHRINK-3 over median oracle
              excess, as in the MST table, at epsilon 0.3, 1 and 3 (results/coverage), on the
              targets that are unmeasured in at least 90% of releases at every epsilon. Error
              bars: 95% bootstrap intervals, resampling releases.
-- width_count  Appendix figure. FISSION-3 width divided by the true count at epsilon 1: the
-               median of each target over the releases that leave it unmeasured, by dataset
-               and target order.
 
 Usage: PYTHONPATH=src python experiments/figures.py OUT_DIR [NAME ...]
 """
@@ -123,6 +123,42 @@ def plot_intervals(frame: pd.DataFrame, out: Path) -> None:
 
 
 # -- Figure 2 ---------------------------------------------------------------------------
+def width_count_data() -> pd.DataFrame:
+    """Per target, the median over releases of the FISSION-3 width divided by the true count, and
+    the number of releases in which the certificate is narrower than the count."""
+    rows = []
+    for name in DATASETS:
+        cases, _ = unmeasured_cases(Path(f"results/coverage/{name}_eps1.csv"))
+        for (target, scope), group in cases.groupby(["target", "scope"]):
+            ratio = (group["FISSION-3:high"] - group["FISSION-3:low"]) / group["truth"]
+            if not (group["truth"].gt(0) & ratio.gt(0) & np.isfinite(ratio)).all():
+                raise ValueError(f"{name}: width/count requires positive counts and finite positive widths")
+            rows.append({"dataset": name, "target": target, "ways": len(ast.literal_eval(scope)),
+                         "scope": scope, "truth": group["truth"].iloc[0], "releases": len(group),
+                         "width_count": ratio.median(), "narrower": int((ratio < 1).sum())})
+    return pd.DataFrame(rows)
+
+
+def plot_width_count(frame: pd.DataFrame, out: Path) -> None:
+    fig, axes = plt.subplots(1, len(DATASETS), figsize=(TEXT_WIDTH, 1.35), sharex=True, sharey=True,
+                             layout="constrained")
+    for ax, (name, label) in zip(axes, DATASETS.items()):
+        ax.axvline(1, color="0.3", lw=0.7, ls=(0, (3, 2)), zorder=0)
+        for row, ways, color, marker in [(1, 2, "black", "o"), (0, 3, ACCENT, "^")]:
+            ratios = frame.loc[(frame["dataset"] == name) & (frame["ways"] == ways), "width_count"].sort_values()
+            spread = np.linspace(-0.2, 0.2, len(ratios))  # keeps targets of similar width apart
+            ax.plot(ratios, row + spread, ls="", marker=marker, ms=4, color=color, mfc="white", mew=0.9)
+        ax.set_title(label, fontsize=8)
+        ax.set(xscale="log", xlim=(3e-4, 1e4), ylim=(-0.5, 1.5), xticks=[1e-2, 1, 1e2])
+        ax.set_yticks([1, 0], ["two-way", "three-way"])
+        ax.tick_params(axis="y", length=0)
+        ax.minorticks_off()
+    fig.supxlabel("certified width / true count", fontsize=8)
+    fig.savefig(out)
+    plt.close(fig)
+
+
+# -- Figure 3 ---------------------------------------------------------------------------
 def ratios_with_intervals(data: pd.DataFrame, rng: np.random.Generator) -> dict[str, tuple[float, float, float]]:
     """Per method, median excess over median oracle excess, with a 95% bootstrap interval that
     resamples releases (the targets of one release share its noise; the methods share the draws)."""
@@ -181,43 +217,8 @@ def plot_epsilon(frame: pd.DataFrame, out: Path) -> None:
     plt.close(fig)
 
 
-def width_count_data() -> pd.DataFrame:
-    """Per target, the median over releases of the FISSION-3 width divided by the true count, and
-    the number of releases in which the certificate is narrower than the count."""
-    rows = []
-    for name in DATASETS:
-        cases, _ = unmeasured_cases(Path(f"results/coverage/{name}_eps1.csv"))
-        for (target, scope), group in cases.groupby(["target", "scope"]):
-            ratio = (group["FISSION-3:high"] - group["FISSION-3:low"]) / group["truth"]
-            if not (group["truth"].gt(0) & ratio.gt(0) & np.isfinite(ratio)).all():
-                raise ValueError(f"{name}: width/count requires positive counts and finite positive widths")
-            rows.append({"dataset": name, "target": target, "ways": len(ast.literal_eval(scope)),
-                         "scope": scope, "truth": group["truth"].iloc[0], "releases": len(group),
-                         "width_count": ratio.median(), "narrower": int((ratio < 1).sum())})
-    return pd.DataFrame(rows)
-
-
-def plot_width_count(frame: pd.DataFrame, out: Path) -> None:
-    fig, axes = plt.subplots(1, len(DATASETS), figsize=(TEXT_WIDTH, 1.35), sharex=True, sharey=True,
-                             layout="constrained")
-    for ax, (name, label) in zip(axes, DATASETS.items()):
-        ax.axvline(1, color="0.3", lw=0.7, ls=(0, (3, 2)), zorder=0)
-        for row, ways, color, marker in [(1, 2, "black", "o"), (0, 3, ACCENT, "^")]:
-            ratios = frame.loc[(frame["dataset"] == name) & (frame["ways"] == ways), "width_count"].sort_values()
-            spread = np.linspace(-0.2, 0.2, len(ratios))  # keeps targets of similar width apart
-            ax.plot(ratios, row + spread, ls="", marker=marker, ms=4, color=color, mfc="white", mew=0.9)
-        ax.set_title(label, fontsize=8)
-        ax.set(xscale="log", xlim=(3e-4, 1e4), ylim=(-0.5, 1.5), xticks=[1e-2, 1, 1e2])
-        ax.set_yticks([1, 0], ["two-way", "three-way"])
-        ax.tick_params(axis="y", length=0)
-        ax.minorticks_off()
-    fig.supxlabel("certified width / true count", fontsize=8)
-    fig.savefig(out)
-    plt.close(fig)
-
-
-FIGURES = {"intervals": (intervals_data, plot_intervals), "epsilon": (epsilon_data, plot_epsilon),
-           "width_count": (width_count_data, plot_width_count)}
+FIGURES = {"intervals": (intervals_data, plot_intervals), "width_count": (width_count_data, plot_width_count),
+           "epsilon": (epsilon_data, plot_epsilon)}
 
 
 def main() -> None:
