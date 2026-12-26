@@ -1,0 +1,133 @@
+"""One analyst question on NLTCS: what synthetic data says and what the release supports.
+
+A home-care planner asks how many people need help with bathing, cooking and taking
+medicine. The question was written down before any release or count was computed. The
+agency publishes noisy two-way counts of a tree and synthetic records drawn from the
+Private-PGM model fitted to its noisy counts. Designs:
+
+- tree 0..9   the ten random trees of coverage.py --mechanism tree;
+- star        cooking paired with every other task, so that the two pairs (bathing, cooking)
+              and (cooking, taking medicine) are measured with the same budget and noise;
+- mst         MST, which spends two thirds of the budget on one-way counts and on choosing the
+              tree from the data. Its one-way counts also enter the synthetic data model.
+
+Each release records the count in the synthetic data with the 95% binomial interval of an
+analyst who treats the synthetic records as real, the FISSION-3 certificate, the identified
+interval of the released tree, the true count, and how many pairs of the question the tree
+contains.
+
+Usage: PYTHONPATH=src python experiments/analyst_example.py OUT.csv [RELEASES] [WORKERS]
+"""
+from __future__ import annotations
+
+import json
+import sys
+import warnings
+import zlib
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.stats import norm
+
+from private_structural_identification import datasets
+from private_structural_identification.certificates import (
+    certify,
+    fission,
+    project_to_cone,
+    shortest_optimal_direction,
+)
+from private_structural_identification.junction_tree import CountLP, prune_scopes
+from private_structural_identification.releases import MSTRelease, random_tree, run_mst, run_tree
+
+ALPHA, EPSILON, DELTA, TAU, TREES = 0.05, 1.0, 1e-9, 3.0, 10
+QUESTION = ("bathing", "cooking", "taking medicine")
+HUB = "cooking"
+
+
+def attributes() -> list[str]:
+    return list(json.loads((datasets.DATA_DIR / "nltcs-domain.json").read_text()))
+
+
+def design_edges(design: str, names: list[str]) -> tuple[tuple[int, int], ...]:
+    if design == "star":
+        hub = names.index(HUB)
+        return tuple((min(hub, v), max(hub, v)) for v in range(len(names)) if v != hub)
+    return random_tree(len(names), np.random.default_rng(int(design.split()[1])))
+
+
+def synthetic_records(release, seed: int) -> np.ndarray:
+    """Records drawn from the Private-PGM model fitted to the noisy counts of the release."""
+    import jax
+    jax.config.update("jax_enable_x64", True)
+    import mbi
+
+    names = tuple(f"x{i}" for i in range(len(release.cardinalities)))
+    measurements = [mbi.LinearMeasurement(y, (names[a], names[b]), stddev=release.twoway_stddev)
+                    for (a, b), y in zip(release.edges, release.twoway)]
+    if isinstance(release, MSTRelease):
+        measurements += [mbi.LinearMeasurement(y, (name,), stddev=release.oneway_stddev)
+                         for name, y in zip(names, release.oneway)]
+    model = mbi.estimation.MirrorDescent().estimate(
+        mbi.Domain(names, release.cardinalities), measurements, iters=2500)
+    np.random.seed(seed)  # mbi draws from numpy's global generator
+    columns = model.synthetic_data().to_dict()
+    return np.stack([columns[name] for name in names], axis=1)
+
+
+def one_release(task: tuple[str, int]) -> dict:
+    design, run = task
+    warnings.filterwarnings("ignore")
+    data, names = datasets.load("nltcs"), attributes()
+    scope = tuple(sorted(names.index(q) for q in QUESTION))
+    seed = zlib.crc32(f"analyst-example-{design}-{run}".encode())
+    rng = np.random.default_rng(seed)
+    if design == "mst":
+        release = run_mst(data.records, data.cardinalities, EPSILON, DELTA, rng)
+        if release.compression.cardinalities != data.cardinalities:
+            raise ValueError("MST merged a value; the binary NLTCS answers should all be kept")
+    else:
+        release = run_tree(data.records, data.cardinalities, design_edges(design, names), EPSILON, DELTA, rng)
+    edges = release.edges
+
+    table = np.zeros((2,) * len(scope))
+    table[(1,) * len(scope)] = 1.0  # 1 = needs help
+    kept = prune_scopes(edges, scope)
+    model = CountLP(data.cardinalities, [edges[i] for i in kept], scope, table)
+    y, sigma = np.concatenate([release.twoway[i] for i in kept]), release.twoway_stddev
+    f, g, _, sd_g = fission(y, sigma, TAU, rng)
+    low, high = certify(shortest_optimal_direction(model, project_to_cone(model, f)), g, sd_g, ALPHA)
+    id_low, id_up = model.identified_interval_at(model.clique_counts(data.records))
+
+    synthetic = synthetic_records(release, seed)
+    count, n = int(np.all(synthetic[:, list(scope)] == 1, axis=1).sum()), len(synthetic)
+    half = norm.isf(ALPHA / 2) * np.sqrt(count * (1 - count / n))
+    pairs = sum(set(e) <= set(scope) for e in edges)
+    return {"design": design, "run": run, "truth": data.count(scope, (1,) * len(scope)),
+            "synthetic": count, "synthetic:low": count - half, "synthetic:high": count + half,
+            "FISSION-3:low": low, "FISSION-3:high": high, "id_low": id_low, "id_up": id_up,
+            "question_pairs": pairs, "tree": " ".join(f"{a}-{b}" for a, b in edges)}
+
+
+def main() -> None:
+    out = Path(sys.argv[1])
+    releases = int(sys.argv[2]) if len(sys.argv) > 2 else 30
+    workers = int(sys.argv[3]) if len(sys.argv) > 3 else 5
+    designs = [f"tree {i}" for i in range(TREES)] + ["star", "mst"]
+    with ProcessPoolExecutor(workers) as pool:
+        frame = pd.DataFrame(pool.map(one_release, [(d, r) for d in designs for r in range(releases)]))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    frame.to_csv(out, index=False)
+
+    def covers(method: str) -> pd.Series:
+        return (frame[f"{method}:low"] <= frame.truth) & (frame.truth <= frame[f"{method}:high"])
+
+    summary = frame.assign(synthetic_covers=covers("synthetic"), certificate_covers=covers("FISSION-3"))
+    print(summary.drop(columns=["run", "tree"]).groupby("design", sort=False).agg(
+        {**{c: "median" for c in frame.columns[2:-1]}, "synthetic_covers": "mean",
+         "certificate_covers": "mean"}).round(2).to_string())
+
+
+if __name__ == "__main__":
+    main()
