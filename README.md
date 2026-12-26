@@ -21,6 +21,8 @@ The direction is the minimum-norm optimal dual at a reference:
 | `src/private_structural_identification/datasets.py` | benchmark datasets and targets |
 | `tests/` | closed-form check against Dobra–Fienberg bounds; exact dual feasibility; optimality against the full-table problem; coverage; MST structure |
 | `experiments/coverage.py` | coverage and width under MST releases (Table 1), or under releases of a tree chosen without the data (`--mechanism tree`) |
+| `experiments/integer_range.py` | whether datasets of whole records attain the identified interval of a tree release |
+| `experiments/analyst_example.py` | one question on NLTCS: synthetic data against the certificate, for random trees, MST and a tree built for the question |
 | `experiments/table.py` | Table 1 from the coverage results, with clustered standard errors, and the run times (Sec. 5) |
 | `experiments/target_diagnostics.py` | Appendix upper-end efficiency, endpoint miss rates and naive reuse; width left by the tree against all two-way marginals |
 | `experiments/fission_gap.py` | fission's excess split into the gap and noise terms, and the lower bound of Theorem 2 (RQ2) |
@@ -57,7 +59,9 @@ Each result in the paper, the command that produces it, and its run time on a la
 | Appendix, tree against all two-way marginals | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/nltcs_eps1.csv --two-way` | ~2 min |
 | Figure 2, other ε | the Titanic, NLTCS (300 releases) and Adult (60) commands above with `0.3` and `3.0` in place of `1.0`, writing `*_eps0p3.csv` and `*_eps3.csv` | ~1 h each; Adult ~1–2 h |
 | Other ε, Fire and MSNBC | the Fire and MSNBC commands above with `0.3` and `3.0` in place of `1.0` and 20 releases | ~25 min each on 20 cores |
-| Tree chosen without the data | `uv run python experiments/coverage.py results/tree_release/nltcs_eps1.csv nltcs 1.0 300 --mechanism tree`; likewise Titanic | < 10 min each |
+| Tree chosen without the data | `uv run python experiments/coverage.py results/tree_release/nltcs_eps1.csv nltcs 1.0 300 --mechanism tree`; likewise Titanic (300), Adult (150), Fire (60) and MSNBC (30) | < 10 min each for NLTCS and Titanic; on 24-30 cores ~45 min for Adult, ~5 min each for Fire and MSNBC |
+| Whole-number range of those trees | `uv run python experiments/integer_range.py results/integer_range/tree_eps1.csv 4 results/tree_release/*_eps1.csv` | < 1 min |
+| Analyst example | `uv run python experiments/analyst_example.py results/analyst_example/nltcs.csv 30 5` | ~5 min |
 | RQ2, gap and noise terms of fission, distance to the lower bound | `uv run python experiments/fission_gap.py results/fission_gap/titanic_eps1.csv titanic 1.0 30 3`; likewise NLTCS 20, Adult 6, Fire 3, MSNBC 3 releases (last argument: worker processes) | ~1 h in all |
 | RQ2, bound of Theorem 3 on NLTCS | `uv run python experiments/fission_gap.py results/fission_gap/nltcs_theorem3.csv nltcs 1.0 20 5 100` | ~6 min |
 | RQ2, interior and boundary cases | `uv run python experiments/boundary.py results/boundary/titanic_eps1.csv results/coverage/titanic_eps1.csv titanic 1.0 4`; likewise the other datasets | 10–50 min each |
