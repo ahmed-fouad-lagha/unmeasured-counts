@@ -2,9 +2,12 @@
 the identified interval with its Monte Carlo standard error, clustered by release (the
 targets of one release share its noise), median excess width relative to the oracle, and
 the 95th percentile over cases of the excess divided by the oracle's in the same case,
-per dataset.
+per dataset. Also the interval's width divided by the identified width (median and 90th
+percentile over cases with a positive identified width): under coverage.py --mechanism tree
+the identified interval is the range of Theorem 1.
 
 Usage: python experiments/table.py results/coverage/*_eps1.csv
+       python experiments/table.py results/tree_release/*_eps1.csv
 """
 from __future__ import annotations
 
@@ -50,13 +53,15 @@ def summarize(path: Path) -> pd.DataFrame:
     methods = (*METHODS, *(m for m in ADDED if f"{m}:low" in data))
     for m in methods:
         low, high = data[f"{m}:low"], data[f"{m}:high"]
+        relative = ((high - low) / width)[width > 0.5]  # identified ends are integers up to solver error
         covered = (low <= data["id_low"] + 1e-6) & (high >= data["id_up"] - 1e-6)
         rows.append({"method": m,
                      "cov": covered.mean(),
                      "cov_se": clustered_se(covered, data["run"]),
                      "cov_truth": ((low <= data["truth"]) & (data["truth"] <= high)).mean(),
                      "excess": float(np.median(excess(data, m))) / oracle,
-                     "excess_p95": float(np.percentile(excess(data, m) / excess(data, "ORACLE"), 95))})
+                     "excess_p95": float(np.percentile(excess(data, m) / excess(data, "ORACLE"), 95)),
+                     "width": float(relative.median()), "width_p90": float(relative.quantile(0.9))})
     out = pd.DataFrame(rows).set_index("method")
     out.attrs.update(runs=data["run"].nunique(), cases=len(data), failed=failed,
                      id_width=float(np.median(width)),
