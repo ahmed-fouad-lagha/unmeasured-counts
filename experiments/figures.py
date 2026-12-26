@@ -48,6 +48,7 @@ EPSILON, DELTA, ALPHA, TAU = 1.0, 1e-9, 0.05, 3.0
 NAPSU_RESULTS, NAPSU_SEED = Path("results/napsu_mq/nltcs_eps1.csv"), 0
 EPSILONS = {0.3: "0p3", 1.0: "1", 3.0: "3"}
 EPSILON_METHODS = ("FISSION-3", "SHRINK-3")
+PLANNER_TARGET = 7  # bathing, cooking and taking medicine: the question of analyst_example.py
 DATASETS = {"titanic": "Titanic", "nltcs": "NLTCS", "adult": "Adult", "fire": "Fire", "msnbc": "MSNBC"}
 STABLE, BOOTSTRAP = 0.9, 2000
 GREY, ACCENT = "0.82", "#b2182b"
@@ -97,10 +98,11 @@ def plot_intervals(frame: pd.DataFrame, out: Path) -> None:
     number = frame.groupby(["measured", "ways"]).cumcount() + 1
     labels = np.where(frame["measured"], "measured pair",
                       frame["ways"].map({2: "pair", 3: "triple"}) + " " + number.astype(str))
+    labels = np.where(frame["target"] == PLANNER_TARGET, labels + " (planner)", labels)
     rel = frame[[c for c in frame if c.endswith(("_low", "_up", "_high"))]].div(frame["truth"], axis=0)
     rows = -np.arange(len(frame))
 
-    fig, ax = plt.subplots(figsize=(COLUMN_WIDTH, 2.6))
+    fig, ax = plt.subplots(figsize=(TEXT_WIDTH, 2.3), layout="constrained")
     ax.hlines(rows, rel["id_low"], rel["id_up"], color=GREY, lw=6, label="identified interval")
     ax.hlines(rows + 0.22, rel["certificate_low"], rel["certificate_high"], color="black", lw=1,
               label=r"certificate (\textsc{fission}-3)")
@@ -115,7 +117,7 @@ def plot_intervals(frame: pd.DataFrame, out: Path) -> None:
     ax.set_xticks([0, 0.5, 1, 1.5], ["0", "0.5", "1", "1.5"])
     ax.set_ylim(rows[-1] - 0.5, 0.9)
     ax.set_xlabel("count divided by the true count")
-    ax.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=2, handlelength=1.5, columnspacing=1.2)
+    fig.legend(loc="outside right center", handlelength=1.5, labelspacing=0.9)
     fig.savefig(out)
     plt.close(fig)
 
