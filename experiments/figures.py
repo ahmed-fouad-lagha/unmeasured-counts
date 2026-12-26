@@ -12,8 +12,9 @@ OUT_DIR/NAME.pdf, typeset with LaTeX at the size it is printed.
              excess, as in the MST table, at epsilon 0.3, 1 and 3 (results/coverage), on the
              targets that are unmeasured in at least 90% of releases at every epsilon. Error
              bars: 95% bootstrap intervals, resampling releases.
-- width_count  Empirical CDF of FISSION-3 width divided by the true count at epsilon 1,
-               by dataset and target order, on unmeasured target-releases.
+- width_count  Appendix figure. FISSION-3 width divided by the true count at epsilon 1: the
+               median of each target over the releases that leave it unmeasured, by dataset
+               and target order.
 
 Usage: PYTHONPATH=src python experiments/figures.py OUT_DIR [NAME ...]
 """
@@ -42,7 +43,6 @@ from private_structural_identification.releases import cdp_rho
 matplotlib.use("pdf")
 import matplotlib.pyplot as plt
 
-COLUMN_WIDTH = 3.25  # inches
 TEXT_WIDTH = 5.15  # inches, the text width of the Springer class
 EPSILON, DELTA, ALPHA, TAU = 1.0, 1e-9, 0.05, 3.0
 NAPSU_RESULTS, NAPSU_SEED = Path("results/napsu_mq/nltcs_eps1.csv"), 0
@@ -161,7 +161,7 @@ def plot_epsilon(frame: pd.DataFrame, out: Path) -> None:
               "SHRINK-3": (r"\textsc{shrink}-3", ACCENT, "^", "--", 1.05)}  # offsets keep the bars apart
     limit = np.sqrt(1 + TAU ** -2)
     for ax, label in zip(axes, DATASETS.values()):
-        ax.axhline(limit, color="0.6", lw=0.6, ls=":", zorder=0)
+        ax.axhline(limit, color="0.3", lw=0.9, ls=":", zorder=0, label=r"$\sqrt{1+\tau^{-2}}$")
         for method, (name, color, marker, line, shift) in styles.items():
             group = frame[(frame["dataset"] == label) & (frame["method"] == method)]
             ax.errorbar(group["epsilon"] * shift, group["ratio"],
@@ -176,46 +176,42 @@ def plot_epsilon(frame: pd.DataFrame, out: Path) -> None:
     axes[0].set_ylim(0.95, None)
     axes[0].set_ylabel("excess / oracle excess")
     fig.supxlabel(r"privacy parameter $\varepsilon$", fontsize=8)
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncol=2, handlelength=2.4)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncol=3, handlelength=2.4)
     fig.savefig(out)
     plt.close(fig)
 
 
 def width_count_data() -> pd.DataFrame:
-    frames = []
+    """Per target, the median over releases of the FISSION-3 width divided by the true count, and
+    the number of releases in which the certificate is narrower than the count."""
+    rows = []
     for name in DATASETS:
         cases, _ = unmeasured_cases(Path(f"results/coverage/{name}_eps1.csv"))
-        cases = cases[["dataset", "run", "target", "scope", "truth",
-                       "FISSION-3:low", "FISSION-3:high"]].copy()
-        cases["ways"] = cases["scope"].map(lambda scope: len(ast.literal_eval(scope)))
-        cases["width"] = cases["FISSION-3:high"] - cases["FISSION-3:low"]
-        if not (cases["truth"].gt(0) & cases["width"].gt(0) & np.isfinite(cases["width"])).all():
-            raise ValueError(f"{name}: width/count requires positive counts and finite positive widths")
-        cases["width_count"] = cases["width"] / cases["truth"]
-        cases["cdf"] = cases.groupby("ways")["width_count"].rank(method="max", pct=True)
-        frames.append(cases.sort_values(["ways", "width_count"]))
-    return pd.concat(frames, ignore_index=True)
+        for (target, scope), group in cases.groupby(["target", "scope"]):
+            ratio = (group["FISSION-3:high"] - group["FISSION-3:low"]) / group["truth"]
+            if not (group["truth"].gt(0) & ratio.gt(0) & np.isfinite(ratio)).all():
+                raise ValueError(f"{name}: width/count requires positive counts and finite positive widths")
+            rows.append({"dataset": name, "target": target, "ways": len(ast.literal_eval(scope)),
+                         "scope": scope, "truth": group["truth"].iloc[0], "releases": len(group),
+                         "width_count": ratio.median(), "narrower": int((ratio < 1).sum())})
+    return pd.DataFrame(rows)
 
 
 def plot_width_count(frame: pd.DataFrame, out: Path) -> None:
-    fig, axes = plt.subplots(2, 3, figsize=(2 * COLUMN_WIDTH, 3.25),
-                             sharex=True, sharey=True, layout="constrained")
-    left, right = 1e-4, 1e4
-    for ax, (name, label) in zip(axes.flat, DATASETS.items()):
-        ax.axvline(1, color="0.7", lw=0.6)
-        for ways, color, style in [(2, "black", "-"), (3, ACCENT, "--")]:
-            group = frame[(frame["dataset"] == name) & (frame["ways"] == ways)]
-            ax.step(np.r_[left, group["width_count"], right], np.r_[0, group["cdf"], 1],
-                    where="post", color=color, ls=style, lw=1, label=f"{ways}-way")
-        ax.set_title(label)
-        ax.set(xscale="log", xlim=(left, right), ylim=(0, 1.03), yticks=[0, 0.5, 1],
-               xticks=[1e-4, 1e-2, 1, 1e2, 1e4])
+    fig, axes = plt.subplots(1, len(DATASETS), figsize=(TEXT_WIDTH, 1.35), sharex=True, sharey=True,
+                             layout="constrained")
+    for ax, (name, label) in zip(axes, DATASETS.items()):
+        ax.axvline(1, color="0.3", lw=0.7, ls=(0, (3, 2)), zorder=0)
+        for row, ways, color, marker in [(1, 2, "black", "o"), (0, 3, ACCENT, "^")]:
+            ratios = frame.loc[(frame["dataset"] == name) & (frame["ways"] == ways), "width_count"].sort_values()
+            spread = np.linspace(-0.2, 0.2, len(ratios))  # keeps targets of similar width apart
+            ax.plot(ratios, row + spread, ls="", marker=marker, ms=4, color=color, mfc="white", mew=0.9)
+        ax.set_title(label, fontsize=8)
+        ax.set(xscale="log", xlim=(3e-4, 1e4), ylim=(-0.5, 1.5), xticks=[1e-2, 1, 1e2])
+        ax.set_yticks([1, 0], ["two-way", "three-way"])
+        ax.tick_params(axis="y", length=0)
         ax.minorticks_off()
-        ax.tick_params(labelbottom=True)
-    axes[-1, -1].axis("off")
-    axes[-1, -1].legend(*axes[0, 0].get_legend_handles_labels(), loc="center")
     fig.supxlabel("certified width / true count", fontsize=8)
-    fig.supylabel("fraction of target-releases", fontsize=8)
     fig.savefig(out)
     plt.close(fig)
 

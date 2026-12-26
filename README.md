@@ -28,7 +28,7 @@ The direction is the minimum-norm optimal dual at a reference:
 | `experiments/target_diagnostics.py` | Appendix upper-end efficiency, endpoint miss rates and naive reuse; width left by the tree against all two-way marginals |
 | `experiments/fission_gap.py` | fission's excess split into the gap and noise terms, and the lower bound of Theorem 2 (Appendix C) |
 | `experiments/boundary.py` | which cases have a zero released cell, and the excess ratios on each side (Appendix C) |
-| `experiments/figures.py` | Figures 1 and 2 and the appendix CDF of certified width relative to the true count |
+| `experiments/figures.py` | Figures 1 and 2 and the appendix figure of certified width relative to the true count |
 | `experiments/point_coverage.py` | how much an interval covering only the true count could save (Sec. 8.3) |
 | `experiments/napsu_mq.py` | NAPSU-MQ baseline, in its own environment (`requirements-napsu.txt`) |
 | `experiments/same_marginals.py` | two datasets with the same measured marginals as NLTCS and different target counts; certificates on all three (Table 5) |
