@@ -1,7 +1,7 @@
 """One analyst question on NLTCS: what synthetic data says and what the release supports.
 
 A home-care planner asks how many people need help with bathing, cooking and taking
-medicine. The question was written down before any release or count was computed. The
+medicine. The question is also one of the ten random targets of coverage.py on NLTCS. The
 agency publishes noisy two-way counts of a tree and synthetic records drawn from the
 Private-PGM model fitted to its noisy counts. Designs:
 
@@ -13,8 +13,9 @@ Private-PGM model fitted to its noisy counts. Designs:
 
 Each release records the count in the synthetic data with the 95% binomial interval of an
 analyst who treats the synthetic records as real, the FISSION-3 certificate, the identified
-interval of the released tree, the true count, and how many pairs of the question the tree
-contains.
+interval of the released tree, the true count, how many pairs of the question the tree
+contains, and the count under the tree's model fitted to the exact marginals (the synthetic
+answer without any noise).
 
 Usage: PYTHONPATH=src python experiments/analyst_example.py OUT.csv [RELEASES] [WORKERS]
 """
@@ -76,6 +77,23 @@ def synthetic_records(release, seed: int) -> np.ndarray:
     return np.stack([columns[name] for name in names], axis=1)
 
 
+def noiseless_model_count(records: np.ndarray, edges, scopes: list[int], scope: tuple[int, ...]) -> float:
+    """Expected count of 1s on scope under the tree model with the exact pair marginals of the
+    released scopes in ``scopes`` (which connect the target), for binary attributes."""
+    n, used = len(records), [edges[i] for i in scopes]
+    attrs = sorted({v for e in used for v in e})
+    patterns = (np.arange(2 ** len(attrs))[:, None] >> np.arange(len(attrs))) & 1
+    column = {v: patterns[:, i] for i, v in enumerate(attrs)}
+    probability = np.ones(len(patterns))
+    for a, b in used:
+        pair = np.bincount(2 * records[:, a] + records[:, b], minlength=4) / n
+        probability *= pair[2 * column[a] + column[b]]
+    for v in attrs:
+        share = np.bincount(records[:, v], minlength=2) / n
+        probability /= share[column[v]] ** (sum(v in e for e in used) - 1)
+    return float(n * probability[np.all([column[v] == 1 for v in scope], axis=0)].sum())
+
+
 def one_release(task: tuple[str, int]) -> dict:
     design, run = task
     warnings.filterwarnings("ignore")
@@ -107,7 +125,7 @@ def one_release(task: tuple[str, int]) -> dict:
     return {"design": design, "run": run, "truth": data.count(scope, (1,) * len(scope)),
             "synthetic": count, "synthetic:low": count - half, "synthetic:high": count + half,
             "FISSION-3:low": low, "FISSION-3:high": high, "id_low": id_low, "id_up": id_up,
-            "question_pairs": pairs, "tree": " ".join(f"{a}-{b}" for a, b in edges)}
+            "noiseless": noiseless_model_count(data.records, edges, kept, scope), "question_pairs": pairs, "tree": " ".join(f"{a}-{b}" for a, b in edges)}
 
 
 def main() -> None:
