@@ -3,7 +3,9 @@
 The certificates cover the range of the target over nonnegative real histograms with the
 released marginals (an LP). Theorem 1 concerns datasets, whose counts are integers. This
 script computes the integer range for every tree and unmeasured target in the results of
-coverage.py --mechanism tree and compares it with the LP range.
+coverage.py --mechanism tree and compares it with the LP range. Given the results of
+analyst_example.py instead, it does the same for the planner's question on every distinct
+tree of each design, including the trees that MST selected.
 
 The paths from the target's attributes to the vertex h where they meet (for a pair, one of
 its ends) are the only part of the tree that matters. Along each path, follow the records
@@ -15,6 +17,7 @@ optimum of a small integer program over the flows. Its solution is rounded and t
 in integer arithmetic, so a reported end is attained by a dataset.
 
 Usage: PYTHONPATH=src python experiments/integer_range.py OUT.csv WORKERS results/tree_release/*_eps1.csv
+       PYTHONPATH=src python experiments/integer_range.py OUT.csv WORKERS results/analyst_example/nltcs.csv
 """
 from __future__ import annotations
 
@@ -27,6 +30,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
+from analyst_example import QUESTION, attributes
 from scipy.optimize import Bounds, LinearConstraint, milp
 
 from private_structural_identification import datasets
@@ -119,12 +123,21 @@ def integer_end(records, cards, edges, scope, cell, upper: bool) -> tuple[int | 
     return int((a.min(axis=0) if upper else np.maximum(a.sum(axis=0) - (k - 1) * size, 0)).sum()), ""
 
 
-def check(case: dict) -> dict:
-    data = datasets.load(case["dataset"])
-    edges = random_tree(len(data.cardinalities), np.random.default_rng(case["tree"]))
+def released_target(case: dict, data) -> tuple:
+    """The tree, target scope and target cell of a case."""
+    if "design" in case:
+        edges = tuple(tuple(map(int, edge.split("-"))) for edge in case["tree"].split())
+        scope = tuple(sorted(attributes().index(name) for name in QUESTION))
+        return edges, scope, (1,) * len(scope)
     scope, cell = datasets.targets(data)[case["target"]]
     if scope != literal_eval(case["scope"]):
         raise ValueError("The target does not match the results file")
+    return random_tree(len(data.cardinalities), np.random.default_rng(case["tree"])), scope, cell
+
+
+def check(case: dict) -> dict:
+    data = datasets.load(case["dataset"])
+    edges, scope, cell = released_target(case, data)
     for upper, end in ((False, "low"), (True, "up")):
         case[f"integer_{end}"], message = integer_end(data.records, data.cardinalities, edges, scope, cell, upper)
         if message:
@@ -132,18 +145,26 @@ def check(case: dict) -> dict:
     return case
 
 
+def distinct_cases(results: pd.DataFrame) -> pd.DataFrame:
+    """One row per tree and unmeasured target; per design and tree for analyst_example.py."""
+    if "design" in results:
+        return results.assign(dataset="nltcs").groupby(["dataset", "design", "tree"], sort=False).agg(
+            releases=("run", "size"), id_low=("id_low", "first"), id_up=("id_up", "first")).reset_index()
+    solved = results[results["id_low"].notna() & ~results["measured"].astype(bool)]
+    return solved.drop_duplicates(["dataset", "tree", "target"])[
+        ["dataset", "tree", "target", "scope", "id_low", "id_up"]]
+
+
 def main() -> None:
     out, workers, paths = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3:]
-    results = pd.concat([pd.read_csv(p) for p in paths], ignore_index=True)
-    solved = results[results["id_low"].notna() & ~results["measured"].astype(bool)]
-    cases = solved.drop_duplicates(["dataset", "tree", "target"])[
-        ["dataset", "tree", "target", "scope", "id_low", "id_up"]].to_dict("records")
+    cases = distinct_cases(pd.concat([pd.read_csv(p) for p in paths], ignore_index=True)).to_dict("records")
     with ProcessPoolExecutor(workers) as pool:
         frame = pd.DataFrame(pool.map(check, cases))
     out.parent.mkdir(parents=True, exist_ok=True)
     frame.to_csv(out, index=False)
     gap = np.maximum((frame.integer_low - frame.id_low).abs(), (frame.integer_up - frame.id_up).abs())
-    print(frame.assign(solved=gap.notna(), equal=gap < 1e-3, gap=gap).groupby("dataset", sort=False).agg(
+    print(frame.assign(solved=gap.notna(), equal=gap < 1e-3, gap=gap).groupby(
+        "design" if "design" in frame else "dataset", sort=False).agg(
         cases=("tree", "size"), solved=("solved", "sum"), equal=("equal", "sum"), largest_gap=("gap", "max")).to_string())
 
 
