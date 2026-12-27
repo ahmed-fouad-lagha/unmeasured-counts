@@ -1,10 +1,14 @@
-"""Main table of the paper from the coverage results: unmeasured targets, coverage of
-the identified interval with its Monte Carlo standard error, clustered by release (the
-targets of one release share its noise), median excess width relative to the oracle, and
-the 95th percentile over cases of the excess divided by the oracle's in the same case,
-per dataset. Also the interval's width divided by the identified width (median and 90th
-percentile over cases with a positive identified width): under coverage.py --mechanism tree
-the identified interval is the range of Theorem 1.
+"""Main table of the paper from the coverage results, per dataset, on unmeasured targets.
+
+- cov, cov_se: coverage of the identified interval and its Monte Carlo standard error, clustered
+  by release (the targets of one release share its noise); cov_truth: coverage of the true count.
+- excess: the excess width of the interval divided by the oracle's expected excess width in the same
+  case, median and 90th percentile over cases. The divisor has no noise, so every case has its own
+  ratio, and that of the ORACLE itself varies around 1.
+- width: the interval's width divided by the identified width, median and 90th percentile over cases
+  with a positive identified width. Under coverage.py --mechanism tree the identified interval is the
+  range of Theorem 1.
+The _lo and _hi columns are 95% intervals of the medians that resample releases and targets.
 
 Usage: python experiments/table.py results/coverage/*_eps1.csv
        python experiments/table.py results/tree_release/*_eps1.csv
@@ -18,6 +22,7 @@ import numpy as np
 import pandas as pd
 
 METHODS = ("ORACLE", "FISSION-3", "FISSION-2", "BOX", "FRECHET", "DATA-FREE")
+BOOTSTRAP = 1000
 ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3")  # present after coverage.py --reuse-from
 
 
@@ -45,23 +50,49 @@ def excess(data: pd.DataFrame, method: str) -> pd.Series:
     return data[f"{method}:high"] - data[f"{method}:low"] - (data["id_up"] - data["id_low"])
 
 
+def relative_excess(data: pd.DataFrame, method: str) -> pd.Series:
+    """Excess width divided by the oracle's expected excess width in the same case."""
+    return excess(data, method) / (data["oracle_excess_low"] + data["oracle_excess_high"])
+
+
+def median_intervals(values: pd.DataFrame, data: pd.DataFrame, rng: np.random.Generator) -> np.ndarray:
+    """95% intervals [low, high] of the medians of the columns of ``values``, one row per case of
+    ``data``. Releases and targets are resampled independently, and a case counts as often as its
+    release times its target is drawn (Owen's pigeonhole bootstrap): the targets of a release
+    share its noise, and the cases of a target share its difficulty."""
+    run, target = (pd.factorize(data.loc[values.index, key])[0] for key in ("run", "target"))
+    array, draws = values.to_numpy(), np.full((BOOTSTRAP, values.shape[1]), np.nan)
+    for i in range(BOOTSTRAP):
+        weight = np.ones(len(array), dtype=np.int64)
+        for group in (run, target):
+            size = group.max() + 1
+            weight *= np.bincount(rng.integers(size, size=size), minlength=size)[group]
+        if weight.any():
+            draws[i] = np.median(np.repeat(array, weight, axis=0), axis=0)
+    return np.nanpercentile(draws, [2.5, 97.5], axis=0).T
+
+
 def summarize(path: Path) -> pd.DataFrame:
     data, failed = unmeasured_cases(path)
     width = data["id_up"] - data["id_low"]
-    oracle = float(np.median(excess(data, "ORACLE")))
     rows = []
-    methods = (*METHODS, *(m for m in ADDED if f"{m}:low" in data))
-    for m in methods:
+    methods = [*METHODS, *(m for m in ADDED if f"{m}:low" in data)]
+    ratios = pd.DataFrame({m: relative_excess(data, m) for m in methods})
+    wide = width > 0.5  # identified ends are integers up to solver error
+    widths = pd.DataFrame({m: (data[f"{m}:high"] - data[f"{m}:low"]) / width for m in methods})[wide]
+    rng = np.random.default_rng(0)
+    ratio_ends, width_ends = median_intervals(ratios, data, rng), median_intervals(widths, data, rng)
+    for k, m in enumerate(methods):
         low, high = data[f"{m}:low"], data[f"{m}:high"]
-        relative = ((high - low) / width)[width > 0.5]  # identified ends are integers up to solver error
         covered = (low <= data["id_low"] + 1e-6) & (high >= data["id_up"] - 1e-6)
         rows.append({"method": m,
                      "cov": covered.mean(),
                      "cov_se": clustered_se(covered, data["run"]),
                      "cov_truth": ((low <= data["truth"]) & (data["truth"] <= high)).mean(),
-                     "excess": float(np.median(excess(data, m))) / oracle,
-                     "excess_p95": float(np.percentile(excess(data, m) / excess(data, "ORACLE"), 95)),
-                     "width": float(relative.median()), "width_p90": float(relative.quantile(0.9))})
+                     "excess": ratios[m].median(), "excess_lo": ratio_ends[k, 0],
+                     "excess_hi": ratio_ends[k, 1], "excess_p90": ratios[m].quantile(0.9),
+                     "width": widths[m].median(), "width_lo": width_ends[k, 0],
+                     "width_hi": width_ends[k, 1], "width_p90": widths[m].quantile(0.9)})
     out = pd.DataFrame(rows).set_index("method")
     out.attrs.update(runs=data["run"].nunique(), cases=len(data), failed=failed,
                      id_width=float(np.median(width)),
@@ -74,6 +105,7 @@ def summarize(path: Path) -> pd.DataFrame:
 
 
 def main():
+    pd.set_option("display.width", 200)
     for name in sys.argv[1:]:
         table = summarize(Path(name))
         print(f"{Path(name).stem}: {table.attrs['runs']} releases, {table.attrs['cases']} unmeasured "

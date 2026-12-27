@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from table import METHODS, clustered_se, excess, unmeasured_cases
+from table import METHODS, clustered_se, relative_excess, unmeasured_cases
 
 BOOTSTRAP = 2000
 TOLERANCE = 1e-6
@@ -30,20 +30,15 @@ def target_efficiency(data: pd.DataFrame, rng: np.random.Generator) -> list[dict
         # Within a fixed target, each row belongs to a different release.
         if not group["run"].is_unique:
             raise ValueError(f"{dataset} target {target}: duplicate releases")
-        excess = group[["FISSION-3:high", "ORACLE:high"]].sub(group["id_up"], axis=0).to_numpy()
-        fission, oracle = np.median(excess, axis=0)
-        if oracle <= 0:
-            raise ValueError(f"{dataset} target {target}: nonpositive median oracle excess")
+        fission, oracle = group["FISSION-3:high"] - group["id_up"], group["oracle_excess_high"]
+        ratio = (fission / oracle).to_numpy()
         low = high = np.nan
         if len(group) > 1:
             pick = rng.integers(len(group), size=(BOOTSTRAP, len(group)))
-            draws = np.median(excess[pick], axis=1)
-            if (draws[:, 1] <= 0).any():
-                raise ValueError(f"{dataset} target {target}: nonpositive bootstrap denominator")
-            low, high = np.quantile(draws[:, 0] / draws[:, 1], [.025, .975])
+            low, high = np.quantile(np.median(ratio[pick], axis=1), [.025, .975])
         rows.append({"dataset": dataset, "target": target, "scope": group["scope"].iloc[0],
-                     "releases": len(group), "fission_median": fission, "oracle_median": oracle,
-                     "ratio": fission / oracle, "ci_low": low, "ci_high": high})
+                     "releases": len(group), "fission_median": fission.median(),
+                     "oracle_median": oracle.median(), "ratio": np.median(ratio), "ci_low": low, "ci_high": high})
     return rows
 
 
@@ -82,7 +77,7 @@ def naive_reuse(data: pd.DataFrame, flags: pd.DataFrame) -> list[dict]:
                 row |= {f"{method}:coverage": covered.mean(),
                         f"{method}:se": clustered_se(covered, part["run"]),
                         f"{method}:worst_target": by_target.min(),
-                        f"{method}:excess": excess(part, method).median() / excess(part, "ORACLE").median()}
+                        f"{method}:excess": relative_excess(part, method).median()}
             rows.append(row)
     return rows
 

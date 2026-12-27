@@ -28,7 +28,7 @@ from unmeasured_counts.junction_tree import CountLP, prune_scopes
 from unmeasured_counts.releases import run_mst
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from table import METHODS, excess, unmeasured_cases
+from table import METHODS, relative_excess, unmeasured_cases
 
 DELTA = 1e-9
 
@@ -55,8 +55,7 @@ def one_release(task: tuple[str, float, int]) -> list[dict]:
 
 
 def ratios(data: pd.DataFrame) -> dict[str, float]:
-    oracle = float(np.median(excess(data, "ORACLE")))
-    return {m: float(np.median(excess(data, m))) / oracle for m in METHODS}
+    return {m: float(relative_excess(data, m).median()) for m in METHODS}
 
 
 def main() -> None:

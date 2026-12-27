@@ -11,10 +11,10 @@ OUT_DIR/NAME.pdf, typeset with LaTeX at the size it is printed.
 - width_count  Figure 2. FISSION-3 width divided by the true count at epsilon 1: the
                median of each target over the releases that leave it unmeasured, by dataset
                and target order.
-- epsilon    Figure 3. Median excess width of FISSION-3 and SHRINK-3 over median oracle
-             excess, as in the MST table, at epsilon 0.3, 1 and 3 (results/coverage), on the
+- epsilon    Figure 3. Median excess width of FISSION-3 and SHRINK-3 relative to the
+             oracle's expected excess, as in the MST table, at epsilon 0.3, 1 and 3 (results/coverage), on the
              targets that are unmeasured in at least 90% of releases at every epsilon. Error
-             bars: 95% bootstrap intervals, resampling releases.
+             bars: 95% bootstrap intervals, resampling releases and targets.
 
 Usage: PYTHONPATH=src python experiments/figures.py OUT_DIR [NAME ...]
 """
@@ -28,7 +28,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 import pandas as pd
-from table import excess, unmeasured_cases
+from table import median_intervals, relative_excess, unmeasured_cases
 
 from unmeasured_counts import datasets
 from unmeasured_counts.certificates import (
@@ -50,7 +50,7 @@ EPSILONS = {0.3: "0p3", 1.0: "1", 3.0: "3"}
 EPSILON_METHODS = ("FISSION-3", "SHRINK-3")
 PLANNER_TARGET = 7  # bathing, cooking and taking medicine: the question of analyst_example.py
 DATASETS = {"titanic": "Titanic", "nltcs": "NLTCS", "adult": "Adult", "fire": "Fire", "msnbc": "MSNBC"}
-STABLE, BOOTSTRAP = 0.9, 2000
+STABLE = 0.9
 GREY, ACCENT = "0.82", "#b2182b"
 
 
@@ -160,18 +160,10 @@ def plot_width_count(frame: pd.DataFrame, out: Path) -> None:
 
 # -- Figure 3 ---------------------------------------------------------------------------
 def ratios_with_intervals(data: pd.DataFrame, rng: np.random.Generator) -> dict[str, tuple[float, float, float]]:
-    """Per method, median excess over median oracle excess, with a 95% bootstrap interval that
-    resamples releases (the targets of one release share its noise; the methods share the draws)."""
-    values = np.stack([excess(data, m).to_numpy() for m in ("ORACLE", *EPSILON_METHODS)])
-    groups = [np.flatnonzero(data["run"].to_numpy() == run) for run in data["run"].unique()]
-    draws = np.empty((BOOTSTRAP, len(EPSILON_METHODS)))
-    for i in range(BOOTSTRAP):
-        pick = np.concatenate([groups[j] for j in rng.integers(len(groups), size=len(groups))])
-        oracle, *methods = np.median(values[:, pick], axis=1)
-        draws[i] = np.array(methods) / oracle
-    oracle, *methods = np.median(values, axis=1)
-    low, high = np.percentile(draws, [2.5, 97.5], axis=0)
-    return {m: (methods[k] / oracle, low[k], high[k]) for k, m in enumerate(EPSILON_METHODS)}
+    """Per method, the median ratio of the main table with its 95% interval."""
+    ratios = pd.DataFrame({m: relative_excess(data, m) for m in EPSILON_METHODS})
+    ends = median_intervals(ratios, data, rng)
+    return {m: (ratios[m].median(), *ends[k]) for k, m in enumerate(EPSILON_METHODS)}
 
 
 def epsilon_data() -> pd.DataFrame:

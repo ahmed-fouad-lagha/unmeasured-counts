@@ -25,8 +25,10 @@ SIMULTANEOUS pay for every released cell and use the subtree only:
               LP: from the released pairs of a tree, or from MST's one-way log (MST chooses its tree
               from that log, so the two logs are not combined).
 
-Per target and run it records the identified interval, the true count, each method's
-interval, and kappa (norms of the oracle directions).
+Per target and run it records the identified interval, the true count, each method's interval,
+kappa (norms of the oracle directions), and the oracle's expected excess at each end, z sigma kappa,
+which does not depend on the noise drawn (at the lower end at most id_low, where the certificate is
+clipped at zero). The excess of every method is compared with it.
 
 Usage: PYTHONPATH=src python experiments/coverage.py OUT.csv DATASET EPSILON RUNS [WORKERS]
        [--mechanism {mst,tree}] [--reuse-from ORIGINAL.csv [--add METHOD ...]]
@@ -55,6 +57,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 
 from unmeasured_counts import datasets
 from unmeasured_counts.certificates import (
@@ -143,6 +146,9 @@ def one_release(task):
             oracle = shortest_optimal_direction(model, counts, interval=(id_low, id_up))
             row.update(kappa_up=float(np.linalg.norm(oracle.upper)),
                        kappa_low=float(np.linalg.norm(oracle.lower)))
+            noise = norm.isf(ALPHA / 2) * sigma
+            row.update(oracle_excess_low=min(id_low, noise * row["kappa_low"]),
+                       oracle_excess_high=noise * row["kappa_up"])
             intervals = {"ORACLE": certify(oracle, y, sigma, ALPHA)}
             for tau, (f, g, _, sd_g) in splits.items():
                 direction = shortest_optimal_direction(model, project_to_cone(model, f))
@@ -185,11 +191,11 @@ def summarize(data: pd.DataFrame) -> pd.DataFrame:
         line = {"scope": scope, "measured": measured, "runs": len(g),
                 "id_width": float((g.id_up - g.id_low).median())}
         id_width = g.id_up - g.id_low
-        oracle_excess = float(np.median(g["ORACLE:high"] - g["ORACLE:low"] - id_width))
+        oracle_excess = g["oracle_excess_low"] + g["oracle_excess_high"]
         for m in methods:
             low, high = g[f"{m}:low"], g[f"{m}:high"]
             line[f"{m} cov"] = float(((low <= g.id_low + 1e-6) & (high >= g.id_up - 1e-6)).mean())
-            line[f"{m} excess/oracle"] = float(np.median(high - low - id_width)) / oracle_excess
+            line[f"{m} excess/oracle"] = float(np.median((high - low - id_width) / oracle_excess))
         lines.append(line)
     return pd.DataFrame(lines)
 
