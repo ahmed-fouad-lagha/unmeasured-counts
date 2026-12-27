@@ -15,6 +15,7 @@ import itertools
 import numpy as np
 import pytest
 
+from unmeasured_counts import junction_tree
 from unmeasured_counts.junction_tree import CountLP
 
 CARDS = (2, 3, 2, 3, 2)
@@ -111,3 +112,36 @@ def test_consistent_tables_repairs_small_inconsistency_and_keeps_consistent_tabl
     assert np.abs(model.M @ fixed).max() < 1e-9 * exact.max()
     assert fixed.min() >= 0
     assert np.abs(fixed - exact).max() < 1e-2 * exact.max()
+
+
+def test_an_lp_that_reaches_the_time_limit_is_solved_without_crossover(monkeypatch):
+    """Same values, and the same infeasible and unbounded cases, for every LP of CountLP."""
+    t = _table(0, "smooth")
+    target = np.zeros((2, 3))
+    target[1, 2] = 1.0
+    model = CountLP(CARDS, TREES["chain"], (0, 3), target)
+    tables = model.clique_tables_of_joint(t)
+    b, some = model.A @ tables, model.scope_rows(0)
+
+    def intervals():
+        return [model.identified_interval(b), model.identified_interval_at(tables),
+                model.identified_interval_at(model.uniform_tables()),
+                model.interval_over_box(b - 5, b + 5), model.interval_over_box(b[some] - 5, b[some] + 5, some),
+                model.interval_over_box(-b - 2, -b - 1),  # no table has negative cells
+                model.interval_over_box(b[:0], b[:0], np.arange(0))]  # nothing is released
+
+    expected = intervals()
+    calls = []
+
+    def stalled(*args, **kwargs):
+        calls.append(kwargs["options"]["time_limit"])
+        return junction_tree.OptimizeResult(status=1, success=False, fun=None, message="Time limit reached")
+
+    monkeypatch.setattr(junction_tree, "linprog", stalled)
+    for got, want in zip(intervals(), expected, strict=True):
+        assert got == pytest.approx(want, rel=1e-7, abs=1e-5)
+    assert len(calls) == 2 * len(expected)  # one attempt per end, then no crossover
+    assert expected[-1][1] == np.inf and expected[-2] == (0.0, np.inf)
+    monkeypatch.setattr(junction_tree, "LP_TIME_LIMIT", 0.0)
+    with pytest.raises(RuntimeError, match="Identification LP failed"):
+        model.identified_interval(b)

@@ -16,6 +16,7 @@ dependencies = [
     "pandas>=2.0",
     "cvxpy>=1.6,<2",
     "clarabel>=0.9",
+    "highspy>=1.8",
     "mbi>=2.1,<3",
     "jax>=0.4",
 ]

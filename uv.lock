@@ -1984,6 +1984,7 @@ source = { editable = "." }
 dependencies = [
     { name = "clarabel" },
     { name = "cvxpy" },
+    { name = "highspy" },
     { name = "jax", version = "0.10.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "jax", version = "0.12.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "mbi" },
@@ -2005,6 +2006,7 @@ dev = [
 requires-dist = [
     { name = "clarabel", specifier = ">=0.9" },
     { name = "cvxpy", specifier = ">=1.6,<2" },
+    { name = "highspy", specifier = ">=1.8" },
     { name = "jax", specifier = ">=0.4" },
     { name = "matplotlib", marker = "extra == 'dev'", specifier = ">=3.8" },
     { name = "mbi", specifier = ">=2.1,<3" },

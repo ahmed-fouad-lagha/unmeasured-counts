@@ -23,34 +23,68 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
 
+import highspy
 import numpy as np
 import scipy.sparse as sp
-from scipy.optimize import linprog
+from scipy.optimize import OptimizeResult, linprog
 
 Scope = tuple[int, ...]
 
 
-LP_TIME_LIMIT = 300.0  # seconds per HiGHS call; the largest LPs here take under a minute
+LP_TIME_LIMIT = 120.0  # seconds per HiGHS call; the largest LPs here take under a minute
 
 
 def solve_lp(c, **kwargs):
     """HiGHS interior point with crossover to a vertex, presolve off; if that reports
-    the LP infeasible or fails numerically, once more with presolve.
+    the LP infeasible or fails numerically, once more with presolve; if it reaches the time
+    limit, once more without crossover.
 
     Presolve uses absolute tolerances and declares feasible LPs infeasible when the
     data span many orders of magnitude, as references from the cone projection do
     (cells of 1e-10 next to counts of 1e5). Simplex is not used: these LPs are highly
     degenerate (separators repeat marginals the released scopes already fix), and dual
-    simplex stalls on them (one took over 120 s where interior point needs 5 s). Each
-    call is limited to LP_TIME_LIMIT seconds; a call that reaches it returns status 1,
-    which callers report as failed.
+    simplex stalls on them (one took over 120 s where interior point needs 5 s). Crossover
+    stalls when the optimal face is large, as at the uniform tables (over 26 minutes for an LP
+    whose interior point takes 3 s); only the optimal value is needed, so it can be left out.
+    Each call is limited to LP_TIME_LIMIT seconds. The result has linprog's status (1 if the
+    last call reaches the limit, which callers report as failed), message, success and fun.
     """
     for presolve in (False, True):
         result = linprog(c, method="highs-ipm",
                          options={"presolve": presolve, "time_limit": LP_TIME_LIMIT}, **kwargs)
         if result.status not in (2, 4):
             break
-    return result
+    return _interior_point(c, **kwargs) if result.status == 1 else result
+
+
+def _interior_point(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=(0, None)) -> OptimizeResult:
+    """HiGHS interior point without crossover, which linprog does not offer: same arguments as
+    linprog, with sparse matrices, and its status, message, success and fun."""
+    c = np.asarray(c, dtype=np.float64)
+    blocks = [(A, low, high) for A, low, high in
+              ((A_ub, np.full(np.shape(b_ub), -np.inf), b_ub), (A_eq, b_eq, b_eq)) if A is not None]
+    rows = sp.vstack([A for A, _, _ in blocks], format="csc") if blocks else sp.csc_matrix((0, c.size))
+    lower, upper = np.broadcast_to(np.array(bounds, dtype=np.float64), (c.size, 2)).T  # None becomes nan
+    lp = highspy.HighsLp()
+    lp.num_col_, lp.num_row_ = c.size, rows.shape[0]
+    lp.col_cost_ = c
+    lp.col_lower_, lp.col_upper_ = np.nan_to_num(lower, nan=-np.inf), np.nan_to_num(upper, nan=np.inf)
+    lp.row_lower_ = np.concatenate([low for _, low, _ in blocks] or [np.zeros(0)])
+    lp.row_upper_ = np.concatenate([high for _, _, high in blocks] or [np.zeros(0)])
+    lp.a_matrix_.format_ = highspy.MatrixFormat.kColwise
+    lp.a_matrix_.start_, lp.a_matrix_.index_, lp.a_matrix_.value_ = rows.indptr, rows.indices, rows.data
+    solver = highspy.Highs()
+    for option, value in (("output_flag", False), ("solver", "ipm"), ("run_crossover", "off"),
+                          ("time_limit", LP_TIME_LIMIT)):
+        solver.setOptionValue(option, value)
+    solver.passModel(lp)
+    solver.run()
+    outcome = solver.getModelStatus()
+    status = {highspy.HighsModelStatus.kOptimal: 0, highspy.HighsModelStatus.kTimeLimit: 1,
+              highspy.HighsModelStatus.kInfeasible: 2, highspy.HighsModelStatus.kUnbounded: 3}.get(outcome, 4)
+    return OptimizeResult(status=status, success=status == 0,
+                          fun=solver.getInfo().objective_function_value if status == 0 else None,
+                          message=f"Interior point without crossover: {solver.modelStatusToString(outcome)}")
 
 
 def _min_fill_cliques(variables: Sequence[int], scopes: Sequence[Scope],
