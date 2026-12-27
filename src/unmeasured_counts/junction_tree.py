@@ -37,7 +37,7 @@ LP_TIME_LIMIT = 120.0  # seconds per HiGHS call; the largest LPs here take under
 def solve_lp(c, **kwargs):
     """HiGHS interior point with crossover to a vertex, presolve off; if that reports
     the LP infeasible or fails numerically, once more with presolve; if it reaches the time
-    limit, once more without crossover.
+    limit, the same two attempts without crossover.
 
     Presolve uses absolute tolerances and declares feasible LPs infeasible when the
     data span many orders of magnitude, as references from the cone projection do
@@ -49,17 +49,23 @@ def solve_lp(c, **kwargs):
     Each call is limited to LP_TIME_LIMIT seconds. The result has linprog's status (1 if the
     last call reaches the limit, which callers report as failed), message, success and fun.
     """
-    for presolve in (False, True):
-        result = linprog(c, method="highs-ipm",
-                         options={"presolve": presolve, "time_limit": LP_TIME_LIMIT}, **kwargs)
-        if result.status not in (2, 4):
+    for solve in (linprog, _without_crossover):
+        for presolve in (False, True):
+            result = solve(c, method="highs-ipm",
+                           options={"presolve": presolve, "time_limit": LP_TIME_LIMIT}, **kwargs)
+            if result.status not in (2, 4):
+                break
+        if result.status != 1:
             break
-    return _interior_point(c, **kwargs) if result.status == 1 else result
+    return result
 
 
-def _interior_point(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=(0, None)) -> OptimizeResult:
-    """HiGHS interior point without crossover, which linprog does not offer: same arguments as
-    linprog, with sparse matrices, and its status, message, success and fun."""
+def _without_crossover(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=(0, None), *,
+                       method: str, options: dict) -> OptimizeResult:
+    """linprog's "highs-ipm" without crossover, which linprog does not offer: same arguments, with
+    sparse matrices, and its status, message, success and fun."""
+    if method != "highs-ipm":
+        raise ValueError("Only the interior point method runs without crossover.")
     c = np.asarray(c, dtype=np.float64)
     blocks = [(A, low, high) for A, low, high in
               ((A_ub, np.full(np.shape(b_ub), -np.inf), b_ub), (A_eq, b_eq, b_eq)) if A is not None]
@@ -75,7 +81,8 @@ def _interior_point(c, A_ub=None, b_ub=None, A_eq=None, b_eq=None, bounds=(0, No
     lp.a_matrix_.start_, lp.a_matrix_.index_, lp.a_matrix_.value_ = rows.indptr, rows.indices, rows.data
     solver = highspy.Highs()
     for option, value in (("output_flag", False), ("solver", "ipm"), ("run_crossover", "off"),
-                          ("time_limit", LP_TIME_LIMIT)):
+                          ("presolve", "on" if options["presolve"] else "off"),
+                          ("time_limit", options["time_limit"])):
         solver.setOptionValue(option, value)
     solver.passModel(lp)
     solver.run()

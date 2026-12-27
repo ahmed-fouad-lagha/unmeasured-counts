@@ -114,9 +114,10 @@ def test_consistent_tables_repairs_small_inconsistency_and_keeps_consistent_tabl
     assert np.abs(fixed - exact).max() < 1e-2 * exact.max()
 
 
-def test_an_lp_that_reaches_the_time_limit_is_solved_without_crossover(monkeypatch):
+@pytest.mark.parametrize("seed,kind", [(0, "smooth"), (4, "wide-range"), (5, "wide-range")])
+def test_an_lp_that_reaches_the_time_limit_is_solved_without_crossover(monkeypatch, seed, kind):
     """Same values, and the same infeasible and unbounded cases, for every LP of CountLP."""
-    t = _table(0, "smooth")
+    t = _table(seed, kind)
     target = np.zeros((2, 3))
     target[1, 2] = 1.0
     model = CountLP(CARDS, TREES["chain"], (0, 3), target)
@@ -142,6 +143,17 @@ def test_an_lp_that_reaches_the_time_limit_is_solved_without_crossover(monkeypat
         assert got == pytest.approx(want, rel=1e-7, abs=1e-5)
     assert len(calls) == 2 * len(expected)  # one attempt per end, then no crossover
     assert expected[-1][1] == np.inf and expected[-2] == (0.0, np.inf)
+    presolves = []
+    without_crossover = junction_tree._without_crossover
+
+    def called_infeasible(*args, options, **kwargs):  # as presolve does for wide-ranging tables
+        presolves.append(options["presolve"])
+        result = without_crossover(*args, options=options, **kwargs)
+        return junction_tree.OptimizeResult(status=2, success=False) if options["presolve"] else result
+
+    monkeypatch.setattr(junction_tree, "_without_crossover", called_infeasible)
+    assert model.identified_interval_at(tables) == pytest.approx(expected[1], rel=1e-7, abs=1e-5)
+    assert presolves == [False, False]
     monkeypatch.setattr(junction_tree, "LP_TIME_LIMIT", 0.0)
     with pytest.raises(RuntimeError, match="Identification LP failed"):
         model.identified_interval(b)
