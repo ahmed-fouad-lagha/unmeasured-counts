@@ -22,6 +22,7 @@ from table import METHODS, clustered_se, relative_excess, unmeasured_cases
 
 BOOTSTRAP = 2000
 TOLERANCE = 1e-6
+MIN_CASES = 20  # the worst target is taken over targets with at least this many cases
 
 
 def target_efficiency(data: pd.DataFrame, rng: np.random.Generator) -> list[dict]:
@@ -73,10 +74,10 @@ def naive_reuse(data: pd.DataFrame, flags: pd.DataFrame) -> list[dict]:
             for method in ("NAIVE-REUSE", "FISSION-3"):
                 covered = ((part[f"{method}:low"] <= part["id_low"] + TOLERANCE)
                            & (part[f"{method}:high"] >= part["id_up"] - TOLERANCE))
-                by_target = covered.groupby(part["target"]).mean()
+                by_target = covered.groupby(part["target"]).agg(["mean", "size"])
                 row |= {f"{method}:coverage": covered.mean(),
                         f"{method}:se": clustered_se(covered, part["run"]),
-                        f"{method}:worst_target": by_target.min(),
+                        f"{method}:worst_target": by_target.loc[by_target["size"] >= MIN_CASES, "mean"].min(),
                         f"{method}:excess": relative_excess(part, method).median()}
             rows.append(row)
     return rows
