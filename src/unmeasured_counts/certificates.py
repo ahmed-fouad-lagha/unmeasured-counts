@@ -30,7 +30,7 @@ import cvxpy as cp
 import numpy as np
 from scipy.stats import chi2, norm
 
-from unmeasured_counts.junction_tree import CountLP
+from unmeasured_counts.junction_tree import CountLP, Scope, margin_rows
 
 
 @dataclass(frozen=True)
@@ -196,3 +196,36 @@ def box_interval(model: CountLP, y: np.ndarray, sigma: float, alpha: float = 0.0
     z = norm.isf(alpha / (2 * model.k))
     low, high = model.interval_over_box(y - z * sigma, y + z * sigma)
     return max(low, 0.0), high
+
+
+def frechet_interval(scopes: Sequence[Scope], cardinalities: Sequence[int], target_scope: Scope,
+                     target_cell: Sequence[int], y: np.ndarray, sigma: float,
+                     alpha: float = 0.05) -> tuple[float, float]:
+    """FRECHET baseline: certificates of the bounds that the one-way counts n_v of the target
+    cell and the total n imply, with no linear program,
+
+        max(0, sum_v n_v - (k - 1) n) <= count <= min_v n_v.
+
+    y holds the noisy tables of ``scopes``, which together contain every target attribute. Each of
+    the k + 1 linear functions is estimated by its minimum-variance unbiased combination of the
+    tables. The lower end is one Gaussian bound at alpha / 2; the upper end is the smallest of k
+    bounds at alpha / (2 k). The interval covers the identified interval of any release that
+    fixes these one-way counts. The scopes must not depend on the noise in y."""
+    starts = np.cumsum([0] + [int(np.prod([cardinalities[v] for v in s])) for s in scopes])
+
+    def rows(i: int, attribute: int | None) -> np.ndarray:
+        """Per value of the attribute (or for the total), the indicator of its cells in table i."""
+        out = np.zeros((1 if attribute is None else cardinalities[attribute], starts[-1]))
+        out[:, starts[i]:starts[i + 1]] = margin_rows(scopes[i], cardinalities, attribute)
+        return out
+
+    home = {v: next(i for i, s in enumerate(scopes) if v in s) for v in {v for s in scopes for v in s}}
+    agree = np.vstack([rows(i, v) - rows(home[v], v) for i, s in enumerate(scopes) for v in s if home[v] != i]
+                      + [rows(i, None) - rows(0, None) for i in range(1, len(scopes))]
+                      + [np.zeros((1, starts[-1]))])  # differences whose true value is zero
+    counts = np.stack([rows(home[v], v)[value] for v, value in zip(target_scope, target_cell)])
+    functions = np.vstack([counts, counts.sum(axis=0) - (len(counts) - 1) * rows(0, None)[0]])
+    weights = functions - np.linalg.lstsq(agree @ agree.T, agree @ functions.T, rcond=1e-10)[0].T @ agree
+    centre, spread = weights @ y, sigma * np.linalg.norm(weights, axis=1)
+    high = float((centre[:-1] + norm.isf(alpha / (2 * len(counts))) * spread[:-1]).min())
+    return max(0.0, float(centre[-1] - norm.isf(alpha / 2) * spread[-1])), high

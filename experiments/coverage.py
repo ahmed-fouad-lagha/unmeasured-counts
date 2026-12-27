@@ -20,7 +20,10 @@ SIMULTANEOUS pay for every released cell and use the subtree only:
 - SHRINK-3    as FISSION-3 on the same split, with f shrunk toward the product of the noisy
               one-way marginals before the projection (valid: neither sees the noise of g);
 - SIMULTANEOUS  strict bound with one chi-square radius for all directions, optimized on y;
-- BOX         Bonferroni box on every released cell, then the count LP.
+- BOX         Bonferroni box on every released cell, then the count LP;
+- FRECHET     certificates of the bounds implied by the target's one-way counts alone, without an
+              LP: from the released pairs of a tree, or from MST's one-way log (MST chooses its tree
+              from that log, so the two logs are not combined).
 
 Per target and run it records the identified interval, the true count, each method's
 interval, and kappa (norms of the oracle directions).
@@ -58,6 +61,7 @@ from unmeasured_counts.certificates import (
     box_interval,
     certify,
     fission,
+    frechet_interval,
     project_to_cone,
     shortest_optimal_direction,
     shrink_reference,
@@ -68,7 +72,7 @@ from unmeasured_counts.releases import random_tree, run_mst, run_tree
 
 ALPHA, DELTA, TAUS, BATCH, TREES = 0.05, 1e-9, (2.0, 3.0), 30, 10
 MAX_CELLS = 100_000  # mechanism tree: larger junction trees are skipped, a rule that does not use the data
-METHODS = ("ORACLE", *(f"FISSION-{t:g}" for t in TAUS), "DATA-FREE", "BOX")
+METHODS = ("ORACLE", *(f"FISSION-{t:g}" for t in TAUS), "DATA-FREE", "BOX", "FRECHET")
 ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3")  # computed by replaying the releases
 
 
@@ -146,6 +150,12 @@ def one_release(task):
             uniform = shortest_optimal_direction(model, model.uniform_tables())
             intervals["DATA-FREE"] = certify(uniform, y, sigma, ALPHA)
             intervals["BOX"] = box_interval(subtree, y[take], sigma, ALPHA)
+            if mechanism == "tree":
+                intervals["FRECHET"] = frechet_interval(edges, cards, scope, cell, y, sigma, ALPHA)
+            else:
+                intervals["FRECHET"] = frechet_interval(
+                    [(v,) for v in range(len(cards))], data.cardinalities, scope, cell,
+                    np.concatenate(release.oneway), release.oneway_stddev, ALPHA)
             row["method_seconds"] = time.perf_counter() - clock
             for name, (low, high) in intervals.items():
                 row[f"{name}:low"], row[f"{name}:high"] = low, high

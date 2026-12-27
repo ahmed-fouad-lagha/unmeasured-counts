@@ -92,6 +92,14 @@ def _projection(clique: Scope, cards: Sequence[int], sub: Scope) -> np.ndarray:
                                 tuple(cards[v] for v in sub))
 
 
+def margin_rows(scope: Scope, cards: Sequence[int], attribute: int | None) -> np.ndarray:
+    """One row per value of the attribute (one row in all if None): the indicator of the cells
+    of the scope's table that have this value, so that rows @ table is the attribute's margin."""
+    sub = () if attribute is None else (attribute,)
+    values = _projection(scope, cards, sub)
+    return (np.arange(1 if attribute is None else cards[attribute])[:, None] == values).astype(np.float64)
+
+
 def prune_scopes(scopes: Sequence[Scope], target_scope: Sequence[int]) -> list[int]:
     """Indices of the released scopes kept after repeatedly removing dangling leaves.
 

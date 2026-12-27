@@ -13,6 +13,7 @@ from unmeasured_counts.certificates import (
     endpoint_modulus,
     fission,
     fold,
+    frechet_interval,
     project_to_cone,
     shortest_optimal_direction,
     shrink_reference,
@@ -196,6 +197,30 @@ def test_certificates_cover_the_identified_interval(method):
         covered += low <= low_id + 1e-6 and high >= up_id - 1e-6
     # Nominal >= 0.95; allow 4 binomial standard errors.
     assert covered / reps >= 0.95 - 4 * np.sqrt(0.05 * 0.95 / reps)
+
+
+@pytest.mark.parametrize("scopes", [TREE, [(v,) for v in range(len(CARDS))]])
+def test_frechet_interval_is_the_closed_form_and_covers(scopes):
+    joint = np.random.default_rng(8).dirichlet(np.full(int(np.prod(CARDS)), 0.8)).reshape(CARDS)
+    joint[1, :, 0, :] *= 6  # so that the lower bound of the target cell is positive
+    joint *= 3000 / joint.sum()
+    scope, cell = (0, 2), (1, 0)
+
+    def margin(kept):
+        return joint.sum(axis=tuple(v for v in range(len(CARDS)) if v not in kept)).ravel()
+
+    b = np.concatenate([margin(s) for s in scopes])
+    ones = [margin((v,))[value] for v, value in zip(scope, cell)]
+    low, up = sum(ones) - joint.sum(), min(ones)
+    assert low > 0
+    assert frechet_interval(scopes, CARDS, scope, cell, b, 1e-9) == pytest.approx((low, up), abs=1e-5)
+    rng, reps, sigma = np.random.default_rng(9), 2000, 30.0
+    ends = np.array([frechet_interval(scopes, CARDS, scope, cell, b + sigma * rng.standard_normal(b.size), sigma)
+                     for _ in range(reps)])
+    covered = np.mean((ends[:, 0] <= low) & (ends[:, 1] >= up))
+    assert covered >= 0.95 - 4 * np.sqrt(0.05 * 0.95 / reps)
+    slack = low - ends[:, 0]  # the lower end is one Gaussian bound, exact at alpha / 2
+    assert np.mean(slack < 0) == pytest.approx(0.025, abs=4 * np.sqrt(0.025 * 0.975 / reps))
 
 
 def test_box_covers_and_certify_uses_alpha_over_two():

@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-METHODS = ("ORACLE", "FISSION-3", "FISSION-2", "BOX", "DATA-FREE")
+METHODS = ("ORACLE", "FISSION-3", "FISSION-2", "BOX", "FRECHET", "DATA-FREE")
 ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3")  # present after coverage.py --reuse-from
 
 
@@ -65,7 +65,7 @@ def summarize(path: Path) -> pd.DataFrame:
     out = pd.DataFrame(rows).set_index("method")
     out.attrs.update(runs=data["run"].nunique(), cases=len(data), failed=failed,
                      id_width=float(np.median(width)),
-                     # wall-clock seconds per release (MST) and per target (all five methods)
+                     # wall-clock seconds per release (MST) and per target (all methods of coverage.METHODS)
                      mst_seconds=float(data.groupby("run")["mst_seconds"].first().median()),
                      method_seconds=float(data["method_seconds"].median()),
                      method_seconds_max=float(data["method_seconds"].max()),
