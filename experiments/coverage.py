@@ -31,12 +31,13 @@ which does not depend on the noise drawn (at the lower end at most id_low, where
 clipped at zero). The excess of every method is compared with it.
 
 Usage: PYTHONPATH=src python experiments/coverage.py OUT.csv DATASET EPSILON RUNS [WORKERS]
-       [--mechanism {mst,tree}] [--reuse-from ORIGINAL.csv [--add METHOD ...]]
+       [--mechanism {mst,tree}] [--targets N] [--reuse-from ORIGINAL.csv [--add METHOD ...]]
 The mechanism tree releases the pairs of a tree drawn without the data; run i uses tree
 i mod 10. The release law then depends on the data only through these pairs, so the identified
-interval is the range of Theorem 1. Targets whose junction-tree tables exceed MAX_CELLS cells
-are skipped.
-With --reuse-from, replay releases at the same seeds, compute only the methods of --add
+interval is the range of Theorem 1. Under both mechanisms, targets whose junction-tree tables exceed
+MAX_CELLS cells are skipped and recorded as such.
+--targets certifies only the first N targets of the dataset (a multiple of ten; all by default).
+With --reuse-from, replay releases at the same seeds and targets, compute only the methods of --add
 (NAIVE-REUSE by default; also ONE-WAY, SIMULTANEOUS and SHRINK-3), and append them to the original
 results after checking that the target records match.
 Runs go in batches of 30 with fresh worker processes (bounds memory: each MST release
@@ -74,7 +75,7 @@ from unmeasured_counts.junction_tree import CountLP, prune_scopes
 from unmeasured_counts.releases import random_tree, run_mst, run_tree
 
 ALPHA, DELTA, TAUS, BATCH, TREES = 0.05, 1e-9, (2.0, 3.0), 30, 10
-MAX_CELLS = 100_000  # mechanism tree: larger junction trees are skipped, a rule that does not use the data
+MAX_CELLS = 100_000  # larger junction trees are skipped, a rule that uses only the released scopes
 METHODS = ("ORACLE", *(f"FISSION-{t:g}" for t in TAUS), "DATA-FREE", "BOX", "FRECHET")
 ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3")  # computed by replaying the releases
 
@@ -95,7 +96,7 @@ def added_interval(method, model, subtree, y, y_subtree, sigma, oneway, split):
 
 
 def one_release(task):
-    dataset, epsilon, run, added, mechanism = task
+    dataset, epsilon, run, added, mechanism, count = task
     warnings.filterwarnings("ignore")
     data = datasets.load(dataset)
     rng = np.random.default_rng(zlib.crc32(f"{mechanism}-coverage-{dataset}-{epsilon}-{run}".encode()))
@@ -114,7 +115,7 @@ def one_release(task):
     oneway = [np.bincount(m, weights=noisy, minlength=q)
               for m, noisy, q in zip(comp.maps, release.oneway, cards)] if mechanism == "mst" else []
     rows = []
-    for index, (scope, cell) in enumerate(datasets.targets(data)):
+    for index, (scope, cell) in enumerate(datasets.targets(data, count)):
         row = {"dataset": dataset, "epsilon": epsilon, "run": run, "target": index, "scope": scope,
                "measured": any(set(scope) <= set(e) for e in edges), "mst_seconds": mst_seconds}
         if mechanism == "tree":
@@ -128,7 +129,7 @@ def one_release(task):
             table[tuple(int(comp.maps[v][value]) for v, value in zip(scope, cell))] = 1.0
             kept = prune_scopes(edges, scope)
             subtree = CountLP(cards, [edges[i] for i in kept], scope, table)
-            if mechanism == "tree" and subtree.N > MAX_CELLS:
+            if subtree.N > MAX_CELLS:
                 rows.append({**row, "cells": subtree.N, "skipped": "junction tree too large"})
                 continue
             take = np.concatenate([np.arange(starts[i], starts[i + 1]) for i in kept])
@@ -228,6 +229,7 @@ def main():
     parser.add_argument("workers", type=int, nargs="?", default=4)
     parser.add_argument("--reuse-from", type=Path)
     parser.add_argument("--mechanism", choices=("mst", "tree"), default="mst")
+    parser.add_argument("--targets", type=int, default=50)
     parser.add_argument("--add", nargs="+", choices=ADDED, default=["NAIVE-REUSE"])
     args = parser.parse_args()
     out, dataset, epsilon, runs, workers = args.out, args.dataset, args.epsilon, args.runs, args.workers
@@ -238,6 +240,7 @@ def main():
                                  or not original["epsilon"].eq(epsilon).all()
                                  or set(original["run"]) != set(range(runs))):
         parser.error("--reuse-from must match the dataset, epsilon, and release indices")
+    count = args.targets if original is None else original["target"].nunique()
     folder = Path(f"{out}.reuse.runs" if original is not None else f"{out}.runs")
     folder.mkdir(exist_ok=True)
 
@@ -251,8 +254,12 @@ def main():
                 if saved(run).exists():
                     continue
                 rows.to_csv(saved(run), index=False)
+    for path in folder.glob("[0-9]*.csv"):
+        kept = pd.read_csv(path)
+        if "target" in kept and kept["target"].nunique() != count:  # a failed release has no targets
+            parser.error(f"{path} has {kept['target'].nunique()} targets, not {count}: use another OUT.csv")
     added = tuple(args.add) if original is not None else ()
-    todo = [(dataset, epsilon, i, added, args.mechanism) for i in range(runs) if not saved(i).exists()]
+    todo = [(dataset, epsilon, i, added, args.mechanism, count) for i in range(runs) if not saved(i).exists()]
     for start in range(0, len(todo), BATCH):
         with ProcessPoolExecutor(workers) as pool:
             futures = [pool.submit(guarded, task) for task in todo[start:start + BATCH]]

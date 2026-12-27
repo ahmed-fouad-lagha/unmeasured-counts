@@ -16,7 +16,7 @@ ones behind Table 3.
 
 With DRAWS, instead evaluate Theorem 3 at the true marginals of each case, relative to the
 oracle's noise term: ``bound`` is its right-hand side, computed exactly from the cells of U
-when one clique covers the target and at most MAX_CELLS cells (NLTCS targets two edges
+when one clique covers the target and at most ENUMERATED_CELLS cells (NLTCS targets two edges
 apart; otherwise empty), and over DRAWS new references ``wrong`` counts the directions that
 differ from the oracle's and ``mean_excess`` averages the expected excess.
 
@@ -31,6 +31,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
+from coverage import MAX_CELLS
 from scipy.spatial import ConvexHull
 from scipy.stats import norm
 
@@ -46,8 +47,7 @@ from unmeasured_counts.releases import run_mst
 
 ALPHA, DELTA, TAUS, TAU = 0.05, 1e-9, (2.0, 3.0), 3.0  # TAUS: the splits drawn in coverage.py
 
-
-MAX_CELLS = 8
+ENUMERATED_CELLS = 8  # largest junction tree for which the bound of Theorem 3 is enumerated
 
 
 def theorem3_bound(model: CountLP, b: np.ndarray, up: float, sigma: float) -> float:
@@ -99,7 +99,7 @@ def theorem3_row(model: CountLP, b: np.ndarray, up: float, sigma: float, oracle:
         w = shortest_optimal_direction(model, reference).upper
         wrong += bool(np.abs(w - oracle).max() > 1e-3)
         excess.append(w @ b - up + z * sd_g * np.linalg.norm(w))
-    exact = len(model.cliques) == 1 and model.N <= MAX_CELLS
+    exact = len(model.cliques) == 1 and model.N <= ENUMERATED_CELLS
     return {"edges": len(model.scopes), "bound": theorem3_bound(model, b, up, sigma) if exact else np.nan,
             "draws": draws, "wrong": wrong,
             "mean_excess": np.mean(excess) / (z * sigma * np.linalg.norm(oracle))}
@@ -124,8 +124,11 @@ def one_release(task: tuple[str, float, int, int]) -> list[dict]:
         table = np.zeros(tuple(cards[v] for v in scope))
         table[tuple(int(comp.maps[v][value]) for v, value in zip(scope, cell))] = 1.0
         kept = prune_scopes(edges, scope)
+        subtree = CountLP(cards, [edges[i] for i in kept], scope, table)
+        if subtree.N > MAX_CELLS:
+            continue
         # Theorem 3 is enumerated on the subtree that connects the target; the rest uses every pair.
-        model = CountLP(cards, [edges[i] for i in kept] if draws else edges, scope, table)
+        model = subtree if draws else CountLP(cards, edges, scope, table)
         near = np.concatenate([np.arange(starts[i], starts[i + 1]) for i in kept])
         counts = model.clique_counts(records)
         b = model.A @ counts

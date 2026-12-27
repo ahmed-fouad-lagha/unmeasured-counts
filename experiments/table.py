@@ -35,11 +35,21 @@ def clustered_se(covered: pd.Series, run: pd.Series) -> float:
     return float(np.sqrt(r / (r - 1) * (resid ** 2).sum()) / per_run["size"].sum())
 
 
+def too_large(path: Path) -> float:
+    """Share of the target-releases with an unmeasured target that still exists after the
+    compression that coverage.py skipped for the size of their junction tree."""
+    data = pd.read_csv(path)
+    data = data[~data["measured"].fillna(False).astype(bool)]
+    if "skipped" not in data:
+        return 0.0
+    return float((data["skipped"] == "junction tree too large").sum() / (data["skipped"] != "merged value").sum())
+
+
 def unmeasured_cases(path: Path) -> tuple[pd.DataFrame, int]:
     """Target-releases of an unmeasured target with an identified interval, and the
     number of unmeasured target-releases whose LP or QP failed."""
     data = pd.read_csv(path)
-    if "skipped" in data:  # target cell merged away by MST's compression
+    if "skipped" in data:  # cell merged away by MST's compression, or junction tree too large
         data = data[data["skipped"].isna()]
     data = data[~data["measured"].fillna(False).astype(bool)]  # a failed release has no scope
     return data[data["id_low"].notna()], int(data["id_low"].isna().sum())
@@ -94,7 +104,7 @@ def summarize(path: Path) -> pd.DataFrame:
                      "width": widths[m].median(), "width_lo": width_ends[k, 0],
                      "width_hi": width_ends[k, 1], "width_p90": widths[m].quantile(0.9)})
     out = pd.DataFrame(rows).set_index("method")
-    out.attrs.update(runs=data["run"].nunique(), cases=len(data), failed=failed,
+    out.attrs.update(runs=data["run"].nunique(), cases=len(data), failed=failed, too_large=too_large(path),
                      id_width=float(np.median(width)),
                      # wall-clock seconds per release (MST) and per target (all methods of coverage.METHODS)
                      mst_seconds=float(data.groupby("run")["mst_seconds"].first().median()),
@@ -109,7 +119,7 @@ def main():
     for name in sys.argv[1:]:
         table = summarize(Path(name))
         print(f"{Path(name).stem}: {table.attrs['runs']} releases, {table.attrs['cases']} unmeasured "
-              f"target-releases ({table.attrs['failed']} failed), "
+              f"target-releases ({table.attrs['failed']} failed, {table.attrs['too_large']:.1%} skipped for size), "
               f"median identified width {table.attrs['id_width']:.0f}")
         print(f"time: MST release {table.attrs['mst_seconds']:.1f} s (median); all methods per target "
               f"{table.attrs['method_seconds']:.2f} s (median), {table.attrs['method_seconds_max']:.1f} s (max); "
