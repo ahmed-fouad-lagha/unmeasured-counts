@@ -26,6 +26,7 @@ import zlib
 from pathlib import Path
 
 import matplotlib
+import matplotlib.ticker
 import numpy as np
 import pandas as pd
 from table import median_intervals, relative_excess, unmeasured_cases
@@ -125,14 +126,15 @@ def plot_intervals(frame: pd.DataFrame, out: Path) -> None:
 # -- Figure 2 ---------------------------------------------------------------------------
 def width_count_data() -> pd.DataFrame:
     """Per target, the median over releases of the FISSION-3 width divided by the true count, and
-    the number of releases in which the certificate is narrower than the count."""
+    the number of releases in which the certificate is narrower than the count. A certificate whose
+    ends cross is empty and has width 0."""
     rows = []
     for name in DATASETS:
         cases, _ = unmeasured_cases(Path(f"results/coverage/{name}_eps1.csv"))
         for (target, scope), group in cases.groupby(["target", "scope"]):
-            ratio = (group["FISSION-3:high"] - group["FISSION-3:low"]) / group["truth"]
-            if not (group["truth"].gt(0) & ratio.gt(0) & np.isfinite(ratio)).all():
-                raise ValueError(f"{name}: width/count requires positive counts and finite positive widths")
+            ratio = (group["FISSION-3:high"] - group["FISSION-3:low"]).clip(lower=0) / group["truth"]
+            if not (group["truth"].gt(0) & np.isfinite(ratio)).all():
+                raise ValueError(f"{name}: width/count requires positive counts and finite widths")
             rows.append({"dataset": name, "target": target, "ways": len(ast.literal_eval(scope)),
                          "scope": scope, "truth": group["truth"].iloc[0], "releases": len(group),
                          "width_count": ratio.median(), "narrower": int((ratio < 1).sum())})
@@ -140,14 +142,14 @@ def width_count_data() -> pd.DataFrame:
 
 
 def plot_width_count(frame: pd.DataFrame, out: Path) -> None:
-    fig, axes = plt.subplots(1, len(DATASETS), figsize=(TEXT_WIDTH, 1.35), sharex=True, sharey=True,
+    fig, axes = plt.subplots(1, len(DATASETS), figsize=(TEXT_WIDTH, 1.75), sharex=True, sharey=True,
                              layout="constrained")
     for ax, (name, label) in zip(axes, DATASETS.items()):
         ax.axvline(1, color="0.3", lw=0.7, ls=(0, (3, 2)), zorder=0)
         for row, ways, color, marker in [(1, 2, "black", "o"), (0, 3, ACCENT, "^")]:
             ratios = frame.loc[(frame["dataset"] == name) & (frame["ways"] == ways), "width_count"].sort_values()
-            spread = np.linspace(-0.2, 0.2, len(ratios))  # keeps targets of similar width apart
-            ax.plot(ratios, row + spread, ls="", marker=marker, ms=4, color=color, mfc="white", mew=0.9)
+            spread = np.linspace(-0.35, 0.35, len(ratios))  # keeps targets of similar width apart
+            ax.plot(ratios, row + spread, ls="", marker=marker, ms=2.8, color=color, mfc="white", mew=0.6)
         ax.set_title(label, fontsize=8)
         ax.set(xscale="log", xlim=(3e-4, 1e4), ylim=(-0.5, 1.5), xticks=[1e-2, 1, 1e2])
         ax.set_yticks([1, 0], ["two-way", "three-way"])
@@ -202,6 +204,7 @@ def plot_epsilon(frame: pd.DataFrame, out: Path) -> None:
         ax.minorticks_off()
         ax.set_xlim(0.2, 4.5)
     axes[0].set_ylim(0.95, None)
+    axes[0].yaxis.set_major_locator(matplotlib.ticker.MultipleLocator(0.5))
     axes[0].set_ylabel("excess / oracle excess")
     fig.supxlabel(r"privacy parameter $\varepsilon$", fontsize=8)
     fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncol=3, handlelength=2.4)
