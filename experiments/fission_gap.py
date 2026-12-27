@@ -12,7 +12,7 @@ Theorem 2 on the median excess of any upper end valid at level alpha/2, at the r
 level; it equals the oracle's noise term when the noise is small enough.
 
 Releases are those of experiments/coverage.py (same seeds), so the directions are the
-ones behind Table 1.
+ones behind Table 3.
 
 With DRAWS, instead evaluate Theorem 3 at the true marginals of each case, relative to the
 oracle's noise term: ``bound`` is its right-hand side, computed exactly from the cells of U
