@@ -1,5 +1,7 @@
 # Finite-sample certification of count targets from private marginal releases
 
+Code and results for the paper *What Private Synthetic Data Cannot Tell You: Certified Bounds for Unmeasured Counts* by Ahmed Fouad Lagha and Imre Lendák.
+
 A differentially private mechanism such as MST releases noisy marginal counts. Released marginals usually do not determine a count that was not released (an *unmeasured* count): they fix only an interval of possible values, the identified interval. This code certifies that interval from the noisy release alone, in finite samples and without a model of the data, and compares the certificates with the oracle direction, other valid certificates and model-based intervals. When the released tables are chosen without the data, the identified interval is the range that no valid interval can avoid.
 
 ## Method
@@ -8,7 +10,7 @@ For a direction `w` over the released cells, weak LP duality bounds the target b
 
 The direction is the minimum-norm optimal dual at a reference:
 - **Oracle:** the reference is the true marginals. With the one-sided multiplier `z_α` this direction attains the lower bound of Theorem 2(ii); the intervals use `z_{α/2}` at each end.
-- **Fission:** the reference is the projection of `f = y + τW` onto the marginal cone, and the certificate is computed on the independent half `g = y − W/τ`.
+- **Fission:** the reference is the projection of `f = y + τσW` onto the marginal cone, and the certificate is computed on the independent half `g = y − σW/τ`.
 - **Shrink:** as fission, with `f` first shrunk toward the product of the one-way marginals that MST also releases.
 - **Data-free:** the reference is the uniform distribution.
 
