@@ -124,8 +124,9 @@ def one_release(task: tuple[str, float, int, int]) -> list[dict]:
         table = np.zeros(tuple(cards[v] for v in scope))
         table[tuple(int(comp.maps[v][value]) for v, value in zip(scope, cell))] = 1.0
         kept = prune_scopes(edges, scope)
-        model = CountLP(cards, [edges[i] for i in kept], scope, table)
-        take = np.concatenate([np.arange(starts[i], starts[i + 1]) for i in kept])
+        # Theorem 3 is enumerated on the subtree that connects the target; the rest uses every pair.
+        model = CountLP(cards, [edges[i] for i in kept] if draws else edges, scope, table)
+        near = np.concatenate([np.arange(starts[i], starts[i + 1]) for i in kept])
         counts = model.clique_counts(records)
         b = model.A @ counts
         low, up = model.identified_interval_at(counts)
@@ -134,10 +135,11 @@ def one_release(task: tuple[str, float, int, int]) -> list[dict]:
             rows.append({"dataset": dataset, "epsilon": epsilon, "run": run, "target": index,
                          **theorem3_row(model, b, up, sigma, oracle, np.random.default_rng([run, index]), draws)})
             continue
-        direction = shortest_optimal_direction(model, project_to_cone(model, f[take])).upper
+        direction = shortest_optimal_direction(model, project_to_cone(model, f)).upper
+        around = b[near]  # released cells that constrain the target
         rows.append({"dataset": dataset, "epsilon": epsilon, "run": run, "target": index,
-                     "released_cells": model.k, "cells_zero": int((b == 0).sum()),
-                     "cells_below_2sigma": int(((b > 0) & (b < 2 * sigma)).sum()),
+                     "released_cells": len(near), "cells_zero": int((around == 0).sum()),
+                     "cells_below_2sigma": int(((around > 0) & (around < 2 * sigma)).sum()),
                      "oracle_noise": z * sigma * np.linalg.norm(oracle),
                      "fission_gap": float(direction @ b - up),
                      "fission_noise": z * sd_g * np.linalg.norm(direction),

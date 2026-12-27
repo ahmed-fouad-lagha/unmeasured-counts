@@ -2,7 +2,10 @@
 
 Each run is a fresh release of the same dataset; for MST, with new one-way noise, compression,
 private tree and two-way noise. The targets are fixed cells of fixed attribute pairs and
-triples (datasets.targets). The methods use the tree's two-way log:
+triples (datasets.targets). The methods use the tree's two-way log. Directions are chosen over all
+released pairs: the pairs outside the subtree that connects the target leave the identified interval
+unchanged, but they measure its one-way marginals again and so shorten the direction. BOX and
+SIMULTANEOUS pay for every released cell and use the subtree only:
 
 - ORACLE      shortest optimal dual at the true released marginals (the reference: with
               the one-sided z_alpha it attains the noise lower bound when the true marginals
@@ -73,13 +76,13 @@ def columns(methods) -> list[str]:
     return [f"{m}:{end}" for m in methods for end in ("low", "high")]
 
 
-def added_interval(method, model, y, sigma, oneway, split):
+def added_interval(method, model, subtree, y, y_subtree, sigma, oneway, split):
     if method == "SHRINK-3":
         f, g, sd_f, sd_g = split
         reference = shrink_reference(model, f, sd_f, sigma, oneway)
         return certify(shortest_optimal_direction(model, reference), g, sd_g, ALPHA)
     if method == "SIMULTANEOUS":
-        return simultaneous_interval(model, y, sigma, ALPHA)
+        return simultaneous_interval(subtree, y_subtree, sigma, ALPHA)
     reference = project_to_cone(model, y) if method == "NAIVE-REUSE" else model.product_tables(oneway)
     return certify(shortest_optimal_direction(model, reference), y, sigma, ALPHA)
 
@@ -99,8 +102,8 @@ def one_release(task):
     comp, sigma, edges = release.compression, release.twoway_stddev, list(release.edges)
     cards, records = comp.cardinalities, comp.records(data.records)
     starts = np.cumsum([0] + [cards[a] * cards[b] for a, b in edges])
-    y_all = release.twoway_vector
-    splits = {tau: fission(y_all, sigma, tau, rng) for tau in TAUS}
+    y = release.twoway_vector
+    splits = {tau: fission(y, sigma, tau, rng) for tau in TAUS}
     oneway = [np.bincount(m, weights=noisy, minlength=q)
               for m, noisy, q in zip(comp.maps, release.oneway, cards)] if mechanism == "mst" else []
     rows = []
@@ -117,20 +120,19 @@ def one_release(task):
             table = np.zeros(tuple(cards[v] for v in scope))
             table[tuple(int(comp.maps[v][value]) for v, value in zip(scope, cell))] = 1.0
             kept = prune_scopes(edges, scope)
-            model = CountLP(cards, [edges[i] for i in kept], scope, table)
-            if mechanism == "tree" and model.N > MAX_CELLS:
-                rows.append({**row, "cells": model.N, "skipped": "junction tree too large"})
+            subtree = CountLP(cards, [edges[i] for i in kept], scope, table)
+            if mechanism == "tree" and subtree.N > MAX_CELLS:
+                rows.append({**row, "cells": subtree.N, "skipped": "junction tree too large"})
                 continue
             take = np.concatenate([np.arange(starts[i], starts[i + 1]) for i in kept])
+            id_low, id_up = subtree.identified_interval_at(subtree.clique_counts(records))
+            model = CountLP(cards, edges, scope, table)
             counts = model.clique_counts(records)
-            id_low, id_up = model.identified_interval_at(counts)
-            y = y_all[take]
-            row.update(cells=model.N, id_low=id_low, id_up=id_up, truth=data.count(scope, cell))
+            row.update(cells=subtree.N, id_low=id_low, id_up=id_up, truth=data.count(scope, cell))
             if added:
-                f, g, sd_f, sd_g = splits[3.0]
-                split = f[take], g[take], sd_f, sd_g
                 for name in added:
-                    row[f"{name}:low"], row[f"{name}:high"] = added_interval(name, model, y, sigma, oneway, split)
+                    row[f"{name}:low"], row[f"{name}:high"] = added_interval(
+                        name, model, subtree, y, y[take], sigma, oneway, splits[3.0])
                 rows.append(row)
                 continue
             clock = time.perf_counter()
@@ -139,11 +141,11 @@ def one_release(task):
                        kappa_low=float(np.linalg.norm(oracle.lower)))
             intervals = {"ORACLE": certify(oracle, y, sigma, ALPHA)}
             for tau, (f, g, _, sd_g) in splits.items():
-                direction = shortest_optimal_direction(model, project_to_cone(model, f[take]))
-                intervals[f"FISSION-{tau:g}"] = certify(direction, g[take], sd_g, ALPHA)
+                direction = shortest_optimal_direction(model, project_to_cone(model, f))
+                intervals[f"FISSION-{tau:g}"] = certify(direction, g, sd_g, ALPHA)
             uniform = shortest_optimal_direction(model, model.uniform_tables())
             intervals["DATA-FREE"] = certify(uniform, y, sigma, ALPHA)
-            intervals["BOX"] = box_interval(model, y, sigma, ALPHA)
+            intervals["BOX"] = box_interval(subtree, y[take], sigma, ALPHA)
             row["method_seconds"] = time.perf_counter() - clock
             for name, (low, high) in intervals.items():
                 row[f"{name}:low"], row[f"{name}:high"] = low, high

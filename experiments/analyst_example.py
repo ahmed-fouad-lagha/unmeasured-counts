@@ -114,9 +114,9 @@ def one_release(task: tuple[str, int]) -> dict:
     table = np.zeros((2,) * len(scope))
     table[(1,) * len(scope)] = 1.0  # 1 = needs help
     kept = prune_scopes(edges, scope)
-    model = CountLP(data.cardinalities, [edges[i] for i in kept], scope, table)
-    y, sigma = np.concatenate([release.twoway[i] for i in kept]), release.twoway_stddev
-    f, g, sd_f, sd_g = fission(y, sigma, TAU, rng)
+    model = CountLP(data.cardinalities, edges, scope, table)
+    sigma = release.twoway_stddev
+    f, g, sd_f, sd_g = fission(release.twoway_vector, sigma, TAU, rng)
     low, high = certify(shortest_optimal_direction(model, project_to_cone(model, f)), g, sd_g, ALPHA)
     shrink = {}
     if isinstance(release, MSTRelease):

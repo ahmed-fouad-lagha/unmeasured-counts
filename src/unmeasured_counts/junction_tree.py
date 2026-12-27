@@ -100,7 +100,8 @@ def prune_scopes(scopes: Sequence[Scope], target_scope: Sequence[int]) -> list[i
     constraints can only enlarge the identified set, so certificates for the pruned
     release (zero weight on dropped cells) stay valid. For tree releases, any histogram
     fitting the kept marginals extends by the conditional of the leaf given the rest of
-    S, so the identified interval does not change either.
+    S, so the identified interval does not change either. The dropped marginals still carry
+    information about the kept ones, so directions are shorter when chosen on all scopes.
     """
     target = set(target_scope)
     kept = list(range(len(scopes)))

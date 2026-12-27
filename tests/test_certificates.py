@@ -18,7 +18,7 @@ from unmeasured_counts.certificates import (
     shrink_reference,
     simultaneous_interval,
 )
-from unmeasured_counts.junction_tree import CountLP
+from unmeasured_counts.junction_tree import CountLP, prune_scopes
 
 CARDS = (2, 3, 2, 3)
 TREE = [(0, 1), (1, 2), (2, 3)]
@@ -157,6 +157,24 @@ def test_shortest_optimal_direction_matches_the_full_table_problem():
                    [sign * (rows @ w - target) >= 0, sign * (b @ w - value) <= 1e-7 * scale]).solve(
             solver="CLARABEL")
         assert np.linalg.norm(direction) == pytest.approx(np.linalg.norm(w.value), rel=1e-4, abs=1e-6)
+
+
+@pytest.mark.parametrize("scope", [(0, 2), (1, 3)])
+def test_scopes_outside_the_subtree_shorten_the_direction_and_keep_the_interval(scope):
+    _, _, b = _setup()
+    target = np.zeros(tuple(CARDS[v] for v in scope))
+    target[(0,) * len(scope)] = 1.0
+    kept = prune_scopes(TREE, scope)
+    assert len(kept) < len(TREE)
+    full, subtree = CountLP(CARDS, TREE, scope, target), CountLP(CARDS, [TREE[i] for i in kept], scope, target)
+    rows = np.concatenate([full.scope_rows(i) for i in kept])
+    low, up = full.identified_interval(b)
+    assert (low, up) == pytest.approx(subtree.identified_interval(b[rows]), abs=1e-6)
+    joint = np.random.default_rng(7).dirichlet(np.full(int(np.prod(CARDS)), 0.8))
+    shorter = shortest_optimal_direction(full, full.clique_tables_of_joint(joint))
+    longer = shortest_optimal_direction(subtree, subtree.clique_tables_of_joint(joint))
+    assert np.linalg.norm(shorter.upper) < 0.99 * np.linalg.norm(longer.upper)
+    assert np.linalg.norm(shorter.lower) <= np.linalg.norm(longer.lower) * (1 + 1e-6)
 
 
 @pytest.mark.parametrize("method", ["oracle", "data-free", "fission"])
