@@ -26,4 +26,3 @@ data/hd-datasets/
 # Regenerated deterministically by experiments/same_marginals.py
 results/same_marginals/records.csv
 results/same_marginals/records_model.csv
-rerun/

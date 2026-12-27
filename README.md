@@ -2,7 +2,7 @@
 
 > Code and results for the paper *What Private Synthetic Data Cannot Tell You: Certified Bounds for Unmeasured Counts* by Ahmed Fouad Lagha and Imre Lendák.
 
-A differentially private mechanism such as MST releases noisy marginal counts. Released marginals usually do not determine a count that was not released (an *unmeasured* count): they fix only an interval of possible values, the identified interval. This code certifies that interval from the noisy release alone, in finite samples and without a model of the data, and compares the certificates with the oracle direction, other valid certificates and model-based intervals. When the released tables are chosen without the data, the identified interval is the range that no valid interval can avoid.
+A differentially private mechanism such as MST releases noisy marginal counts. Released marginals usually do not determine a count that was not released (an *unmeasured* count): they fix only an interval of possible values, the identified interval. This code certifies that interval from the noisy release alone, in finite samples and without a model of the data, and compares the certificates with the oracle direction, a simple baseline built from one-way counts, other valid certificates and model-based intervals. When the released tables are chosen without the data, the identified interval is the range that no valid interval can avoid.
 
 ## Method
 
@@ -14,6 +14,10 @@ The direction is the minimum-norm optimal dual at a reference:
 - **Shrink:** as fission, with `f` first shrunk toward the product of the one-way marginals that MST also releases.
 - **Data-free:** the reference is the uniform distribution.
 
+Every direction is chosen over all released tables. A target whose junction tree has more than 100,000 cells is skipped and recorded as such.
+
+`FRECHET` is the simple baseline: it bounds the target by its attributes' one-way counts and solves no linear program.
+
 ## Reproduce
 
 ### Setup
@@ -23,7 +27,7 @@ Python 3.11 or later with [uv](https://docs.astral.sh/uv/):
 ```bash
 uv sync --extra dev
 data/download.sh      # the five benchmark datasets, with their checksums verified
-uv run pytest         # 35 tests
+uv run pytest         # 44 tests
 ```
 
 ### From the saved results
@@ -39,50 +43,51 @@ The results of every experiment are in `results/`. These commands compute the ta
 | Figures 1 to 3 (needs LaTeX) | `uv run python experiments/figures.py results/figures` |
 | Section 8.3 | `uv run python experiments/point_coverage.py results/point_coverage/point_coverage.csv results/coverage/{titanic,nltcs,adult,fire,msnbc}_eps1.csv` |
 
+At ε = 1 there are 50 targets per dataset, half pairs and half triples. `table.py` reports, for each method, the coverage, the excess width divided by the oracle's expected excess width in the same case, and the width divided by the width of the identified interval. The last two are given as the median and the 90th percentile.
+
 The releases behind Tables 5 and 7 are in `results/same_marginals/` and `results/analyst_example/`.
 
 ### From scratch
 
-Write to a new folder: `coverage.py` and `napsu_mq.py` skip the releases that their output file already holds. This also lets an interrupted run resume with the same command. All releases are seeded, so a rerun repeats them. NAPSU-MQ's sampler varies slightly even with the same seed: in a check of two releases, the ends of its intervals moved by at most 54 counts, and no interval changed whether it contains the true count.
+The commands write to `results/`, so `git diff` shows what changed and `git restore results` brings the saved files back. `coverage.py` and `napsu_mq.py` skip the releases that their output file already holds, which lets an interrupted run resume with the same command. To compute a saved file again, delete it first.
 
-```bash
-mkdir -p rerun/{coverage,tree_release,integer_range,analyst_example,fission_gap,boundary,napsu_mq}
-```
+All releases are seeded, so running them again repeats them. NAPSU-MQ's sampler varies slightly even with the same seed. In 20 releases, the ends of its intervals moved by at most 88 counts, and no interval changed whether it contains the true count.
 
 **Coverage and width (Tables 2 to 4, Figures 2 and 3).** The arguments are the dataset, ε, the number of releases and the number of worker processes. For Titanic:
 
 ```bash
+rm results/coverage/titanic_eps1.csv results/tree_release/titanic_eps1.csv
 # tables chosen by MST
-uv run python experiments/coverage.py rerun/coverage/titanic_eps1.csv titanic 1.0 300 5
+uv run python experiments/coverage.py results/coverage/titanic_eps1.csv titanic 1.0 300 5
 # the other methods, on the same releases
-uv run python experiments/coverage.py rerun/coverage/titanic_eps1.csv titanic 1.0 300 5 \
-  --reuse-from rerun/coverage/titanic_eps1.csv --add NAIVE-REUSE ONE-WAY SIMULTANEOUS SHRINK-3
+uv run python experiments/coverage.py results/coverage/titanic_eps1.csv titanic 1.0 300 5 \
+  --reuse-from results/coverage/titanic_eps1.csv --add NAIVE-REUSE ONE-WAY SIMULTANEOUS SHRINK-3
 # tables chosen in advance
-uv run python experiments/coverage.py rerun/tree_release/titanic_eps1.csv titanic 1.0 300 5 --mechanism tree
+uv run python experiments/coverage.py results/tree_release/titanic_eps1.csv titanic 1.0 300 5 --mechanism tree
 ```
 
-Number of releases for each dataset, and the time of the first command on a laptop with 5 workers:
+Number of releases for each dataset, and the run times at ε = 1 on a cluster node with 30 workers. The MST time covers the first two commands:
 
-| Dataset | MST, ε = 1 | MST, ε = 0.3 and 3 | In advance, ε = 1 | Time |
-|---|---|---|---|---|
-| `titanic` | 300 | 300 | 300 | < 1 h |
-| `nltcs` | 300 | 300 | 300 | < 1 h |
-| `adult` | 150 | 60 | 150 | ~3 h |
-| `fire` | 60 | 20 | 60 | ~3 h |
-| `msnbc` | 30 | 20 | 30 | ~2 h |
+| Dataset | MST, ε = 1 | MST, ε = 0.3 and 3 | In advance, ε = 1 | Time, MST | Time, in advance |
+|---|---|---|---|---|---|
+| `titanic` | 300 | 300 | 300 | 9 min | 1 h 4 min |
+| `nltcs` | 300 | 300 | 300 | 20 min | 3 min |
+| `adult` | 40 | 20 | 40 | 25 min | 1 h 28 min |
+| `fire` | 40 | 20 | 40 | 3 h 4 min | 39 min |
+| `msnbc` | 40 | 20 | 40 | 5 h 19 min | 1 h 33 min |
 
-At ε = 0.3 and 3, name the files `*_eps0p3.csv` and `*_eps3.csv` and leave out `NAIVE-REUSE`. Use fewer workers if memory is short.
+At ε = 0.3 and 3, name the files `*_eps0p3.csv` and `*_eps3.csv`. For `adult`, `fire` and `msnbc`, add `--targets 20` to both MST commands: these files hold the first 20 targets. Use fewer workers if memory is short.
 
 **Other experiments:**
 
 | Paper | Command | Time |
 |---|---|---|
-| Section 7.1, whole-number ranges | `uv run python experiments/integer_range.py rerun/integer_range/tree_eps1.csv 4 results/tree_release/*_eps1.csv` | < 1 min |
-| Table 7 | `uv run python experiments/analyst_example.py rerun/analyst_example/nltcs.csv 30 5` | ~5 min |
-| Section 7.5, whole-number ranges | `uv run python experiments/integer_range.py rerun/integer_range/analyst_example.csv 4 results/analyst_example/nltcs.csv` | < 1 min |
-| Appendix B, gap and noise | `uv run python experiments/fission_gap.py rerun/fission_gap/titanic_eps1.csv titanic 1.0 30 3`; NLTCS 20 releases, Adult 6, Fire 3, MSNBC 3 | ~1 h in all |
-| Appendix B, bound of Theorem 3 | `uv run python experiments/fission_gap.py rerun/fission_gap/nltcs_theorem3.csv nltcs 1.0 20 5 100` | ~6 min |
-| Table B1, zero released cells | `uv run python experiments/boundary.py rerun/boundary/titanic_eps1.csv results/coverage/titanic_eps1.csv titanic 1.0 4`; likewise the other datasets | 10–50 min each |
+| Section 7.1, whole-number ranges | `uv run python experiments/integer_range.py results/integer_range/tree_eps1.csv 4 results/tree_release/*_eps1.csv` | ~3 min |
+| Table 7 | `uv run python experiments/analyst_example.py results/analyst_example/nltcs.csv 30 5` | ~5 min |
+| Section 7.5, whole-number ranges | `uv run python experiments/integer_range.py results/integer_range/analyst_example.csv 4 results/analyst_example/nltcs.csv` | < 1 min |
+| Appendix B, gap and noise | `uv run python experiments/fission_gap.py results/fission_gap/titanic_eps1.csv titanic 1.0 30 10`; NLTCS 20 releases, Adult 6, Fire 3, MSNBC 3 | 2–50 min each |
+| Appendix B, bound of Theorem 3 | `uv run python experiments/fission_gap.py results/fission_gap/nltcs_theorem3.csv nltcs 1.0 20 10 100` | ~6 min |
+| Table B1, zero released cells | `uv run python experiments/boundary.py results/boundary/titanic_eps1.csv results/coverage/titanic_eps1.csv titanic 1.0 15`; likewise the other datasets | 5–16 min each |
 
 **NAPSU-MQ (Section 7.3, Table 5, Figure 1).** It needs older packages, so it has its own environment:
 
@@ -91,11 +96,14 @@ uv venv --python 3.11 .venv-napsu
 uv pip install --python .venv-napsu/bin/python -r experiments/requirements-napsu.txt
 export PYTHONPATH=src
 
+# compute the saved NAPSU-MQ files again
+rm results/napsu_mq/nltcs_eps1.csv results/same_marginals/napsu_{nltcs,upper,model}.csv
+
 # 100 releases of NLTCS (~5 h)
-.venv-napsu/bin/python experiments/napsu_mq.py rerun/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100
+.venv-napsu/bin/python experiments/napsu_mq.py results/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100
 
 # Table 5: build D′ and D″, then certify 20 releases of each dataset (~1 min)
-D=rerun/same_marginals
+D=results/same_marginals
 uv run python experiments/same_marginals.py $D
 uv run python experiments/same_marginals.py model $D
 uv run python experiments/same_marginals.py certify $D 20
