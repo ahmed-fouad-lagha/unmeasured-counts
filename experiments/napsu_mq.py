@@ -36,8 +36,8 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from private_structural_identification import datasets  # needs numpy and pandas only
-from private_structural_identification.releases import cdp_rho
+from unmeasured_counts import datasets  # needs numpy and pandas only
+from unmeasured_counts.releases import cdp_rho
 
 DELTA, NUM_DATASETS = 1e-9, 100
 

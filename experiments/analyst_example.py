@@ -33,16 +33,16 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from private_structural_identification import datasets
-from private_structural_identification.certificates import (
+from unmeasured_counts import datasets
+from unmeasured_counts.certificates import (
     certify,
     fission,
     project_to_cone,
     shortest_optimal_direction,
     shrink_reference,
 )
-from private_structural_identification.junction_tree import CountLP, prune_scopes
-from private_structural_identification.releases import MSTRelease, random_tree, run_mst, run_tree
+from unmeasured_counts.junction_tree import CountLP, prune_scopes
+from unmeasured_counts.releases import MSTRelease, random_tree, run_mst, run_tree
 
 ALPHA, EPSILON, DELTA, TAU, TREES = 0.05, 1.0, 1e-9, 3.0, 10
 QUESTION = ("bathing", "cooking", "taking medicine")

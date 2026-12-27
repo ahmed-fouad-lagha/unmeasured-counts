@@ -30,15 +30,15 @@ import numpy as np
 import pandas as pd
 from table import excess, unmeasured_cases
 
-from private_structural_identification import datasets
-from private_structural_identification.certificates import (
+from unmeasured_counts import datasets
+from unmeasured_counts.certificates import (
     certify,
     fission,
     project_to_cone,
     shortest_optimal_direction,
 )
-from private_structural_identification.junction_tree import CountLP
-from private_structural_identification.releases import cdp_rho
+from unmeasured_counts.junction_tree import CountLP
+from unmeasured_counts.releases import cdp_rho
 
 matplotlib.use("pdf")
 import matplotlib.pyplot as plt

@@ -30,7 +30,7 @@ import cvxpy as cp
 import numpy as np
 from scipy.stats import chi2, norm
 
-from private_structural_identification.junction_tree import CountLP
+from unmeasured_counts.junction_tree import CountLP
 
 
 @dataclass(frozen=True)

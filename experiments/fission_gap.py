@@ -34,15 +34,15 @@ import pandas as pd
 from scipy.spatial import ConvexHull
 from scipy.stats import norm
 
-from private_structural_identification import datasets
-from private_structural_identification.certificates import (
+from unmeasured_counts import datasets
+from unmeasured_counts.certificates import (
     endpoint_modulus,
     fission,
     project_to_cone,
     shortest_optimal_direction,
 )
-from private_structural_identification.junction_tree import CountLP, prune_scopes
-from private_structural_identification.releases import run_mst
+from unmeasured_counts.junction_tree import CountLP, prune_scopes
+from unmeasured_counts.releases import run_mst
 
 ALPHA, DELTA, TAUS, TAU = 0.05, 1e-9, (2.0, 3.0), 3.0  # TAUS: the splits drawn in coverage.py
 

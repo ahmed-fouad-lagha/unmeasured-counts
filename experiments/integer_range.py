@@ -33,8 +33,8 @@ import scipy.sparse as sp
 from analyst_example import QUESTION, attributes
 from scipy.optimize import Bounds, LinearConstraint, milp
 
-from private_structural_identification import datasets
-from private_structural_identification.releases import random_tree
+from unmeasured_counts import datasets
+from unmeasured_counts.releases import random_tree
 
 TIME_LIMIT = 60.0
 

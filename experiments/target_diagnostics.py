@@ -92,7 +92,7 @@ def two_way_interval(task: tuple[str, int]) -> tuple[float, float]:
     import scipy.sparse as sp
     from scipy.optimize import linprog
 
-    from private_structural_identification import datasets
+    from unmeasured_counts import datasets
 
     name, target = task
     data = datasets.load(name)

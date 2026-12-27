@@ -23,8 +23,8 @@ import pandas as pd
 from scipy.optimize import brentq
 from scipy.stats import norm
 
-from private_structural_identification import datasets
-from private_structural_identification.releases import cdp_rho
+from unmeasured_counts import datasets
+from unmeasured_counts.releases import cdp_rho
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from table import unmeasured_cases

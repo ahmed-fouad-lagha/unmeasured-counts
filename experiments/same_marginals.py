@@ -33,15 +33,15 @@ from pathlib import Path
 import numpy as np
 import scipy.sparse as sp
 
-from private_structural_identification import datasets
-from private_structural_identification.certificates import (
+from unmeasured_counts import datasets
+from unmeasured_counts.certificates import (
     certify,
     fission,
     project_to_cone,
     shortest_optimal_direction,
 )
-from private_structural_identification.junction_tree import CountLP, solve_lp
-from private_structural_identification.releases import cdp_rho, run_mst
+from unmeasured_counts.junction_tree import CountLP, solve_lp
+from unmeasured_counts.releases import cdp_rho, run_mst
 
 EPSILON, DELTA, TAU, ALPHA = 1.0, 1e-9, 3.0, 0.05
 

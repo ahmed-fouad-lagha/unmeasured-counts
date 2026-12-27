@@ -18,10 +18,10 @@ The direction is the minimum-norm optimal dual at a reference:
 
 | Path | Contents |
 |---|---|
-| `src/private_structural_identification/junction_tree.py` | identification LP in count form; exact max over the domain |
-| `src/private_structural_identification/certificates.py` | directions, the Gaussian certificate, fission, shrinkage, the box and simultaneous baselines |
-| `src/private_structural_identification/releases.py` | MST as distributed with Private-PGM (zCDP, compression, private tree), and releases of a given tree |
-| `src/private_structural_identification/datasets.py` | benchmark datasets and targets |
+| `src/unmeasured_counts/junction_tree.py` | identification LP in count form; exact max over the domain |
+| `src/unmeasured_counts/certificates.py` | directions, the Gaussian certificate, fission, shrinkage, the box and simultaneous baselines |
+| `src/unmeasured_counts/releases.py` | MST as distributed with Private-PGM (zCDP, compression, private tree), and releases of a given tree |
+| `src/unmeasured_counts/datasets.py` | benchmark datasets and targets |
 | `tests/` | closed-form check against Dobra–Fienberg bounds; exact dual feasibility; optimality against the full-table problem; coverage; MST structure |
 | `experiments/coverage.py` | coverage and width under MST releases (Table 3), or under releases of a tree chosen without the data (`--mechanism tree`, Table 2) |
 | `experiments/integer_range.py` | whether datasets of whole records attain the identified interval of a tree release, for the random trees and for the trees of the planner's question |

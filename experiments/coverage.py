@@ -50,8 +50,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from private_structural_identification import datasets
-from private_structural_identification.certificates import (
+from unmeasured_counts import datasets
+from unmeasured_counts.certificates import (
     box_interval,
     certify,
     fission,
@@ -60,8 +60,8 @@ from private_structural_identification.certificates import (
     shrink_reference,
     simultaneous_interval,
 )
-from private_structural_identification.junction_tree import CountLP, prune_scopes
-from private_structural_identification.releases import random_tree, run_mst, run_tree
+from unmeasured_counts.junction_tree import CountLP, prune_scopes
+from unmeasured_counts.releases import random_tree, run_mst, run_tree
 
 ALPHA, DELTA, TAUS, BATCH, TREES = 0.05, 1e-9, (2.0, 3.0), 30, 10
 MAX_CELLS = 100_000  # mechanism tree: larger junction trees are skipped, a rule that does not use the data

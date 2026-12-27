@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from private_structural_identification.releases import cdp_delta, cdp_rho, random_tree, run_mst, run_tree
+from unmeasured_counts.releases import cdp_delta, cdp_rho, random_tree, run_mst, run_tree
 
 CARDS = (2, 3, 2, 3)
 

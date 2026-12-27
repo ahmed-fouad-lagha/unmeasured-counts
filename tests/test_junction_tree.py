@@ -15,7 +15,7 @@ import itertools
 import numpy as np
 import pytest
 
-from private_structural_identification.junction_tree import CountLP
+from unmeasured_counts.junction_tree import CountLP
 
 CARDS = (2, 3, 2, 3, 2)
 TREES = {

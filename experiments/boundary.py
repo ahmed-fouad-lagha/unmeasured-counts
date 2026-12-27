@@ -23,9 +23,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from private_structural_identification import datasets
-from private_structural_identification.junction_tree import CountLP, prune_scopes
-from private_structural_identification.releases import run_mst
+from unmeasured_counts import datasets
+from unmeasured_counts.junction_tree import CountLP, prune_scopes
+from unmeasured_counts.releases import run_mst
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from table import METHODS, excess, unmeasured_cases

@@ -6,7 +6,7 @@ import itertools
 import numpy as np
 import pytest
 
-from private_structural_identification.certificates import (
+from unmeasured_counts.certificates import (
     Directions,
     box_interval,
     certify,
@@ -18,7 +18,7 @@ from private_structural_identification.certificates import (
     shrink_reference,
     simultaneous_interval,
 )
-from private_structural_identification.junction_tree import CountLP
+from unmeasured_counts.junction_tree import CountLP
 
 CARDS = (2, 3, 2, 3)
 TREE = [(0, 1), (1, 2), (2, 3)]
