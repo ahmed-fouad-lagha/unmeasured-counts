@@ -121,7 +121,7 @@ def main():
     include_targets = "--include-targets" in options
     value = {k: options[i + 1] for i, k in enumerate(options[:-1]) if k in ("--workload", "--records")}
     data = datasets.load(dataset)
-    targets = datasets.targets(data)  # fixed by the original data, so both datasets share them
+    targets = datasets.targets(data, 10)  # fixed by the original data, so both datasets share them
     fixed = None
     if "--workload" in value:
         fixed = json.loads((Path(value["--workload"]) / "workload.json").read_text())["queries"]

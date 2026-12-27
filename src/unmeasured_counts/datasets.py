@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,19 +36,23 @@ def load(name: str, data_dir: Path = DATA_DIR) -> Dataset:
     return Dataset(name, cards, records)
 
 
-def targets(dataset: Dataset, count: int = 5, seed: int = 0) -> list[tuple[tuple[int, ...], tuple[int, ...]]]:
-    """``count`` attribute pairs and ``count`` triples, each with the cell of a random
-    record (so the cell is nonempty). Drawn once per dataset, independently of releases."""
-    rng = np.random.default_rng(seed)
+def targets(dataset: Dataset, count: int = 50) -> list[tuple[tuple[int, ...], tuple[int, ...]]]:
+    """The first ``count`` targets of the dataset, in blocks of five attribute pairs and five
+    triples. No two share all their attributes, and each has the cell of a random record (so
+    the cell is nonempty). They are drawn once, independently of the releases.
+
+    The first block has the same seed on every dataset, so datasets with equally many attributes
+    share its attributes. The later blocks have a seed per dataset."""
+    if count % 10:
+        raise ValueError("Targets come in blocks of ten.")
     d = len(dataset.cardinalities)
-    drawn: list[tuple[tuple[int, ...], tuple[int, ...]]] = []
-    for size in (2, 3):
-        added = 0
-        while added < count:
-            scope = tuple(sorted(rng.choice(d, size=size, replace=False).tolist()))
-            record = dataset.records[rng.integers(dataset.size)]
-            target = (scope, tuple(int(record[v]) for v in scope))
-            if target not in drawn:
-                drawn.append(target)
-                added += 1
-    return drawn
+    drawn: dict[tuple[int, ...], tuple[int, ...]] = {}
+    for block in range(count // 10):
+        rng = np.random.default_rng([zlib.crc32(dataset.name.encode()), block] if block else 0)
+        for size in (2, 3):
+            goal = len(drawn) + 5
+            while len(drawn) < goal:
+                scope = tuple(sorted(rng.choice(d, size=size, replace=False).tolist()))
+                record = dataset.records[rng.integers(dataset.size)]
+                drawn.setdefault(scope, tuple(int(record[v]) for v in scope))
+    return list(drawn.items())

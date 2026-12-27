@@ -73,7 +73,7 @@ def intervals_data() -> pd.DataFrame:
     edges = ast.literal_eval(napsu["edges"].iloc[0])
     sigma = float(np.sqrt(3 / (2 * cdp_rho(EPSILON, DELTA)) * (len(data.cardinalities) - 1)))
     rows = []
-    for index, (scope, cell) in enumerate(datasets.targets(data)):
+    for index, (scope, cell) in enumerate(datasets.targets(data, 10)):
         line = napsu.iloc[index]
         if ast.literal_eval(line["scope"]) != tuple(scope) or line["truth"] != data.count(scope, cell):
             raise ValueError(f"NAPSU-MQ results do not match target {index}.")
