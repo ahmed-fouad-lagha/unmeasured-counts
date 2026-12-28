@@ -211,9 +211,9 @@ def frechet_interval(scopes: Sequence[Scope], cardinalities: Sequence[int], targ
     """FRECHET baseline: certificates of the bounds that the released counts inside the target
     imply, with no linear program.
 
-    The scopes are single attributes or the pairs of a forest, and together contain every target
-    attribute. The parts of the target are the released pairs inside it and its attributes in no
-    such pair. If n_p counts the records that agree with the target cell on part p, d_v is the
+    The scopes together contain every target attribute. The parts of the target are the released pairs
+    inside it, without those that would close a cycle, and its attributes in no such pair. Leaving out
+    a pair can only widen the interval. If n_p counts the records that agree with the target cell on part p, d_v is the
     number of parts with attribute v and n is the total, then
 
         max(0, sum_p n_p - sum_v (d_v - 1) n_v - (c - 1) n) <= count <= min_p n_p,
@@ -238,7 +238,11 @@ def frechet_interval(scopes: Sequence[Scope], cardinalities: Sequence[int], targ
                       + [rows(i, None) - rows(0, None) for i in range(1, len(scopes))]
                       + [np.zeros((1, starts[-1]))])  # differences whose true value is zero
     count = {v: rows(home[v], v)[value[v]] for v in target_scope}
-    pairs = [i for i, s in enumerate(scopes) if len(s) == 2 and set(s) <= set(target_scope)]
+    pairs, tree = [], {v: v for v in target_scope}  # tree: the component of each attribute
+    for i, s in enumerate(scopes):
+        if len(s) == 2 and set(s) <= set(target_scope) and tree[s[0]] != tree[s[1]]:
+            pairs.append(i)
+            tree = {v: tree[s[0]] if component == tree[s[1]] else component for v, component in tree.items()}
     degree = {v: sum(v in scopes[i] for i in pairs) for v in target_scope}
     # the cells of table i that agree with the target on both attributes
     parts = np.stack([rows(i, scopes[i][0])[value[scopes[i][0]]] * rows(i, scopes[i][1])[value[scopes[i][1]]]

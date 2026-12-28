@@ -26,15 +26,16 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from coverage import ALPHA, DELTA, MAX_CELLS, TREES, frechet, split_direction
+from coverage import ALPHA, DELTA, TREES
 from table import clustered_se
 
 from unmeasured_counts import datasets
-from unmeasured_counts.certificates import certify, fission, intersect
+from unmeasured_counts.certificates import certify, fission
+from unmeasured_counts.interval import MAX_CELLS, TAU, combined, split_direction
 from unmeasured_counts.junction_tree import CountLP, prune_scopes
 from unmeasured_counts.releases import random_tree, run_mst, run_tree
 
-EPSILON, TAU = 1.0, 3.0
+EPSILON = 1.0
 
 
 def one_release(task: tuple[str, str, int, int]) -> list[dict]:
@@ -50,8 +51,6 @@ def one_release(task: tuple[str, str, int, int]) -> list[dict]:
         release = run_mst(data.records, data.cardinalities, EPSILON, DELTA, rng)
     comp, sigma, edges = release.compression, release.twoway_stddev, list(release.edges)
     cards, records = comp.cardinalities, comp.records(data.records)
-    oneway = [np.bincount(m, weights=noisy, minlength=q)
-              for m, noisy, q in zip(comp.maps, release.oneway, cards)] if mechanism == "mst" else []
     fresh = np.random.default_rng([seed, repeats])  # splits that coverage.py did not use
     splits = [fission(release.twoway_vector, sigma, TAU, fresh) for _ in range(repeats)]
     rows = []
@@ -65,15 +64,14 @@ def one_release(task: tuple[str, str, int, int]) -> list[dict]:
             continue
         id_low, id_up = subtree.identified_interval_at(subtree.clique_counts(records))
         model = CountLP(cards, edges, scope, table)
-        simple = frechet(release, data.cardinalities, scope, cell, ALPHA / 2)
         for k, split in enumerate(splits):
             _, g, _, sd_g = split
-            direction = split_direction(model, sigma, oneway, split)
+            direction = split_direction(release, model, split)
             optimized = certify(direction, g, sd_g, ALPHA)
-            combined = intersect(certify(direction, g, sd_g, ALPHA / 2), simple)
+            both = combined(release, scope, cell, direction, split, ALPHA)
             rows.append({"run": run, "target": index, "split": k, "id_low": id_low, "id_up": id_up,
                          "OPTIMIZED:low": optimized[0], "OPTIMIZED:high": optimized[1],
-                         "COMBINED:low": combined[0], "COMBINED:high": combined[1]})
+                         "COMBINED:low": both[0], "COMBINED:high": both[1]})
     return rows
 
 

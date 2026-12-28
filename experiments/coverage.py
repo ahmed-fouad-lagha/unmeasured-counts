@@ -69,43 +69,21 @@ from unmeasured_counts.certificates import (
     box_interval,
     certify,
     fission,
-    frechet_interval,
-    intersect,
     project_to_cone,
     shortest_optimal_direction,
-    shrink_reference,
     simultaneous_interval,
 )
+from unmeasured_counts.interval import MAX_CELLS, combined, compressed_oneway, frechet, split_direction
 from unmeasured_counts.junction_tree import CountLP, prune_scopes
-from unmeasured_counts.releases import MSTRelease, random_tree, run_mst, run_tree
+from unmeasured_counts.releases import random_tree, run_mst, run_tree
 
 ALPHA, DELTA, TAUS, BATCH, TREES = 0.05, 1e-9, (2.0, 3.0), 30, 10
-MAX_CELLS = 100_000  # larger junction trees are skipped, a rule that uses only the released scopes
 METHODS = ("ORACLE", *(f"FISSION-{t:g}" for t in TAUS), "DATA-FREE", "BOX", "FRECHET")
 ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3", "COMBINED")  # computed by replaying the releases
 
 
 def columns(methods) -> list[str]:
     return [f"{m}:{end}" for m in methods for end in ("low", "high")]
-
-
-def frechet(release, cardinalities, scope, cell, alpha):
-    """FRECHET from every log of the release; ``cell`` is in the original values."""
-    comp = release.compression
-    merged_cell = tuple(int(comp.maps[v][value]) for v, value in zip(scope, cell))
-    twoway = (release.edges, comp.cardinalities, scope, merged_cell, release.twoway_vector, release.twoway_stddev)
-    if not isinstance(release, MSTRelease):
-        return frechet_interval(*twoway, alpha)
-    oneway = ([(v,) for v in range(len(cardinalities))], cardinalities, scope, cell,
-              np.concatenate(release.oneway), release.oneway_stddev)
-    return intersect(frechet_interval(*oneway, alpha / 2), frechet_interval(*twoway, alpha / 2))
-
-
-def split_direction(model, sigma, oneway, split):
-    """Direction of SHRINK-3, or of FISSION-3 when the release has no one-way log."""
-    f, _, sd_f, _ = split
-    reference = shrink_reference(model, f, sd_f, sigma, oneway) if oneway else project_to_cone(model, f)
-    return shortest_optimal_direction(model, reference)
 
 
 def added_interval(method, model, subtree, y, y_subtree, sigma, oneway):
@@ -132,8 +110,7 @@ def one_release(task):
     starts = np.cumsum([0] + [cards[a] * cards[b] for a, b in edges])
     y = release.twoway_vector
     splits = {tau: fission(y, sigma, tau, rng) for tau in TAUS}
-    oneway = [np.bincount(m, weights=noisy, minlength=q)
-              for m, noisy, q in zip(comp.maps, release.oneway, cards)] if mechanism == "mst" else []
+    oneway = compressed_oneway(release)
     rows = []
     for index, (scope, cell) in enumerate(datasets.targets(data, count)):
         row = {"dataset": dataset, "epsilon": epsilon, "run": run, "target": index, "scope": scope,
@@ -160,15 +137,14 @@ def one_release(task):
             if added:
                 if {"SHRINK-3", "COMBINED"} & set(added):
                     _, g, _, sd_g = splits[3.0]
-                    direction = split_direction(model, sigma, oneway, splits[3.0])
+                    direction = split_direction(release, model, splits[3.0])
                 for name in added:
                     if name == "SHRINK-3":
                         interval = certify(direction, g, sd_g, ALPHA)
                     elif name == "FRECHET":
-                        interval = frechet(release, data.cardinalities, scope, cell, ALPHA)
+                        interval = frechet(release, scope, cell, ALPHA)
                     elif name == "COMBINED":
-                        interval = intersect(certify(direction, g, sd_g, ALPHA / 2),
-                                             frechet(release, data.cardinalities, scope, cell, ALPHA / 2))
+                        interval = combined(release, scope, cell, direction, splits[3.0], ALPHA)
                     else:
                         interval = added_interval(name, model, subtree, y, y[take], sigma, oneway)
                     row[f"{name}:low"], row[f"{name}:high"] = interval
@@ -188,7 +164,7 @@ def one_release(task):
             uniform = shortest_optimal_direction(model, model.uniform_tables())
             intervals["DATA-FREE"] = certify(uniform, y, sigma, ALPHA)
             intervals["BOX"] = box_interval(subtree, y[take], sigma, ALPHA)
-            intervals["FRECHET"] = frechet(release, data.cardinalities, scope, cell, ALPHA)
+            intervals["FRECHET"] = frechet(release, scope, cell, ALPHA)
             row["method_seconds"] = time.perf_counter() - clock
             for name, (low, high) in intervals.items():
                 row[f"{name}:low"], row[f"{name}:high"] = low, high

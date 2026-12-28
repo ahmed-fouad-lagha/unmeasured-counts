@@ -1,0 +1,101 @@
+"""The recommended interval from a published file: format, questions by name, and coverage."""
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+
+from unmeasured_counts.certificates import certify, fission, frechet_interval
+from unmeasured_counts.interval import TAU, count_interval, split_direction
+from unmeasured_counts.junction_tree import CountLP
+from unmeasured_counts.published import PublishedRelease
+from unmeasured_counts.releases import run_mst, run_tree
+
+LABELS = {"sex": ("female", "male"), "region": ("north", "south", "east", "west"), "age": (0, 1, 2)}
+CARDS = tuple(len(values) for values in LABELS.values())
+QUESTION = {"region": "north", "sex": "male", "age": 1}  # not in the order of the attributes
+
+
+def _records(rare: tuple[int, ...] = ()) -> np.ndarray:
+    rng = np.random.default_rng(3)
+    records = np.stack([rng.integers(q, size=6000) for q in CARDS], axis=1)
+    records[:, 2] = np.where(rng.random(6000) < 0.6, records[:, 1] % 3, records[:, 2])
+    for value in rare:  # keep only a few records of this region
+        records[np.flatnonzero(records[:, 1] == value)[5:], 1] = 0
+    return records
+
+
+@pytest.mark.parametrize("rare", [(), (1,), (1, 2)])  # nothing moved, one value moved last, two merged
+def test_a_saved_mst_release_gives_the_same_tables_and_intervals(tmp_path, rare):
+    release = run_mst(_records(rare), CARDS, 3.0, 1e-9, np.random.default_rng(1), selection_iterations=200)
+    assert release.compression.cardinalities[1] == (3 if len(rare) == 2 else 4)
+    published = PublishedRelease(release, LABELS, split_seed=5)
+    published.save(tmp_path / "release.json")
+    loaded = PublishedRelease.load(tmp_path / "release.json")
+    assert loaded.attributes == LABELS and loaded.release.edges == release.edges
+    for a, b in zip(loaded.release.compression.maps, release.compression.maps):
+        np.testing.assert_array_equal(a, b)
+    np.testing.assert_array_equal(loaded.release.twoway_vector, release.twoway_vector)
+    np.testing.assert_array_equal(np.concatenate(loaded.release.oneway), np.concatenate(release.oneway))
+    assert loaded.interval(QUESTION) == published.interval(QUESTION)
+    if len(rare) == 2:
+        with pytest.raises(ValueError, match="merged"):
+            loaded.interval(QUESTION | {"region": "south"})
+
+
+def test_tables_may_list_their_attributes_in_any_order(tmp_path):
+    release = run_tree(_records(), CARDS, ((0, 1), (1, 2)), 1.0, 1e-9, np.random.default_rng(2))
+    path = tmp_path / "release.json"
+    PublishedRelease(release, LABELS).save(path)
+    content = json.loads(path.read_text())
+    assert "one_way" not in content and "split_seed" not in content
+    content["tables"][0] = {"attributes": ["region", "sex"],
+                            "counts": np.transpose(content["tables"][0]["counts"]).tolist()}
+    path.write_text(json.dumps(content))
+    loaded = PublishedRelease.load(path)
+    np.testing.assert_array_equal(loaded.release.twoway_vector, release.twoway_vector)
+    with pytest.raises(ValueError, match="choose one"):
+        loaded.interval(QUESTION)
+    assert loaded.interval(QUESTION, split_seed=7) == count_interval(release, (0, 1, 2), (1, 0, 1), 7)
+
+
+def test_wrong_questions_and_a_second_split_are_refused():
+    release = run_tree(_records(), CARDS, ((0, 1),), 1.0, 1e-9, np.random.default_rng(2))
+    published = PublishedRelease(release, LABELS, split_seed=5)
+    for question, message in (({"height": 1}, "Unknown attribute"), ({"sex": "other"}, "Unknown value"),
+                              (QUESTION, "No released table")):
+        with pytest.raises(ValueError, match=message):
+            published.interval(question)
+    with pytest.raises(ValueError, match="another one"):
+        published.interval({"sex": "male"}, split_seed=6)
+
+
+def test_the_interval_is_the_intersection_and_covers():
+    records, edges, scope, cell = _records(), ((0, 1), (1, 2)), (0, 1, 2), (1, 0, 1)
+    table = np.zeros(CARDS)
+    table[cell] = 1.0
+    model = CountLP(CARDS, edges, scope, table)
+    low_id, up_id = model.identified_interval_at(model.clique_counts(records))
+    rng, reps, covered = np.random.default_rng(4), 200, 0
+    for seed in range(reps):
+        release = run_tree(records, CARDS, edges, 1.0, 1e-9, rng)
+        low, high = count_interval(release, scope, cell, seed)
+        split = fission(release.twoway_vector, release.twoway_stddev, TAU, np.random.default_rng(seed))
+        parts = (certify(split_direction(release, model, split), split[1], split[3], 0.025),
+                 frechet_interval(edges, CARDS, scope, cell, release.twoway_vector, release.twoway_stddev, 0.025))
+        crossed = max(p[0] for p in parts) > min(p[1] for p in parts)
+        choose = (min, max) if crossed else (max, min)
+        assert (low, high) == (choose[0](p[0] for p in parts), choose[1](p[1] for p in parts))
+        covered += low <= low_id + 1e-6 and high >= up_id - 1e-6
+    assert covered / reps >= 0.95 - 4 * np.sqrt(0.05 * 0.95 / reps)
+
+
+def test_frechet_interval_leaves_out_a_pair_that_closes_a_cycle():
+    records, scope, cell = _records(), (0, 1, 2), (1, 0, 1)
+    tree, cycle = ((0, 1), (1, 2)), ((0, 1), (1, 2), (0, 2))
+    ends = [frechet_interval(edges, CARDS, scope, cell, np.concatenate(
+        [np.bincount(np.ravel_multi_index(tuple(records[:, list(e)].T), [CARDS[v] for v in e]),
+                     minlength=int(np.prod([CARDS[v] for v in e]))) for e in edges]).astype(float), 1e-9)
+        for edges in (tree, cycle)]
+    assert ends[0] == pytest.approx(ends[1], abs=1e-4)

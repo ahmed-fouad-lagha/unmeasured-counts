@@ -20,6 +20,38 @@ Every direction is chosen over all released tables. A target whose junction tree
 
 `COMBINED` is the intersection of `FRECHET` and an optimized certificate, each at `α/2`: shrink when MST chooses the tables, fission when they are chosen in advance. If the two intervals do not overlap, at least one of them has missed, and the case counts as a miss.
 
+## Use it on your own release
+
+A release is a JSON file with the noisy counts, their noise level and a seed for the random split; [`published.py`](src/unmeasured_counts/published.py) describes the format. An agency writes the file:
+
+```python
+import json
+import numpy as np
+from unmeasured_counts import datasets
+from unmeasured_counts.published import PublishedRelease
+from unmeasured_counts.releases import run_mst
+
+data = datasets.load("nltcs")
+names = json.loads((datasets.DATA_DIR / "nltcs-domain.json").read_text())
+release = run_mst(data.records, data.cardinalities, epsilon=1.0, delta=1e-9, rng=np.random.default_rng())
+PublishedRelease(release, {name: ("no", "yes") for name in names}, split_seed=2027).save("release.json")
+```
+
+An analyst asks how many records report a need for help with bathing, cooking and taking medicine:
+
+```python
+from unmeasured_counts.published import PublishedRelease
+
+release = PublishedRelease.load("release.json")
+low, high = release.interval({"bathing": "yes", "cooking": "yes", "taking medicine": "yes"})
+```
+
+In our run this gave 0 to 3,304: the tables that MST chose do not answer the question. `interval` returns the recommended interval, `COMBINED`, at level 95% by default. It needs no confidential data. Three rules keep the guarantee:
+
+- Fix the question before looking at the release. For `k` questions, pass `alpha=0.05 / k`.
+- Use one split. If the agency published no `split_seed`, choose one before looking at any interval, and do not try others.
+- The agency must keep the seed of the privacy noise secret; the split seed must be unrelated to it.
+
 ## Reproduce
 
 ### Setup
@@ -29,7 +61,7 @@ Python 3.11 or later with [uv](https://docs.astral.sh/uv/):
 ```bash
 uv sync --extra dev
 data/download.sh      # the five benchmark datasets, with their checksums verified
-uv run pytest         # 48 tests
+uv run pytest         # 55 tests
 ```
 
 ### From the saved results
