@@ -46,7 +46,7 @@ release = PublishedRelease.load("release.json")
 low, high = release.interval({"bathing": "yes", "cooking": "yes", "taking medicine": "yes"})
 ```
 
-In our run this gave 0 to 3,304: the tables that MST chose do not answer the question. `interval` returns the recommended interval, `COMBINED`, at level 95% by default. It needs no confidential data. Three rules keep the guarantee:
+In our run this gave 0 to 3,304: the tables that MST chose do not answer the question. `interval` returns the recommended interval, `COMBINED`, at level 95% by default. It needs no confidential data. For a value that MST merged with others, the interval starts at 0 and ends at an upper bound on its count. Three rules keep the guarantee:
 
 - Fix the question before looking at the release. For `k` questions, pass `alpha=0.05 / k`.
 - Use one split. If the agency published no `split_seed`, choose one before looking at any interval, and do not try others.

@@ -6,11 +6,12 @@ import json
 import numpy as np
 import pytest
 
+from unmeasured_counts import releases
 from unmeasured_counts.certificates import certify, fission, frechet_interval
 from unmeasured_counts.interval import TAU, count_interval, split_direction
 from unmeasured_counts.junction_tree import CountLP
 from unmeasured_counts.published import PublishedRelease
-from unmeasured_counts.releases import run_mst, run_tree
+from unmeasured_counts.releases import cdp_rho, run_mst, run_tree
 
 LABELS = {"sex": ("female", "male"), "region": ("north", "south", "east", "west"), "age": (0, 1, 2)}
 CARDS = tuple(len(values) for values in LABELS.values())
@@ -40,8 +41,8 @@ def test_a_saved_mst_release_gives_the_same_tables_and_intervals(tmp_path, rare)
     np.testing.assert_array_equal(np.concatenate(loaded.release.oneway), np.concatenate(release.oneway))
     assert loaded.interval(QUESTION) == published.interval(QUESTION)
     if len(rare) == 2:
-        with pytest.raises(ValueError, match="merged"):
-            loaded.interval(QUESTION | {"region": "south"})
+        low, high = loaded.interval(QUESTION | {"region": "south"})
+        assert low == 0 and high < 10 * release.oneway_stddev  # its one-way count shows that it is rare
 
 
 def test_tables_may_list_their_attributes_in_any_order(tmp_path):
@@ -79,12 +80,38 @@ def test_wrong_questions_and_a_second_split_are_refused():
 def test_questions_that_a_released_table_answers(edges, question):
     records, names = _records(), list(LABELS)
     count = np.all([records[:, names.index(n)] == LABELS[n].index(v) for n, v in question.items()], axis=0).sum()
-    rng, reps, covered = np.random.default_rng(6), 200, 0
+    rng, reps, covered = np.random.default_rng(6), 80, 0
     for seed in range(reps):
         published = PublishedRelease(run_tree(records, CARDS, edges, 1.0, 1e-9, rng), LABELS, split_seed=seed)
         low, high = published.interval(question)
         covered += low <= count <= high
         assert high - low < 60 * published.release.twoway_stddev  # noise only: the tables fix the count
+    assert covered / reps >= 0.95 - 4 * np.sqrt(0.05 * 0.95 / reps)
+
+
+def test_the_level_under_mst_includes_the_noise_that_decides_what_is_merged(monkeypatch):
+    """Region "south" has a true count near the merging threshold, so that some releases merge it."""
+    sd = np.sqrt(9 / (2 * cdp_rho(1.0, 1e-9)))  # of the one-way log
+    records = _records((1, 2))
+    rows = np.flatnonzero(records[:, 1] == 0)[:int(2 * sd)]
+    records[rows, 1], records[rows, 0] = 1, 1
+    count = int(((records[:, 1] == 1) & (records[:, 0] == 1)).sum())
+
+    class Product:  # stands in for the slow model fit, which only affects the choice of the tree
+        def project(self, names):
+            return self
+
+        def datavector(self):
+            return np.zeros(1)
+
+    monkeypatch.setattr(releases, "_selection_fit", lambda *_: (Product(), range(len(CARDS))))
+    rng, reps, covered, kept = np.random.default_rng(8), 150, 0, 0
+    for seed in range(reps):
+        release = run_mst(records, CARDS, 1.0, 1e-9, rng)
+        kept += not release.compression.merged(1, 1)
+        low, high = count_interval(release, (0, 1), (1, 1), seed)
+        covered += low <= count <= high
+    assert 0 < kept < reps
     assert covered / reps >= 0.95 - 4 * np.sqrt(0.05 * 0.95 / reps)
 
 

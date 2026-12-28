@@ -78,12 +78,13 @@ def count_interval(release: TreeRelease, scope: Scope, cell: Sequence[int], spli
     """The recommended interval for the number of records with ``records[:, scope] == cell``.
 
     It covers the whole range of counts that the released tables allow with probability at least
-    1 - alpha. ``split_seed`` generates the random split: fix it before the release is seen, or
+    1 - alpha. If the release merged a value of the cell with others, the count is at most that of
+    the merged cell and at most each of its own one-way counts: the upper end bounds these, and the lower
+    end is 0. Under MST the probability is over all the noise, including that of the one-way log, which
+    decides what is merged. ``split_seed`` generates the random split: fix it before the release is seen, or
     use the one that the agency published. When the two parts of COMBINED do not overlap,
     the result is the shortest interval that contains both."""
     comp, edges = release.compression, release.edges
-    if any(comp.merged(v, value) for v, value in zip(scope, cell)):
-        raise ValueError("The release merged a value of this cell with others, so its count is not covered.")
     missing = set(scope) - {v for edge in edges for v in edge}
     if missing:
         raise ValueError(f"No released table contains the attributes {sorted(missing)}.")
@@ -96,9 +97,11 @@ def count_interval(release: TreeRelease, scope: Scope, cell: Sequence[int], spli
     model = CountLP(cards, edges, scope, table)
     split = fission(release.twoway_vector, release.twoway_stddev, TAU, np.random.default_rng(split_seed))
     direction = split_direction(release, model, split)
-    low, high = combined(release, scope, cell, direction, split, alpha)
-    if low <= high:
-        return low, high
     _, g, _, sd_g = split
     parts = certify(direction, g, sd_g, alpha / 2), frechet(release, scope, cell, alpha / 2)
-    return min(p[0] for p in parts), max(p[1] for p in parts)
+    if any(comp.merged(v, value) for v, value in zip(scope, cell)):
+        parts = tuple((0.0, high) for _, high in parts)
+    low, high = intersect(*parts)
+    if low > high:
+        low, high = min(p[0] for p in parts), max(p[1] for p in parts)
+    return low, max(low, high)
