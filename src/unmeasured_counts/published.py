@@ -3,20 +3,24 @@
     {
       "attributes": [{"name": "sex", "values": ["female", "male"]},
                      {"name": "region", "values": ["north", "south", "east"], "merged": ["south", "east"]}],
-      "tables": [{"attributes": ["sex", "region"], "counts": [[812.4, 95.1], [790.8, 101.7]]}],
+      "tables": [{"attributes": ["sex", "region"], "counts": [[812, 95], [791, 102]]}],
       "stddev": 12.5,
-      "one_way": {"counts": {"sex": [905.2, 893.6], "region": [1602.9, 97.4, 88.0]}, "stddev": 13.1},
+      "noise": "discrete Gaussian",
+      "one_way": {"counts": {"sex": [905, 894], "region": [1603, 97, 88]}, "stddev": 13.1},
       "rho": 0.011,
       "split_seed": 2027
     }
 
-``tables`` are the noisy counts that the certificates use, with Gaussian noise of standard deviation
-``stddev``. A table has one axis per attribute, in the order of the attribute's values. Values that the
-mechanism merged into one are listed in ``merged``; in the tables they are the last entry
-of the axis. (MST also moves a rare value there that it merges with no other.) ``one_way`` is the one-way log of MST, over the original values, and is left out when
-the tables were chosen without the data. ``rho`` is the zCDP budget. ``split_seed`` generates the
-random split of the certificates, so that all analysts report the same interval. It must be
-unrelated to the seed of the privacy noise, which has to stay secret.
+``tables`` are the noisy counts that the certificates use, with noise of standard deviation
+``stddev``. ``noise`` is "discrete Gaussian" for whole-number noise, which a real release needs because
+the last digits of a floating-point sum can reveal the exact count, or "Gaussian", also if left out.
+A table has one axis per attribute, in the order of the attribute's values. Values that the
+mechanism merged into one are listed in ``merged``; in the tables they are the last entry of the
+axis. (MST also moves a rare value there that it merges with no other.) ``one_way`` is the one-way
+log of MST, over the original values, and is left out when the tables were chosen without the data.
+``rho`` is the zCDP budget. ``split_seed`` generates the random split of the certificates, so that all
+analysts report the same interval. It must be unrelated to the seed of the privacy noise, which has
+to stay secret.
 """
 from __future__ import annotations
 
@@ -71,7 +75,8 @@ class PublishedRelease:
         content = {"attributes": described, "tables": [
             {"attributes": [names[v] for v in edge],
              "counts": counts.reshape([comp.cardinalities[v] for v in edge]).tolist()}
-            for edge, counts in zip(release.edges, release.twoway)], "stddev": release.twoway_stddev}
+            for edge, counts in zip(release.edges, release.twoway)], "stddev": release.twoway_stddev,
+            "noise": "discrete Gaussian" if release.discrete else "Gaussian"}
         if isinstance(release, MSTRelease):
             content["one_way"] = {"counts": {name: counts.tolist() for name, counts in zip(names, release.oneway)},
                                   "stddev": release.oneway_stddev}
@@ -101,9 +106,12 @@ class PublishedRelease:
                                  "match the values of its attributes.")
             edges.append(edge)
             twoway.append(counts.ravel())
+        noise = content.get("noise", "Gaussian")
+        if noise not in ("Gaussian", "discrete Gaussian"):
+            raise ValueError(f"Unknown noise {noise!r}.")
         fields = {"cardinalities": tuple(len(values) for values in attributes.values()), "rho": content["rho"],
                   "compression": comp, "edges": tuple(edges), "twoway": tuple(twoway),
-                  "twoway_stddev": content["stddev"]}
+                  "twoway_stddev": content["stddev"], "discrete": noise == "discrete Gaussian"}
         if "one_way" in content:
             oneway = content["one_way"]
             release = MSTRelease(**fields, oneway=tuple(np.array(oneway["counts"][n], dtype=np.float64) for n in names),

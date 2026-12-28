@@ -13,6 +13,9 @@ three equal parts:
 3. the 2-way counts of the tree edges on the compressed domain (log 2), with fresh
    Gaussian noise.
 
+Both take ``discrete=True`` for whole-number noise, the discrete Gaussian, which a real release needs:
+the last digits of a floating-point sum can reveal the exact count. The experiments use Gaussian noise.
+
 Neighbouring datasets differ by adding or removing one record (counts, unknown n).
 Only log 2 is certified on (the paper's Proposition 1): its noise is
 drawn after, and independently of, everything the selection used.
@@ -24,6 +27,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+
+from unmeasured_counts import discrete_gaussian
 
 
 def cdp_delta(rho: float, epsilon: float) -> float:
@@ -102,6 +107,7 @@ class TreeRelease:
     edges: tuple[tuple[int, ...], ...]
     twoway: tuple[np.ndarray, ...]
     twoway_stddev: float
+    discrete: bool = False  # whole-number noise; the stddev is then the parameter sigma of its law
 
     @property
     def twoway_vector(self) -> np.ndarray:
@@ -121,6 +127,16 @@ def _counts(records: np.ndarray, scope: Sequence[int], cards: Sequence[int]) -> 
     shape = tuple(cards[v] for v in scope)
     index = np.ravel_multi_index(tuple(records[:, v] for v in scope), shape)
     return np.bincount(index, minlength=int(np.prod(shape))).astype(np.float64)
+
+
+def _noisy(tables: Sequence[np.ndarray], stddev: float, discrete: bool,
+           rng: np.random.Generator) -> tuple[tuple[np.ndarray, ...], float]:
+    """The tables with noise, and its stddev, which rounding up makes slightly larger if discrete."""
+    if not discrete:
+        return tuple(table + rng.normal(0.0, stddev, table.size) for table in tables), float(stddev)
+    variance = discrete_gaussian.variance_on_grid(stddev)
+    return (tuple(table + discrete_gaussian.sample(variance, table.size, rng) for table in tables),
+            math.sqrt(variance))
 
 
 def _compress(oneway: Sequence[np.ndarray], stddev: float) -> Compression:
@@ -181,7 +197,7 @@ def _exponential_mechanism(scores: np.ndarray, epsilon: float, rng: np.random.Ge
 
 
 def run_mst(records: np.ndarray, cardinalities: Sequence[int], epsilon: float, delta: float,
-            rng: np.random.Generator, selection_iterations: int = 2500) -> MSTRelease:
+            rng: np.random.Generator, selection_iterations: int = 2500, discrete: bool = False) -> MSTRelease:
     """Run MST on integer records and return its measurement logs (no synthetic data)."""
     records = np.asarray(records, dtype=np.int64)
     cards = tuple(int(c) for c in cardinalities)
@@ -192,9 +208,8 @@ def run_mst(records: np.ndarray, cardinalities: Sequence[int], epsilon: float, d
     sigma = float(np.sqrt(3 / (2 * rho)))
 
     # Log 1: each of the d one-way marginals at stddev sigma * sqrt(d) (rho / 3 in total).
-    oneway_stddev = sigma * np.sqrt(d)
-    oneway = tuple(_counts(records, (a,), cards) + rng.normal(0.0, oneway_stddev, cards[a])
-                   for a in range(d))
+    oneway, oneway_stddev = _noisy([_counts(records, (a,), cards) for a in range(d)], sigma * np.sqrt(d),
+                                   discrete, rng)
     compression = _compress(oneway, oneway_stddev)
 
     # Selection (rho / 3): Kruskal with the exponential mechanism on L1 errors.
@@ -225,12 +240,11 @@ def run_mst(records: np.ndarray, cardinalities: Sequence[int], epsilon: float, d
         component[find(a)] = find(b)
 
     # Log 2 (rho / 3): the tree's 2-way counts on the compressed domain, fresh noise.
-    twoway_stddev = sigma * np.sqrt(d - 1)
-    twoway = tuple(_counts(compressed, e, ccards) + rng.normal(0.0, twoway_stddev, ccards[e[0]] * ccards[e[1]])
-                   for e in edges)
+    twoway, twoway_stddev = _noisy([_counts(compressed, e, ccards) for e in edges], sigma * np.sqrt(d - 1),
+                                   discrete, rng)
     return MSTRelease(cardinalities=cards, rho=rho, compression=compression, edges=tuple(edges),
-                      twoway=twoway, twoway_stddev=float(twoway_stddev),
-                      oneway=oneway, oneway_stddev=float(oneway_stddev))
+                      twoway=twoway, twoway_stddev=twoway_stddev, discrete=discrete,
+                      oneway=oneway, oneway_stddev=oneway_stddev)
 
 
 def random_tree(attributes: int, rng: np.random.Generator) -> tuple[tuple[int, int], ...]:
@@ -250,7 +264,7 @@ def random_tree(attributes: int, rng: np.random.Generator) -> tuple[tuple[int, i
 
 
 def run_tree(records: np.ndarray, cardinalities: Sequence[int], edges: Sequence[tuple[int, ...]],
-             epsilon: float, delta: float, rng: np.random.Generator) -> TreeRelease:
+             epsilon: float, delta: float, rng: np.random.Generator, discrete: bool = False) -> TreeRelease:
     """Release the 2-way counts of a tree that was chosen without the data. ``edges`` may also
     contain larger scopes, whose tables are released in the same way.
 
@@ -259,9 +273,8 @@ def run_tree(records: np.ndarray, cardinalities: Sequence[int], edges: Sequence[
     records = np.asarray(records, dtype=np.int64)
     cards = tuple(int(c) for c in cardinalities)
     rho = cdp_rho(epsilon, delta)
-    stddev = float(np.sqrt(len(edges) / (2 * rho)))
-    exact = [_counts(records, e, cards) for e in edges]
-    twoway = tuple(table + rng.normal(0.0, stddev, table.size) for table in exact)
+    twoway, stddev = _noisy([_counts(records, e, cards) for e in edges], np.sqrt(len(edges) / (2 * rho)),
+                            discrete, rng)
     return TreeRelease(cardinalities=cards, rho=rho, edges=tuple(edges), twoway=twoway,
                        compression=Compression(tuple(np.arange(c) for c in cards)),
-                       twoway_stddev=stddev)
+                       twoway_stddev=stddev, discrete=discrete)

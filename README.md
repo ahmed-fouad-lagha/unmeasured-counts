@@ -33,9 +33,11 @@ from unmeasured_counts.releases import run_mst
 
 data = datasets.load("nltcs")
 names = json.loads((datasets.DATA_DIR / "nltcs-domain.json").read_text())
-release = run_mst(data.records, data.cardinalities, epsilon=1.0, delta=1e-9, rng=np.random.default_rng())
+release = run_mst(data.records, data.cardinalities, epsilon=1.0, delta=1e-9, rng=np.random.default_rng(), discrete=True)
 PublishedRelease(release, {name: ("no", "yes") for name in names}, split_seed=2027).save("release.json")
 ```
+
+`discrete=True` draws whole-number noise, exactly and in integer arithmetic. A real release needs it: with ordinary floating-point noise, the last digits of a published number can reveal the exact count. This is research code, and numpy's random numbers are not cryptographic; for production, use an audited library for the mechanism and write its output in this format.
 
 An analyst asks how many records report a need for help with bathing, cooking and taking medicine:
 
@@ -46,7 +48,7 @@ release = PublishedRelease.load("release.json")
 low, high = release.interval({"bathing": "yes", "cooking": "yes", "taking medicine": "yes"})
 ```
 
-In our run this gave 0 to 3,304: the tables that MST chose do not answer the question. `interval` returns the recommended interval, `COMBINED`, at level 95% by default. It needs no confidential data. For a value that MST merged with others, the interval starts at 0 and ends at an upper bound on its count. Three rules keep the guarantee:
+In our run this gave 0 to 3,349: the tables that MST chose do not answer the question. `interval` returns the recommended interval, `COMBINED`, at level 95% by default. It needs no confidential data. For a value that MST merged with others, the interval starts at 0 and ends at an upper bound on its count. Three rules keep the guarantee:
 
 - Fix the question before looking at the release. For `k` questions, pass `alpha=0.05 / k`.
 - Use one split. If the agency published no `split_seed`, choose one before looking at any interval, and do not try others.
