@@ -6,13 +6,13 @@ OUT_DIR/NAME.pdf, typeset with LaTeX at the size it is printed.
 - intervals  Figure 1. One MST release of NLTCS (epsilon = 1): for each of the ten
              targets, the identified interval of the released tree, NAPSU-MQ's 95%
              interval from that release (results/napsu_mq/nltcs_eps1.csv, seed 0), and
-             the FISSION-3 certificate from a Gaussian release of the same tree at MST's
+             COMBINED from a Gaussian release of the same tree at MST's
              two-way noise scale. Values are divided by the true count.
-- width_count  Figure 2. FISSION-3 width divided by the true count at epsilon 1: the
+- width_count  Figure 2. COMBINED width divided by the true count at epsilon 1: the
                median of each target over the releases that leave it unmeasured, by dataset
                and target order.
 - epsilon    Figure 3. Median excess width of FISSION-3 and SHRINK-3 relative to the
-             oracle's expected excess, as in the MST table, at epsilon 0.3, 1 and 3 (results/coverage), on the
+             oracle's reference excess, as in the MST table, at epsilon 0.3, 1 and 3 (results/coverage), on the
              targets that are unmeasured in at least 90% of releases at every epsilon. Error
              bars: 95% bootstrap intervals, resampling releases and targets.
 
@@ -35,6 +35,8 @@ from unmeasured_counts import datasets
 from unmeasured_counts.certificates import (
     certify,
     fission,
+    frechet_interval,
+    intersect,
     project_to_cone,
     shortest_optimal_direction,
 )
@@ -85,8 +87,11 @@ def intervals_data() -> pd.DataFrame:
         id_low, id_up = model.identified_interval_at(counts)
         b = model.A @ counts
         rng = np.random.default_rng(zlib.crc32(f"figure-intervals-nltcs-{index}".encode()))
-        f, g, _, sd_g = fission(b + rng.normal(0.0, sigma, b.shape), sigma, TAU, rng)
-        low, high = certify(shortest_optimal_direction(model, project_to_cone(model, f)), g, sd_g, ALPHA)
+        y = b + rng.normal(0.0, sigma, b.shape)
+        f, g, _, sd_g = fission(y, sigma, TAU, rng)
+        low, high = intersect(
+            certify(shortest_optimal_direction(model, project_to_cone(model, f)), g, sd_g, ALPHA / 2),
+            frechet_interval(edges, data.cardinalities, scope, cell, y, sigma, ALPHA / 2))
         rows.append({"target": index, "ways": len(scope), "measured": bool(line["measured"]),
                      "truth": int(line["truth"]), "id_low": id_low, "id_up": id_up,
                      "napsu_low": line["low"], "napsu_high": line["high"],
@@ -106,7 +111,7 @@ def plot_intervals(frame: pd.DataFrame, out: Path) -> None:
     fig, ax = plt.subplots(figsize=(TEXT_WIDTH, 2.3), layout="constrained")
     ax.hlines(rows, rel["id_low"], rel["id_up"], color=GREY, lw=6, label="identified interval")
     ax.hlines(rows + 0.22, rel["certificate_low"], rel["certificate_high"], color="black", lw=1,
-              label=r"certificate (\textsc{fission}-3)")
+              label=r"certificate (\textsc{combined})")
     ax.hlines(rows - 0.22, rel["napsu_low"], rel["napsu_high"], color=ACCENT, lw=2.2,
               label=r"NAPSU-MQ 95\% interval")
     ax.vlines(1.0, rows[-1] - 0.5, 0.55, color="black", lw=0.6, linestyles=(0, (3, 2)))
@@ -125,14 +130,14 @@ def plot_intervals(frame: pd.DataFrame, out: Path) -> None:
 
 # -- Figure 2 ---------------------------------------------------------------------------
 def width_count_data() -> pd.DataFrame:
-    """Per target, the median over releases of the FISSION-3 width divided by the true count, and
+    """Per target, the median over releases of the COMBINED width divided by the true count, and
     the number of releases in which the certificate is narrower than the count. A certificate whose
     ends cross is empty and has width 0."""
     rows = []
     for name in DATASETS:
         cases, _ = unmeasured_cases(Path(f"results/coverage/{name}_eps1.csv"))
         for (target, scope), group in cases.groupby(["target", "scope"]):
-            ratio = (group["FISSION-3:high"] - group["FISSION-3:low"]).clip(lower=0) / group["truth"]
+            ratio = (group["COMBINED:high"] - group["COMBINED:low"]).clip(lower=0) / group["truth"]
             if not (group["truth"].gt(0) & np.isfinite(ratio)).all():
                 raise ValueError(f"{name}: width/count requires positive counts and finite widths")
             rows.append({"dataset": name, "target": target, "ways": len(ast.literal_eval(scope)),
