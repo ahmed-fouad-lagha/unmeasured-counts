@@ -76,6 +76,7 @@ The results of every experiment are in `results/`. These commands compute the ta
 | Table 3 | `uv run python experiments/table.py results/tree_release/*_eps1.csv` |
 | Tables 4 and 5, run times (Appendix D) | `uv run python experiments/table.py results/coverage/*_eps1.csv` |
 | Table 7 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/nltcs_eps1.csv --two-way` |
+| Section 7.5, synthetic counts | `uv run python experiments/synthetic_error.py summary results/synthetic_error/nltcs.csv` |
 | Table 9 | `uv run python experiments/suited_pairs.py summary results/suited_pairs/suited_pairs.csv` |
 | Tables B1 and C1 to C3 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/*_eps1.csv` |
 | Figures 1 to 3 (needs LaTeX) | `uv run python experiments/figures.py results/figures` |
@@ -126,6 +127,7 @@ At ε = 0.3 and 3, name the files `*_eps0p3.csv` and `*_eps3.csv`. For `adult`, 
 |---|---|---|
 | Section 7.1, whole-number ranges | `uv run python experiments/integer_range.py results/integer_range/tree_eps1.csv 4 results/tree_release/*_eps1.csv` | ~3 min |
 | Table 8 | `uv run python experiments/analyst_example.py results/analyst_example/nltcs.csv 30 5` | ~5 min |
+| Section 7.5, synthetic counts of all targets | `uv run python experiments/synthetic_error.py results/synthetic_error/nltcs.csv 30 10` | ~5 min |
 | Table 9 | `uv run python experiments/suited_pairs.py results/suited_pairs/suited_pairs.csv 5 10` | ~1 h |
 | Section 7.5, whole-number ranges | `uv run python experiments/integer_range.py results/integer_range/analyst_example.csv 4 results/analyst_example/nltcs.csv` | < 1 min |
 | Section 8.3, repeated splits | `uv run python experiments/repeated_splits.py results/repeated_splits/nltcs_tree_eps1.csv nltcs tree 50 20 6`; the same with `titanic_mst_eps1.csv titanic mst 60 20 6` | 7 and 11 min |

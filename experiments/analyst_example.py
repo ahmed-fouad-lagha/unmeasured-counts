@@ -44,7 +44,7 @@ from unmeasured_counts.certificates import (
 )
 from unmeasured_counts.interval import combined, split_direction
 from unmeasured_counts.junction_tree import CountLP, prune_scopes
-from unmeasured_counts.releases import MSTRelease, random_tree, run_mst, run_tree
+from unmeasured_counts.releases import MSTRelease, TreeRelease, random_tree, run_mst, run_tree
 
 ALPHA, EPSILON, DELTA, TAU, TREES = 0.05, 1.0, 1e-9, 3.0, 10
 QUESTION = ("bathing", "cooking", "taking medicine")
@@ -106,11 +106,15 @@ def noiseless_model_count(records: np.ndarray, edges, scopes: list[int], scope: 
     return float(n * probability[np.all([column[v] == 1 for v in scope], axis=0)].sum())
 
 
-def one_release(task: tuple[str, int]) -> dict:
-    design, run = task
-    warnings.filterwarnings("ignore")
-    data, names = datasets.load("nltcs"), attributes()
-    scope = question_scope(names)
+def binomial_interval(count: int, n: int) -> tuple[float, float]:
+    """The 95% interval of an analyst who treats n synthetic records as real."""
+    half = norm.isf(ALPHA / 2) * np.sqrt(count * (1 - count / n))
+    return count - half, count + half
+
+
+def make_release(design: str, run: int, data: datasets.Dataset) -> tuple[TreeRelease, int, np.random.Generator]:
+    """The release of a design, its seed, which also draws the synthetic records, and the generator
+    after the release."""
     seed = zlib.crc32(f"analyst-example-{design}-{run}".encode())
     rng = np.random.default_rng(seed)
     if design == "mst":
@@ -118,7 +122,16 @@ def one_release(task: tuple[str, int]) -> dict:
         if release.compression.cardinalities != data.cardinalities:
             raise ValueError("MST merged a value; the binary NLTCS answers should all be kept")
     else:
-        release = run_tree(data.records, data.cardinalities, design_edges(design, names), EPSILON, DELTA, rng)
+        release = run_tree(data.records, data.cardinalities, design_edges(design, attributes()), EPSILON, DELTA, rng)
+    return release, seed, rng
+
+
+def one_release(task: tuple[str, int]) -> dict:
+    design, run = task
+    warnings.filterwarnings("ignore")
+    data = datasets.load("nltcs")
+    scope = question_scope(attributes())
+    release, seed, rng = make_release(design, run, data)
     edges = release.edges
 
     table = np.zeros((2,) * len(scope))
@@ -138,10 +151,10 @@ def one_release(task: tuple[str, int]) -> dict:
 
     synthetic = synthetic_records(release, seed)
     count, n = int(np.all(synthetic[:, list(scope)] == 1, axis=1).sum()), len(synthetic)
-    half = norm.isf(ALPHA / 2) * np.sqrt(count * (1 - count / n))
+    synthetic_low, synthetic_high = binomial_interval(count, n)
     pairs = sum(any(set(pair) <= set(e) for e in edges) for pair in combinations(scope, 2))
     return {"design": design, "run": run, "truth": data.count(scope, (1,) * len(scope)),
-            "synthetic": count, "synthetic:low": count - half, "synthetic:high": count + half,
+            "synthetic": count, "synthetic:low": synthetic_low, "synthetic:high": synthetic_high,
             "FISSION-3:low": low, "FISSION-3:high": high, **shrink,
             "COMBINED:low": combined_low, "COMBINED:high": combined_high, "id_low": id_low, "id_up": id_up,
             "noiseless": noiseless_model_count(data.records, edges, kept, scope), "question_pairs": pairs,
