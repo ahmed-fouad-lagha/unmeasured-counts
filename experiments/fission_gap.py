@@ -3,11 +3,11 @@
 The upper end of a direction w certified on data with noise sd s is w'y + z s ||w||; its
 expected excess over U(b) is the gap w'b - U(b) plus the noise term z s ||w||. The oracle
 direction is optimal at the true marginals b (gap 0); a fission direction is optimal at
-the reference, and its gap at b is positive when the reference falls in another cell
+the reference, and its gap at b is positive when the reference falls in another region
 (Theorem 3). For each unmeasured target of each release this records both terms for the
 upper ends of the oracle and FISSION-3, the norm ratio, and how many released cells
 around the target are zero or below 2 sigma in the data (cells near the boundary of the
-cone, where the reference can fall into another cell). ``modulus`` is the lower bound of
+cone, where the reference can fall into another region). ``modulus`` is the lower bound of
 Theorem 2 on the median excess of any upper end valid at level alpha/2, at the release's noise
 level; it equals the oracle's noise term when the noise is small enough.
 
@@ -15,7 +15,7 @@ Releases are those of experiments/coverage.py (same seeds), so the directions ar
 ones behind Table 4.
 
 With DRAWS, instead evaluate Theorem 3 at the true marginals of each case, relative to the
-oracle's noise term: ``bound`` is its right-hand side, computed exactly from the cells of U
+oracle's noise term: ``bound`` is its right-hand side, computed exactly from the regions of U
 when one clique covers the target and at most ENUMERATED_CELLS cells (NLTCS targets two edges
 apart; otherwise empty), and over DRAWS new references ``wrong`` counts the directions that
 differ from the oracle's and ``mean_excess`` averages the expected excess.
@@ -55,7 +55,7 @@ def theorem3_bound(model: CountLP, b: np.ndarray, up: float, sigma: float) -> fl
 
     On the slice of tables with total 1, U is the concave envelope of the points
     (A x, c(x)), x a cell of the domain, so the upper facets of their convex hull are the
-    vertices v of the dual polyhedron. The cell of b is the cone over the A x at which its
+    vertices v of the dual polyhedron. The region of b is the cone over the A x at which its
     vertex is tight, and its facets give the distances delta_j. G and K are bounded with
     ||w|| <= max ||v||, which holds for every direction fission can select."""
     a, c = model.A.toarray().T, model.c
@@ -83,7 +83,7 @@ def theorem3_bound(model: CountLP, b: np.ndarray, up: float, sigma: float) -> fl
     normals = np.array([linear(-h[:-1], -h[-1]) for h in facets(points[tight])])
     delta = normals @ b / np.linalg.norm(normals, axis=1)
     if (delta <= 0).any():
-        raise RuntimeError("b is not in the interior of its cell")
+        raise RuntimeError("b is not in the interior of its region")
     z, sd_f, sd_g = norm.isf(ALPHA / 2), sigma * np.sqrt(1 + TAU ** 2), sigma * np.sqrt(1 + TAU ** -2)
     kappa, largest = np.linalg.norm(best), np.linalg.norm(vertices, axis=1).max()
     penalty = largest * np.linalg.norm(b) - up + z * sd_g * (largest - kappa)
