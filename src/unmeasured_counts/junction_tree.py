@@ -22,6 +22,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
+from math import prod
 
 import highspy
 import numpy as np
@@ -166,6 +167,13 @@ def prune_scopes(scopes: Sequence[Scope], target_scope: Sequence[int]) -> list[i
                 sets, changed = others, True
                 break
     return list(sets)
+
+
+def junction_tree_cells(scopes: Sequence[Scope], target_scope: Scope, cardinalities: Sequence[int]) -> int:
+    """The number of cells N of the CountLP for these scopes, without building it."""
+    cliques = _min_fill_cliques(sorted({v for s in (*scopes, target_scope) for v in s}),
+                                [*scopes, target_scope], cardinalities)
+    return sum(prod(int(cardinalities[v]) for v in clique) for clique in cliques)
 
 
 @dataclass

@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
+from itertools import combinations
 
 import numpy as np
 import pytest
 
-from unmeasured_counts import releases
+from unmeasured_counts import interval, releases
 from unmeasured_counts.certificates import certify, fission, frechet_interval
 from unmeasured_counts.interval import TAU, count_interval, split_direction
 from unmeasured_counts.junction_tree import CountLP
@@ -135,11 +136,35 @@ def test_the_interval_is_the_intersection_and_covers():
     assert covered / reps >= 0.95 - 4 * np.sqrt(0.05 * 0.95 / reps)
 
 
-def test_frechet_interval_leaves_out_a_pair_that_closes_a_cycle():
+def _exact(records: np.ndarray, edges) -> np.ndarray:
+    return np.concatenate([np.bincount(np.ravel_multi_index(tuple(records[:, list(e)].T), [CARDS[v] for v in e]),
+                                       minlength=int(np.prod([CARDS[v] for v in e]))) for e in edges]).astype(float)
+
+
+def test_frechet_interval_uses_every_pair_of_a_cycle_and_a_table_of_the_target():
     records, scope, cell = _records(), (0, 1, 2), (1, 0, 1)
-    tree, cycle = ((0, 1), (1, 2)), ((0, 1), (1, 2), (0, 2))
-    ends = [frechet_interval(edges, CARDS, scope, cell, np.concatenate(
-        [np.bincount(np.ravel_multi_index(tuple(records[:, list(e)].T), [CARDS[v] for v in e]),
-                     minlength=int(np.prod([CARDS[v] for v in e]))) for e in edges]).astype(float), 1e-9)
-        for edges in (tree, cycle)]
-    assert ends[0] == pytest.approx(ends[1], abs=1e-4)
+    pairs, sigma, rng = ((0, 1), (1, 2), (0, 2)), 20.0, np.random.default_rng(9)
+    trees = [frechet_interval(edges, CARDS, scope, cell, _exact(records, edges), 1e-9)
+             for edges in combinations(pairs, 2)]
+    exact = max(low for low, _ in trees), min(high for _, high in trees)
+    assert frechet_interval(pairs, CARDS, scope, cell, _exact(records, pairs), 1e-9) == pytest.approx(exact, abs=1e-4)
+    count = np.all(records == cell, axis=1).sum()
+    for edges, ends in ((pairs, exact), (((0, 1), scope), (count, count))):
+        y = _exact(records, edges)
+        noisy = np.array([frechet_interval(edges, CARDS, scope, cell, y + rng.normal(0, sigma, y.size), sigma)
+                          for _ in range(400)])
+        covered = np.mean((noisy[:, 0] <= ends[0] + 1e-4) & (noisy[:, 1] >= ends[1] - 1e-4))
+        assert covered >= 0.95 - 4 * np.sqrt(0.05 * 0.95 / 400)
+
+
+def test_a_release_with_a_large_junction_tree_uses_the_tables_inside_the_target(monkeypatch):
+    records = np.hstack([_records(), _records()[::-1]])
+    cards, scope, cell = CARDS + CARDS, (0, 1, 2), (1, 0, 1)
+    release = run_tree(records, cards, tuple(combinations(range(6), 2)), 1.0, 1e-9, np.random.default_rng(2))
+    monkeypatch.setattr(interval, "MAX_CELLS", 100)  # the six attributes have 576 cells together, three have 24
+    part = interval.tables_inside(release, scope)
+    assert part.edges == ((0, 1), (0, 2), (1, 2))
+    assert count_interval(release, scope, cell, 3) == count_interval(part, scope, cell, 3)
+    monkeypatch.setattr(interval, "MAX_CELLS", 10)
+    with pytest.raises(ValueError, match="more than 10"):
+        count_interval(release, scope, cell, 3)

@@ -1,12 +1,14 @@
 """Tables suited to the question, for the 25 three-way targets of every dataset.
 
-Each design is made for one target and measures all its tables with the same total budget, epsilon = 1:
+Every design measures all its tables with the same total budget, epsilon = 1. The first five are made
+for one target; the last serves all of them with one release:
 
 - pairs 0, 1, 2   a tree through two of the three pairs of the target. The attribute that the two
                   pairs share is also paired with every other attribute.
-- all pairs       tree 0 and the third pair of the target. The three pairs form a loop, so this
+- three pairs     tree 0 and the third pair of the target. The three pairs form a loop, so this
                   design is no tree.
 - own table       tree 0 and the three-way table of the target, which then is measured.
+- every pair      all pairs of attributes. The certificates use the three pairs of the target.
 
 Each row is one release: the identified interval of the target, its true count and COMBINED.
 
@@ -34,7 +36,7 @@ import pandas as pd
 from table import clustered_se, unmeasured_cases
 
 from unmeasured_counts import datasets
-from unmeasured_counts.interval import count_interval
+from unmeasured_counts.interval import count_interval, tables_inside
 from unmeasured_counts.junction_tree import CountLP, Scope
 from unmeasured_counts.releases import run_tree
 
@@ -48,7 +50,8 @@ def designs(scope: Scope, attributes: int) -> dict[str, tuple[Scope, ...]]:
     trees = [tuple((min(hub, v), max(hub, v)) for v in range(attributes) if v != hub) for hub in scope]
     third = next(pair for pair in combinations(sorted(scope), 2) if pair not in trees[0])
     return {**{f"pairs {i}": tree for i, tree in enumerate(trees)},
-            "all pairs": (*trees[0], third), "own table": (*trees[0], tuple(scope))}
+            "three pairs": (*trees[0], third), "own table": (*trees[0], tuple(scope)),
+            "every pair": tuple(combinations(range(attributes), 2))}
 
 
 def one_design(task: tuple[str, int, str, int]) -> list[dict]:
@@ -64,9 +67,12 @@ def one_design(task: tuple[str, int, str, int]) -> list[dict]:
     id_low, id_up = model.identified_interval_at(model.clique_counts(data.records))
     rows = []
     for run in range(releases):
-        seed, split_seed = (zlib.crc32(f"suited-pairs-{name}-{index}-{design}-{run}{part}".encode())
+        made_for = "all" if design == "every pair" else index  # targets that share the release
+        seed, split_seed = (zlib.crc32(f"suited-pairs-{name}-{made_for}-{design}-{run}{part}".encode())
                             for part in ("", "-split"))
         release = run_tree(data.records, data.cardinalities, scopes, EPSILON, DELTA, np.random.default_rng(seed))
+        if design == "every pair":
+            release = tables_inside(release, scope)
         low, high = count_interval(release, scope, cell, split_seed, ALPHA)
         rows.append({"dataset": name, "target": index, "design": design, "run": run,
                      "truth": data.count(scope, cell), "id_low": id_low, "id_up": id_up,
@@ -88,8 +94,7 @@ def summary(path: Path) -> pd.DataFrame:
             cases[design] = saved[saved["target"].isin(own["target"])]
         cases["any two pairs"] = two
         cases["best two pairs"] = two[[key in best for key in zip(two["target"], two["design"])]]
-        cases["all pairs"] = own[own["design"] == "all pairs"]
-        cases["own table"] = own[own["design"] == "own table"]
+        cases |= {design: own[own["design"] == design] for design in ("three pairs", "own table", "every pair")}
         for design, d in cases.items():
             low, high = d["COMBINED:low"], d["COMBINED:high"]
             covered = (low <= d["id_low"] + 1e-6) & (d["id_up"] - 1e-6 <= high)
@@ -118,7 +123,7 @@ def main() -> None:
         for index, (scope, _) in enumerate(datasets.targets(data)):
             if len(scope) == 3:
                 size = int(np.prod([data.cardinalities[v] for v in scope]))
-                tasks += [(size, design == "all pairs", (name, index, design, releases))
+                tasks += [(size, design in ("three pairs", "every pair"), (name, index, design, releases))
                           for design in designs(scope, len(data.cardinalities))]
     tasks.sort(key=lambda task: task[:2], reverse=True)  # the slowest first
     rows = []

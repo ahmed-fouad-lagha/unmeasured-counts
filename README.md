@@ -81,6 +81,8 @@ The results of every experiment are in `results/`. These commands compute the ta
 
 At ε = 1 there are 50 targets per dataset, half pairs and half triples. `table.py` reports, for each method, the coverage, the excess width divided by the oracle's reference excess in the same case (Section 6.4), and the width divided by the width of the identified interval. The last two are given as the median and the 90th percentile.
 
+`COMBINED` in `results/coverage/` and `results/tree_release/` uses the split for every target. The library answers a measured target directly instead, but no table reports those rows.
+
 The releases behind Tables 6 and 8 are in `results/same_marginals/` and `results/analyst_example/`.
 
 ### From scratch
@@ -122,7 +124,7 @@ At ε = 0.3 and 3, name the files `*_eps0p3.csv` and `*_eps3.csv`. For `adult`, 
 |---|---|---|
 | Section 7.1, whole-number ranges | `uv run python experiments/integer_range.py results/integer_range/tree_eps1.csv 4 results/tree_release/*_eps1.csv` | ~3 min |
 | Table 8 | `uv run python experiments/analyst_example.py results/analyst_example/nltcs.csv 30 5` | ~5 min |
-| Table 9 | `uv run python experiments/suited_pairs.py results/suited_pairs/suited_pairs.csv 5 10` | ~30 min |
+| Table 9 | `uv run python experiments/suited_pairs.py results/suited_pairs/suited_pairs.csv 5 10` | ~1 h |
 | Section 7.5, whole-number ranges | `uv run python experiments/integer_range.py results/integer_range/analyst_example.csv 4 results/analyst_example/nltcs.csv` | < 1 min |
 | Section 8.3, repeated splits | `uv run python experiments/repeated_splits.py results/repeated_splits/nltcs_tree_eps1.csv nltcs tree 50 20 6`; the same with `titanic_mst_eps1.csv titanic mst 60 20 6` | 7 and 11 min |
 | Appendix B, gap and noise | `uv run python experiments/fission_gap.py results/fission_gap/titanic_eps1.csv titanic 1.0 30 10`; NLTCS 20 releases, Adult 6, Fire 3, MSNBC 3 | 2–50 min each |

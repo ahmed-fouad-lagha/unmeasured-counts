@@ -4,10 +4,13 @@ FRECHET and an optimized certificate, each at half the level (manuscript, Sectio
 The optimized certificate is SHRINK-3 when the release has a one-way log, as under MST, and
 FISSION-3 otherwise. Both choose their direction on one part of a random split of the noisy
 counts and certify it on the other. The split must be drawn once, without looking at the result.
+A target inside a released table is measured and needs no direction: the interval is then its
+estimate from the tables with the Gaussian margin, at the full level.
 """
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 import numpy as np
 
@@ -21,11 +24,11 @@ from unmeasured_counts.certificates import (
     shortest_optimal_direction,
     shrink_reference,
 )
-from unmeasured_counts.junction_tree import CountLP, Scope, prune_scopes
+from unmeasured_counts.junction_tree import CountLP, Scope, junction_tree_cells, prune_scopes
 from unmeasured_counts.releases import MSTRelease, TreeRelease
 
 TAU = 3.0
-MAX_CELLS = 100_000  # larger junction trees are skipped, a rule that uses only the released scopes
+MAX_CELLS = 100_000  # limit on the junction tree, a rule that uses only the released scopes
 
 Split = tuple[np.ndarray, np.ndarray, float, float]  # f, g and their noise sds, from ``fission``
 
@@ -44,16 +47,33 @@ def compressed_oneway(release: TreeRelease) -> list[np.ndarray]:
             for m, noisy, q in zip(comp.maps, release.oneway, comp.cardinalities)]
 
 
+def tables_inside(release: TreeRelease, scope: Scope) -> TreeRelease:
+    """The part of the release with only the tables whose attributes all lie in ``scope``."""
+    inside = [i for i, edge in enumerate(release.edges) if set(edge) <= set(scope)]
+    return replace(release, edges=tuple(release.edges[i] for i in inside),
+                   twoway=tuple(release.twoway[i] for i in inside))
+
+
+def frechet_from_tables(release: TreeRelease, scope: Scope, cell: Sequence[int],
+                        alpha: float) -> tuple[float, float]:
+    """FRECHET from the released tables, without the one-way log of MST."""
+    return frechet_interval(release.edges, release.compression.cardinalities, scope,
+                            merged_cell(release, scope, cell), release.twoway_vector, release.twoway_stddev, alpha)
+
+
 def frechet(release: TreeRelease, scope: Scope, cell: Sequence[int], alpha: float) -> tuple[float, float]:
     """FRECHET from every log of the release; ``cell`` is in the original values."""
-    twoway = (release.edges, release.compression.cardinalities, scope, merged_cell(release, scope, cell),
-              release.twoway_vector, release.twoway_stddev)
     if not isinstance(release, MSTRelease):
-        return frechet_interval(*twoway, alpha)
+        return frechet_from_tables(release, scope, cell, alpha)
     cards = release.cardinalities
     oneway = ([(v,) for v in range(len(cards))], cards, scope, cell,
               np.concatenate(release.oneway), release.oneway_stddev)
-    return intersect(frechet_interval(*oneway, alpha / 2), frechet_interval(*twoway, alpha / 2))
+    return intersect(frechet_interval(*oneway, alpha / 2), frechet_from_tables(release, scope, cell, alpha / 2))
+
+
+def measured(release: TreeRelease, scope: Scope) -> bool:
+    """True if one released table contains every attribute of the target."""
+    return any(set(scope) <= set(edge) for edge in release.edges)
 
 
 def split_direction(release: TreeRelease, model: CountLP, split: Split) -> Directions:
@@ -67,8 +87,10 @@ def split_direction(release: TreeRelease, model: CountLP, split: Split) -> Direc
 
 def combined(release: TreeRelease, scope: Scope, cell: Sequence[int], direction: Directions, split: Split,
              alpha: float) -> tuple[float, float]:
-    """COMBINED for a direction from ``split_direction`` of the same split. The ends cross when one
-    of the two intervals has failed."""
+    """COMBINED for a direction from ``split_direction`` of the same split, which a measured target
+    does not use. The ends cross when one of the two intervals has failed."""
+    if measured(release, scope):
+        return frechet_from_tables(release, scope, cell, alpha)
     _, g, _, sd_g = split
     return intersect(certify(direction, g, sd_g, alpha / 2), frechet(release, scope, cell, alpha / 2))
 
@@ -81,7 +103,8 @@ def count_interval(release: TreeRelease, scope: Scope, cell: Sequence[int], spli
     1 - alpha. If the release merged a value of the cell with others, the count is at most that of
     the merged cell and at most each of its own one-way counts: the upper end bounds these, and the lower
     end is 0. Under MST the probability is over all the noise, including that of the one-way log, which
-    decides what is merged. ``split_seed`` generates the random split: fix it before the release is seen, or
+    decides what is merged. If the junction tree of the released tables is too large, the interval uses only
+    the tables inside ``scope``. ``split_seed`` generates the random split: fix it before the release is seen, or
     use the one that the agency published. When the two parts of COMBINED do not overlap,
     the result is the shortest interval that contains both."""
     comp, edges = release.compression, release.edges
@@ -89,17 +112,27 @@ def count_interval(release: TreeRelease, scope: Scope, cell: Sequence[int], spli
     if missing:
         raise ValueError(f"No released table contains the attributes {sorted(missing)}.")
     cards = comp.cardinalities
+    merged = any(comp.merged(v, value) for v, value in zip(scope, cell))
+    if measured(release, scope):
+        if merged:
+            return 0.0, max(0.0, frechet(release, scope, cell, alpha)[1])
+        low, high = frechet_from_tables(release, scope, cell, alpha)
+        return low, max(low, high)
+    size = junction_tree_cells([edges[i] for i in prune_scopes(edges, scope)], scope, cards)
+    if size > MAX_CELLS:
+        part = tables_inside(release, scope)
+        size_inside = junction_tree_cells(part.edges, scope, cards)
+        if size_inside > MAX_CELLS or set(scope) - {v for edge in part.edges for v in edge}:
+            raise ValueError(f"The junction tree has {size:,} cells, more than {MAX_CELLS:,}.")
+        return count_interval(part, scope, cell, split_seed, alpha)
     table = np.zeros(tuple(cards[v] for v in scope))
     table[merged_cell(release, scope, cell)] = 1.0
-    subtree = CountLP(cards, [edges[i] for i in prune_scopes(edges, scope)], scope, table)
-    if subtree.N > MAX_CELLS:
-        raise ValueError(f"The junction tree has {subtree.N:,} cells, more than {MAX_CELLS:,}.")
     model = CountLP(cards, edges, scope, table)
     split = fission(release.twoway_vector, release.twoway_stddev, TAU, np.random.default_rng(split_seed))
     direction = split_direction(release, model, split)
     _, g, _, sd_g = split
     parts = certify(direction, g, sd_g, alpha / 2), frechet(release, scope, cell, alpha / 2)
-    if any(comp.merged(v, value) for v, value in zip(scope, cell)):
+    if merged:
         parts = tuple((0.0, high) for _, high in parts)
     low, high = intersect(*parts)
     if low > high:

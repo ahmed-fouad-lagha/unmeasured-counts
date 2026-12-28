@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import combinations
 
 import cvxpy as cp
 import numpy as np
@@ -211,18 +212,20 @@ def frechet_interval(scopes: Sequence[Scope], cardinalities: Sequence[int], targ
     """FRECHET baseline: certificates of the bounds that the released counts inside the target
     imply, with no linear program.
 
-    The scopes together contain every target attribute. The parts of the target are the released pairs
-    inside it, without those that would close a cycle, and its attributes in no such pair. Leaving out
-    a pair can only widen the interval. If n_p counts the records that agree with the target cell on part p, d_v is the
-    number of parts with attribute v and n is the total, then
+    The scopes together contain every target attribute. If one scope contains them all, the target is
+    measured, and both ends bound its estimate. Otherwise the parts of the target are the released
+    pairs inside it and its attributes in no such pair. If the parts form no cycle, n_p counts the
+    records that agree with the target cell on part p, d_v is the number of parts with attribute v
+    and n is the total, then
 
         max(0, sum_p n_p - sum_v (d_v - 1) n_v - (c - 1) n) <= count <= min_p n_p,
 
     where c is the number of trees that the parts form. Without a released pair inside the target
-    these are the Frechet bounds of its one-way counts. y holds the noisy tables of the scopes. Each
+    these are the Frechet bounds of its one-way counts. Parts with a cycle give one such lower
+    bound for every largest set of parts without one, and the interval takes the best. y holds the noisy tables of the scopes. Each
     linear function is estimated by its minimum-variance unbiased combination of the tables. The
-    lower end is one Gaussian bound at alpha / 2; the upper end is the smallest of the bounds on the
-    n_p, each at alpha / (2 #parts). The interval covers the identified interval of the release.
+    lower end is the largest of the lower bounds, each at alpha / (2 #bounds); the upper end is the
+    smallest of the bounds on the n_p, each at alpha / (2 #parts). The interval covers the identified interval of the release.
     The scopes must not depend on the noise in y."""
     starts = np.cumsum([0] + [int(np.prod([cardinalities[v] for v in s])) for s in scopes])
     value = dict(zip(target_scope, target_cell))
@@ -238,20 +241,45 @@ def frechet_interval(scopes: Sequence[Scope], cardinalities: Sequence[int], targ
                       + [rows(i, None) - rows(0, None) for i in range(1, len(scopes))]
                       + [np.zeros((1, starts[-1]))])  # differences whose true value is zero
     count = {v: rows(home[v], v)[value[v]] for v in target_scope}
-    pairs, tree = [], {v: v for v in target_scope}  # tree: the component of each attribute
-    for i, s in enumerate(scopes):
-        if len(s) == 2 and set(s) <= set(target_scope) and tree[s[0]] != tree[s[1]]:
-            pairs.append(i)
-            tree = {v: tree[s[0]] if component == tree[s[1]] else component for v, component in tree.items()}
-    degree = {v: sum(v in scopes[i] for i in pairs) for v in target_scope}
-    # the cells of table i that agree with the target on both attributes
-    parts = np.stack([rows(i, scopes[i][0])[value[scopes[i][0]]] * rows(i, scopes[i][1])[value[scopes[i][1]]]
-                      for i in pairs] + [count[v] for v in target_scope if not degree[v]])
-    trees = len(target_scope) - len(pairs)
-    lower = (parts.sum(axis=0) - sum((d - 1) * count[v] for v, d in degree.items() if d > 1)
-             - (trees - 1) * rows(0, None)[0])
+    total = rows(0, None)[0]
+
+    def agreeing(i: int, attributes: Sequence[int]) -> np.ndarray:
+        """The cells of table i that agree with the target on the given attributes."""
+        return np.prod([rows(i, v)[value[v]] for v in attributes], axis=0)
+
+    whole = next((i for i, s in enumerate(scopes) if set(target_scope) <= set(s)), None)
+    if whole is not None:
+        parts = lower = agreeing(whole, target_scope)[None]
+    else:
+        pairs = [i for i, s in enumerate(scopes) if len(s) == 2 and set(s) <= set(target_scope)]
+        inside = {i: agreeing(i, scopes[i]) for i in pairs}
+        parts = np.stack([*inside.values(), *(count[v] for v in target_scope if not any(v in scopes[i] for i in pairs))])
+        forests = _largest_forests({i: scopes[i] for i in pairs})
+        # every pair of a forest joins two components: + n_p - n_u - n_v, and + n for their overlap
+        lower = np.stack([sum(count[v] for v in target_scope) - (len(target_scope) - 1) * total
+                          + sum(inside[i] - count[scopes[i][0]] - count[scopes[i][1]] + total for i in forest)
+                          for forest in forests])
     functions = np.vstack([parts, lower])
     weights = functions - np.linalg.lstsq(agree @ agree.T, agree @ functions.T, rcond=1e-10)[0].T @ agree
     centre, spread = weights @ y, sigma * np.linalg.norm(weights, axis=1)
-    high = float((centre[:-1] + norm.isf(alpha / (2 * len(parts))) * spread[:-1]).min())
-    return max(0.0, float(centre[-1] - norm.isf(alpha / 2) * spread[-1])), high
+    split = len(parts)
+    high = float((centre[:split] + norm.isf(alpha / (2 * split)) * spread[:split]).min())
+    low = float((centre[split:] - norm.isf(alpha / (2 * len(lower))) * spread[split:]).max())
+    return max(0.0, low), high
+
+
+def _largest_forests(edges: dict[int, Scope]) -> list[tuple[int, ...]]:
+    """The largest sets of edges without a cycle; one set, all edges, if there is no cycle."""
+    def acyclic(chosen: tuple[int, ...]) -> bool:
+        component = {v: v for i in chosen for v in edges[i]}
+        for i in chosen:
+            a, b = (component[v] for v in edges[i])
+            if a == b:
+                return False
+            component = {v: a if c == b else c for v, c in component.items()}
+        return True
+
+    for size in range(len(edges), -1, -1):
+        if forests := [chosen for chosen in combinations(edges, size) if acyclic(chosen)]:
+            return forests
+    return [()]
