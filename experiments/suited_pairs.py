@@ -15,7 +15,8 @@ Each row is one release: the identified interval of the target, its true count a
 ``summary`` compares the designs with the random trees and MST in the saved releases of
 coverage.py. For every target it takes the share of releases in which an interval is narrower than
 the true count, and the median ratio of its width to the true count, and reports the mean share and
-the median ratio over the targets. "best two pairs" takes for every target the pairs with the
+the median ratio over the targets. The relative width is the width divided by the width of the
+identified interval, median over the cases in which the latter is positive. "best two pairs" takes for every target the pairs with the
 narrowest identified interval. They are found with the true data, so they show what is possible;
 "any two pairs" averages over the three choices, which needs no data.
 
@@ -98,10 +99,13 @@ def summary(path: Path) -> pd.DataFrame:
         for design, d in cases.items():
             low, high = d["COMBINED:low"], d["COMBINED:high"]
             covered = (low <= d["id_low"] + 1e-6) & (d["id_up"] - 1e-6 <= high)
-            by_target = pd.DataFrame({"target": d["target"], "identified": (d["id_up"] - d["id_low"]) / d["truth"],
+            identified = d["id_up"] - d["id_low"]
+            open_cases = identified > 1e-6
+            by_target = pd.DataFrame({"target": d["target"], "identified": identified / d["truth"],
                                       "certified": (high - low) / d["truth"]}).groupby("target")
             rows.append({"dataset": name, "design": design, "targets": by_target.ngroups, "cases": len(d),
                          "coverage": covered.mean(), "se": clustered_se(covered, d["target"]),
+                         "relative width": ((high - low) / identified)[open_cases].median(),
                          **{f"{kind} below count": by_target[kind].apply(lambda r: (r < 1).mean()).mean()
                             for kind in ("identified", "certified")},
                          **{f"{kind} width / count": by_target[kind].median().median()
