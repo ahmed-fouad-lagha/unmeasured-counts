@@ -72,7 +72,7 @@ The results of every experiment are in `results/`. These commands compute the ta
 |---|---|
 | Table 2, Section 5.6 | `uv run python experiments/worked_example.py` |
 | Table 3 | `uv run python experiments/table.py results/tree_release/*_eps1.csv` |
-| Tables 4 and 5, run times | `uv run python experiments/table.py results/coverage/*_eps1.csv` |
+| Tables 4 and 5, run times (Appendix D) | `uv run python experiments/table.py results/coverage/*_eps1.csv` |
 | Table 7 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/nltcs_eps1.csv --two-way` |
 | Table 9 | `uv run python experiments/suited_pairs.py summary results/suited_pairs/suited_pairs.csv` |
 | Tables B1 and C1 to C3 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/*_eps1.csv` |
@@ -154,7 +154,7 @@ uv run python experiments/same_marginals.py certify $D 20
 .venv-napsu/bin/python experiments/napsu_mq.py $D/napsu_model.csv nltcs 1.0 0 20 --workload $D --records $D/records_model.csv
 ```
 
-**Latent class model (Section 2.1).** The trial samples the model of Nixon et al. (2022) with our own sampler, in the environment of NAPSU-MQ:
+**Latent class model (Section 2.1).** The trial samples the model of Nixon et al. (2022) with our own sampler (NUTS, 8 chains of 1,500 warm-up steps and 1,000 samples each), in the environment of NAPSU-MQ:
 
 ```bash
 D=results/latent_class
@@ -165,4 +165,4 @@ PYTHONPATH=src uv run python experiments/latent_class.py tables $D/tables.json 4
 uv run python experiments/latent_class.py summary $D/nltcs_*_classes.csv
 ```
 
-The chains disagree on the counts that no table measures (median split R-hat 2.83), so the results say nothing about the intervals of the model itself.
+The chains disagree on the counts that no table measures (median split R-hat 2.83 over 54 cases, against 1.10 for the measured target), so the results say nothing about the intervals of the model itself.
