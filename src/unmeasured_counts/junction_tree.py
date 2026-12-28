@@ -144,31 +144,28 @@ def margin_rows(scope: Scope, cards: Sequence[int], attribute: int | None) -> np
 def prune_scopes(scopes: Sequence[Scope], target_scope: Sequence[int]) -> list[int]:
     """Indices of the released scopes kept after repeatedly removing dangling leaves.
 
-    A variable outside the target that appears in exactly one maximal released scope S
-    is a leaf: S and every released scope inside S containing it are dropped. Dropping
+    A maximal released scope S is a leaf when some of its variables lie outside the target and in no
+    other maximal scope, and another released scope contains all its remaining variables. Then S
+    and every released scope inside S with one of those variables are dropped. Dropping
     constraints can only enlarge the identified set, so certificates for the pruned
-    release (zero weight on dropped cells) stay valid. For tree releases, any histogram
-    fitting the kept marginals extends by the conditional of the leaf given the rest of
-    S, so the identified interval does not change either. The dropped marginals still carry
-    information about the kept ones, so directions are shorter when chosen on all scopes.
+    release (zero weight on dropped cells) stay valid. Any histogram fitting the kept marginals
+    extends by the conditional of the dropped variables given the rest of S, so the identified
+    interval does not change either. The dropped marginals still carry information about the
+    kept ones, so directions are shorter when chosen on all scopes.
     """
     target = set(target_scope)
-    kept = list(range(len(scopes)))
+    sets = {i: set(scope) for i, scope in enumerate(scopes)}
     changed = True
     while changed:
         changed = False
-        sets = {i: set(scopes[i]) for i in kept}
-        maximal = [i for i in kept if not any(sets[i] < sets[j] for j in kept if j != i)]
+        maximal = [i for i in sets if not any(sets[i] < other for other in sets.values())]
         for i in maximal:
-            for v in sorted(sets[i] - target):
-                if [j for j in maximal if v in sets[j]] == [i]:
-                    drop = {j for j in kept if v in sets[j] and sets[j] <= sets[i]}
-                    kept = [j for j in kept if j not in drop]
-                    changed = True
-                    break
-            if changed:
+            own = sets[i] - target - set().union(*(sets[j] for j in maximal if j != i))
+            others = {j: s for j, s in sets.items() if not s & own}
+            if own and any(sets[i] - own <= s for s in others.values()):
+                sets, changed = others, True
                 break
-    return kept
+    return list(sets)
 
 
 @dataclass

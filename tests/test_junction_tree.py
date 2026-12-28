@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from unmeasured_counts import junction_tree
-from unmeasured_counts.junction_tree import CountLP
+from unmeasured_counts.junction_tree import CountLP, prune_scopes
 
 CARDS = (2, 3, 2, 3, 2)
 TREES = {
@@ -157,3 +157,25 @@ def test_an_lp_that_reaches_the_time_limit_is_solved_without_crossover(monkeypat
     monkeypatch.setattr(junction_tree, "LP_TIME_LIMIT", 0.0)
     with pytest.raises(RuntimeError, match="Identification LP failed"):
         model.identified_interval(b)
+
+
+@pytest.mark.parametrize("scopes, target, kept", [
+    (TREES["chain"], (0, 2), [0, 1]),
+    (TREES["chain"], (2,), [2]),  # one attribute: a table that contains it stays
+    (TREES["star"], (0,), [3]),
+    ([(0, 1), (1, 2), (0, 3, 4)], (0, 3), [2]),  # the target lies inside a released triple
+    ([(0, 1, 2), (2, 3)], (0, 1, 3), [0, 1]),
+    ([(0, 1, 3), (1, 2)], (0, 1, 2), [0, 1]),  # only the leaf (0, 1, 3) relates 0 and 1
+    ([(0, 1), (2, 3)], (0, 2), [0, 1]),  # two components
+    ([(0, 1), (2, 3)], (0, 1), [0]),
+])
+def test_pruning_keeps_every_table_that_bears_on_the_target(scopes, target, kept):
+    assert prune_scopes(scopes, target) == kept
+    counts = _table(3, "smooth")
+    table = np.zeros(tuple(CARDS[v] for v in target))
+    table[(1,) * len(target)] = 1.0
+    ends = []
+    for released in (scopes, [scopes[i] for i in kept]):
+        model = CountLP(CARDS, released, target, table)
+        ends.append(model.identified_interval(np.concatenate([_margin(counts, s).ravel() for s in released])))
+    assert ends[0] == pytest.approx(ends[1], abs=1e-6)

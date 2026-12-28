@@ -71,6 +71,23 @@ def test_wrong_questions_and_a_second_split_are_refused():
         published.interval({"sex": "male"}, split_seed=6)
 
 
+@pytest.mark.parametrize("edges, question", [
+    (((0, 1), (1, 2)), {"region": "north"}),  # one attribute
+    (((0, 1), (1, 2)), {"sex": "male"}),
+    (((0, 1, 2),), {"sex": "male", "age": 1}),  # part of a released three-way table
+])
+def test_questions_that_a_released_table_answers(edges, question):
+    records, names = _records(), list(LABELS)
+    count = np.all([records[:, names.index(n)] == LABELS[n].index(v) for n, v in question.items()], axis=0).sum()
+    rng, reps, covered = np.random.default_rng(6), 200, 0
+    for seed in range(reps):
+        published = PublishedRelease(run_tree(records, CARDS, edges, 1.0, 1e-9, rng), LABELS, split_seed=seed)
+        low, high = published.interval(question)
+        covered += low <= count <= high
+        assert high - low < 60 * published.release.twoway_stddev  # noise only: the tables fix the count
+    assert covered / reps >= 0.95 - 4 * np.sqrt(0.05 * 0.95 / reps)
+
+
 def test_the_interval_is_the_intersection_and_covers():
     records, edges, scope, cell = _records(), ((0, 1), (1, 2)), (0, 1, 2), (1, 0, 1)
     table = np.zeros(CARDS)
