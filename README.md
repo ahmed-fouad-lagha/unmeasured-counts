@@ -2,7 +2,7 @@
 
 > Code and results for the paper *What Private Synthetic Data Cannot Tell You: Certified Bounds for Unmeasured Counts* by Ahmed Fouad Lagha and Imre Lendák.
 
-A differentially private mechanism such as MST releases noisy marginal counts. Released marginals usually do not determine a count that was not released (an *unmeasured* count): they fix only an interval of possible values, the identified interval. This code certifies that interval from the noisy release alone, in finite samples and without a model of the data, and compares the certificates with the oracle direction, a simple baseline built from one-way counts, other valid certificates and model-based intervals. When the released tables are chosen without the data, the identified interval is the range that no valid interval can avoid.
+A differentially private mechanism such as MST releases noisy marginal counts. Released marginals usually do not determine a count that was not released (an *unmeasured* count): they fix only an interval of possible values, the identified interval. This code certifies that interval from the noisy release alone, in finite samples and without a model of the data, and compares the certificates with the oracle direction, a simple baseline that solves no linear program, other valid certificates and model-based intervals. When the released tables are chosen without the data, the identified interval is the range that no valid interval can avoid.
 
 ## Method
 
@@ -16,7 +16,9 @@ The direction is the minimum-norm optimal dual at a reference:
 
 Every direction is chosen over all released tables. A target whose junction tree has more than 100,000 cells is skipped and recorded as such.
 
-`FRECHET` is the simple baseline: it bounds the target by its attributes' one-way counts and solves no linear program.
+`FRECHET` is the simple baseline: it bounds the target in closed form by the released counts inside it (its released pairs, and the one-way counts of its other attributes) and solves no linear program. MST also releases a one-way log and chooses its tables from it, so the two logs are not pooled: each gives an interval at `α/2`, and the baseline is their intersection.
+
+`COMBINED` is the intersection of `FRECHET` and an optimized certificate, each at `α/2`: shrink when MST chooses the tables, fission when they are chosen in advance. If the two intervals do not overlap, at least one of them has missed, and the case counts as a miss.
 
 ## Reproduce
 
@@ -27,7 +29,7 @@ Python 3.11 or later with [uv](https://docs.astral.sh/uv/):
 ```bash
 uv sync --extra dev
 data/download.sh      # the five benchmark datasets, with their checksums verified
-uv run pytest         # 44 tests
+uv run pytest         # 47 tests
 ```
 
 ### From the saved results
@@ -61,12 +63,14 @@ rm results/coverage/titanic_eps1.csv results/tree_release/titanic_eps1.csv
 uv run python experiments/coverage.py results/coverage/titanic_eps1.csv titanic 1.0 300 5
 # the other methods, on the same releases
 uv run python experiments/coverage.py results/coverage/titanic_eps1.csv titanic 1.0 300 5 \
-  --reuse-from results/coverage/titanic_eps1.csv --add NAIVE-REUSE ONE-WAY SIMULTANEOUS SHRINK-3
+  --reuse-from results/coverage/titanic_eps1.csv --add NAIVE-REUSE ONE-WAY SIMULTANEOUS SHRINK-3 COMBINED
 # tables chosen in advance
 uv run python experiments/coverage.py results/tree_release/titanic_eps1.csv titanic 1.0 300 5 --mechanism tree
+uv run python experiments/coverage.py results/tree_release/titanic_eps1.csv titanic 1.0 300 5 --mechanism tree \
+  --reuse-from results/tree_release/titanic_eps1.csv --add COMBINED
 ```
 
-Number of releases for each dataset, and the run times at ε = 1 on a cluster node with 30 workers. The MST time covers the first two commands:
+Number of releases for each dataset, and the run times at ε = 1 on a cluster node with 30 workers. The MST time covers the first two commands. The times do not include `COMBINED`, which was added to the saved releases afterwards, together with the current `FRECHET`, in 1 to 54 minutes per file with 20 workers (`--add FRECHET COMBINED`):
 
 | Dataset | MST, ε = 1 | MST, ε = 0.3 and 3 | In advance, ε = 1 | Time, MST | Time, in advance |
 |---|---|---|---|---|---|

@@ -155,6 +155,13 @@ def certify(directions: Directions, y: np.ndarray, sigma: np.ndarray | float,
     return max(lower, 0.0), upper
 
 
+def intersect(*intervals: tuple[float, float]) -> tuple[float, float]:
+    """The common part of several intervals for one count. If their error levels add up to alpha, it
+    covers what they all target with probability at least 1 - alpha, however they depend on each
+    other. When they do not overlap, at least one of them misses and the result has low > high."""
+    return max(low for low, _ in intervals), min(high for _, high in intervals)
+
+
 def fission(y: np.ndarray, sigma: float, tau: float, rng: np.random.Generator):
     """Split y + noise N(0, sigma^2) into independent f = y + tau W and g = y - W / tau
     (Leiner et al., 2023). Returns f, g and their noise sds."""
@@ -201,17 +208,24 @@ def box_interval(model: CountLP, y: np.ndarray, sigma: float, alpha: float = 0.0
 def frechet_interval(scopes: Sequence[Scope], cardinalities: Sequence[int], target_scope: Scope,
                      target_cell: Sequence[int], y: np.ndarray, sigma: float,
                      alpha: float = 0.05) -> tuple[float, float]:
-    """FRECHET baseline: certificates of the bounds that the one-way counts n_v of the target
-    cell and the total n imply, with no linear program,
+    """FRECHET baseline: certificates of the bounds that the released counts inside the target
+    imply, with no linear program.
 
-        max(0, sum_v n_v - (k - 1) n) <= count <= min_v n_v.
+    The scopes are single attributes or the pairs of a forest, and together contain every target
+    attribute. The parts of the target are the released pairs inside it and its attributes in no
+    such pair. If n_p counts the records that agree with the target cell on part p, d_v is the
+    number of parts with attribute v and n is the total, then
 
-    y holds the noisy tables of ``scopes``, which together contain every target attribute. Each of
-    the k + 1 linear functions is estimated by its minimum-variance unbiased combination of the
-    tables. The lower end is one Gaussian bound at alpha / 2; the upper end is the smallest of k
-    bounds at alpha / (2 k). The interval covers the identified interval of any release that
-    fixes these one-way counts. The scopes must not depend on the noise in y."""
+        max(0, sum_p n_p - sum_v (d_v - 1) n_v - (c - 1) n) <= count <= min_p n_p,
+
+    where c is the number of trees that the parts form. Without a released pair inside the target
+    these are the Frechet bounds of its one-way counts. y holds the noisy tables of the scopes. Each
+    linear function is estimated by its minimum-variance unbiased combination of the tables. The
+    lower end is one Gaussian bound at alpha / 2; the upper end is the smallest of the bounds on the
+    n_p, each at alpha / (2 #parts). The interval covers the identified interval of the release.
+    The scopes must not depend on the noise in y."""
     starts = np.cumsum([0] + [int(np.prod([cardinalities[v] for v in s])) for s in scopes])
+    value = dict(zip(target_scope, target_cell))
 
     def rows(i: int, attribute: int | None) -> np.ndarray:
         """Per value of the attribute (or for the total), the indicator of its cells in table i."""
@@ -223,9 +237,17 @@ def frechet_interval(scopes: Sequence[Scope], cardinalities: Sequence[int], targ
     agree = np.vstack([rows(i, v) - rows(home[v], v) for i, s in enumerate(scopes) for v in s if home[v] != i]
                       + [rows(i, None) - rows(0, None) for i in range(1, len(scopes))]
                       + [np.zeros((1, starts[-1]))])  # differences whose true value is zero
-    counts = np.stack([rows(home[v], v)[value] for v, value in zip(target_scope, target_cell)])
-    functions = np.vstack([counts, counts.sum(axis=0) - (len(counts) - 1) * rows(0, None)[0]])
+    count = {v: rows(home[v], v)[value[v]] for v in target_scope}
+    pairs = [i for i, s in enumerate(scopes) if len(s) == 2 and set(s) <= set(target_scope)]
+    degree = {v: sum(v in scopes[i] for i in pairs) for v in target_scope}
+    # the cells of table i that agree with the target on both attributes
+    parts = np.stack([rows(i, scopes[i][0])[value[scopes[i][0]]] * rows(i, scopes[i][1])[value[scopes[i][1]]]
+                      for i in pairs] + [count[v] for v in target_scope if not degree[v]])
+    trees = len(target_scope) - len(pairs)
+    lower = (parts.sum(axis=0) - sum((d - 1) * count[v] for v, d in degree.items() if d > 1)
+             - (trees - 1) * rows(0, None)[0])
+    functions = np.vstack([parts, lower])
     weights = functions - np.linalg.lstsq(agree @ agree.T, agree @ functions.T, rcond=1e-10)[0].T @ agree
     centre, spread = weights @ y, sigma * np.linalg.norm(weights, axis=1)
-    high = float((centre[:-1] + norm.isf(alpha / (2 * len(counts))) * spread[:-1]).min())
+    high = float((centre[:-1] + norm.isf(alpha / (2 * len(parts))) * spread[:-1]).min())
     return max(0.0, float(centre[-1] - norm.isf(alpha / 2) * spread[-1])), high

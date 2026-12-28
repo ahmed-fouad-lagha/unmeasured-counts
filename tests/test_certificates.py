@@ -14,6 +14,7 @@ from unmeasured_counts.certificates import (
     fission,
     fold,
     frechet_interval,
+    intersect,
     project_to_cone,
     shortest_optimal_direction,
     shrink_reference,
@@ -199,21 +200,29 @@ def test_certificates_cover_the_identified_interval(method):
     assert covered / reps >= 0.95 - 4 * np.sqrt(0.05 * 0.95 / reps)
 
 
-@pytest.mark.parametrize("scopes", [TREE, [(v,) for v in range(len(CARDS))]])
-def test_frechet_interval_is_the_closed_form_and_covers(scopes):
+@pytest.mark.parametrize("scopes, scope, cell", [
+    ([(v,) for v in range(len(CARDS))], (0, 2), (1, 0)),  # one-way counts
+    (TREE, (0, 2), (1, 0)),  # no released pair inside the target
+    (TREE, (0, 2, 3), (1, 0, 1)),  # one, and an attribute on its own
+    (TREE, (0, 1, 2), (1, 1, 0)),  # two that share an attribute
+])
+def test_frechet_interval_is_the_sharp_bound_of_the_parts_and_covers(scopes, scope, cell):
     joint = np.random.default_rng(8).dirichlet(np.full(int(np.prod(CARDS)), 0.8)).reshape(CARDS)
-    joint[1, :, 0, :] *= 6  # so that the lower bound of the target cell is positive
+    joint[1, 1, 0, 1] += 2 * joint.sum()  # so that the lower bound of the target cell is positive
     joint *= 3000 / joint.sum()
-    scope, cell = (0, 2), (1, 0)
 
     def margin(kept):
         return joint.sum(axis=tuple(v for v in range(len(CARDS)) if v not in kept)).ravel()
 
     b = np.concatenate([margin(s) for s in scopes])
-    ones = [margin((v,))[value] for v, value in zip(scope, cell)]
-    low, up = sum(ones) - joint.sum(), min(ones)
+    table = np.zeros([CARDS[v] for v in scope])
+    table[cell] = 1.0
+    inside = [s for s in scopes if set(s) <= set(scope)]
+    parts = inside + [(v,) for v in scope if not any(v in s for s in inside)]
+    model = CountLP(CARDS, parts, scope, table)  # the released tables outside the target are left out
+    low, up = model.identified_interval(np.concatenate([margin(s) for s in parts]))
     assert low > 0
-    assert frechet_interval(scopes, CARDS, scope, cell, b, 1e-9) == pytest.approx((low, up), abs=1e-5)
+    assert frechet_interval(scopes, CARDS, scope, cell, b, 1e-9) == pytest.approx((low, up), abs=1e-4)
     rng, reps, sigma = np.random.default_rng(9), 2000, 30.0
     ends = np.array([frechet_interval(scopes, CARDS, scope, cell, b + sigma * rng.standard_normal(b.size), sigma)
                      for _ in range(reps)])
@@ -221,6 +230,21 @@ def test_frechet_interval_is_the_closed_form_and_covers(scopes):
     assert covered >= 0.95 - 4 * np.sqrt(0.05 * 0.95 / reps)
     slack = low - ends[:, 0]  # the lower end is one Gaussian bound, exact at alpha / 2
     assert np.mean(slack < 0) == pytest.approx(0.025, abs=4 * np.sqrt(0.025 * 0.975 / reps))
+
+
+def test_intersection_at_half_the_level_covers():
+    model, tables, b = _setup()
+    low_id, up_id = model.identified_interval(b)
+    scope, cell = TARGET_SCOPE, (1, 0, 2)  # as in _setup
+    rng, reps, sigma, covered = np.random.default_rng(12), 2000, 15.0, 0
+    direction = shortest_optimal_direction(model, tables)
+    for _ in range(reps):
+        y = b + sigma * rng.standard_normal(model.k)
+        parts = (certify(direction, y, sigma, 0.025), frechet_interval(TREE, CARDS, scope, cell, y, sigma, 0.025))
+        low, high = intersect(*parts)
+        assert (low, high) == (max(p[0] for p in parts), min(p[1] for p in parts))
+        covered += low <= low_id + 1e-6 and high >= up_id - 1e-6
+    assert covered / reps >= 0.95 - 4 * np.sqrt(0.05 * 0.95 / reps)
 
 
 def test_box_covers_and_certify_uses_alpha_over_two():

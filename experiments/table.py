@@ -23,7 +23,7 @@ import pandas as pd
 
 METHODS = ("ORACLE", "FISSION-3", "FISSION-2", "BOX", "FRECHET", "DATA-FREE")
 BOOTSTRAP = 1000
-ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3")  # present after coverage.py --reuse-from
+ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3", "COMBINED")  # present after coverage.py --reuse-from
 
 
 def clustered_se(covered: pd.Series, run: pd.Series) -> float:

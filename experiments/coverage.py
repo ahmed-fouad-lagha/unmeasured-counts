@@ -21,9 +21,12 @@ SIMULTANEOUS pay for every released cell and use the subtree only:
               one-way marginals before the projection (valid: neither sees the noise of g);
 - SIMULTANEOUS  strict bound with one chi-square radius for all directions, optimized on y;
 - BOX         Bonferroni box on every released cell, then the count LP;
-- FRECHET     certificates of the bounds implied by the target's one-way counts alone, without an
-              LP: from the released pairs of a tree, or from MST's one-way log (MST chooses its tree
-              from that log, so the two logs are not combined).
+- FRECHET     certificates of the bounds implied by the released counts inside the target, without an
+              LP: from the two-way log. MST also releases a one-way log and chooses its tree from
+              it, so the two logs are not pooled: each gives an interval at ALPHA / 2, and FRECHET
+              is their intersection;
+- COMBINED    intersection of FRECHET and an optimized certificate, each at ALPHA / 2: SHRINK-3 under
+              MST, FISSION-3 for a tree chosen without the data.
 
 Per target and run it records the identified interval, the true count, each method's interval,
 kappa (norms of the oracle directions), and the oracle's expected excess at each end, z sigma kappa,
@@ -38,8 +41,9 @@ interval is the range of Theorem 1. Under both mechanisms, targets whose junctio
 MAX_CELLS cells are skipped and recorded as such.
 --targets certifies only the first N targets of the dataset (a multiple of ten; all by default).
 With --reuse-from, replay releases at the same seeds and targets, compute only the methods of --add
-(NAIVE-REUSE by default; also ONE-WAY, SIMULTANEOUS and SHRINK-3), and append them to the original
-results after checking that the target records match.
+(NAIVE-REUSE by default; also ONE-WAY, SIMULTANEOUS, SHRINK-3, COMBINED, and FRECHET to compute it
+again), and append them to the original results after checking that the target records match.
+ONE-WAY and SHRINK-3 need MST's one-way log.
 Runs go in batches of 30 with fresh worker processes (bounds memory: each MST release
 compiles new Private-PGM programs). Each finished release is checkpointed beside OUT.csv
 and skipped on a restart. A target whose LP or QP fails gets a
@@ -66,29 +70,45 @@ from unmeasured_counts.certificates import (
     certify,
     fission,
     frechet_interval,
+    intersect,
     project_to_cone,
     shortest_optimal_direction,
     shrink_reference,
     simultaneous_interval,
 )
 from unmeasured_counts.junction_tree import CountLP, prune_scopes
-from unmeasured_counts.releases import random_tree, run_mst, run_tree
+from unmeasured_counts.releases import MSTRelease, random_tree, run_mst, run_tree
 
 ALPHA, DELTA, TAUS, BATCH, TREES = 0.05, 1e-9, (2.0, 3.0), 30, 10
 MAX_CELLS = 100_000  # larger junction trees are skipped, a rule that uses only the released scopes
 METHODS = ("ORACLE", *(f"FISSION-{t:g}" for t in TAUS), "DATA-FREE", "BOX", "FRECHET")
-ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3")  # computed by replaying the releases
+ADDED = ("NAIVE-REUSE", "ONE-WAY", "SIMULTANEOUS", "SHRINK-3", "COMBINED")  # computed by replaying the releases
 
 
 def columns(methods) -> list[str]:
     return [f"{m}:{end}" for m in methods for end in ("low", "high")]
 
 
-def added_interval(method, model, subtree, y, y_subtree, sigma, oneway, split):
-    if method == "SHRINK-3":
-        f, g, sd_f, sd_g = split
-        reference = shrink_reference(model, f, sd_f, sigma, oneway)
-        return certify(shortest_optimal_direction(model, reference), g, sd_g, ALPHA)
+def frechet(release, cardinalities, scope, cell, alpha):
+    """FRECHET from every log of the release; ``cell`` is in the original values."""
+    comp = release.compression
+    merged_cell = tuple(int(comp.maps[v][value]) for v, value in zip(scope, cell))
+    twoway = (release.edges, comp.cardinalities, scope, merged_cell, release.twoway_vector, release.twoway_stddev)
+    if not isinstance(release, MSTRelease):
+        return frechet_interval(*twoway, alpha)
+    oneway = ([(v,) for v in range(len(cardinalities))], cardinalities, scope, cell,
+              np.concatenate(release.oneway), release.oneway_stddev)
+    return intersect(frechet_interval(*oneway, alpha / 2), frechet_interval(*twoway, alpha / 2))
+
+
+def split_direction(model, sigma, oneway, split):
+    """Direction of SHRINK-3, or of FISSION-3 when the release has no one-way log."""
+    f, _, sd_f, _ = split
+    reference = shrink_reference(model, f, sd_f, sigma, oneway) if oneway else project_to_cone(model, f)
+    return shortest_optimal_direction(model, reference)
+
+
+def added_interval(method, model, subtree, y, y_subtree, sigma, oneway):
     if method == "SIMULTANEOUS":
         return simultaneous_interval(subtree, y_subtree, sigma, ALPHA)
     reference = project_to_cone(model, y) if method == "NAIVE-REUSE" else model.product_tables(oneway)
@@ -138,9 +158,20 @@ def one_release(task):
             counts = model.clique_counts(records)
             row.update(cells=subtree.N, id_low=id_low, id_up=id_up, truth=data.count(scope, cell))
             if added:
+                if {"SHRINK-3", "COMBINED"} & set(added):
+                    _, g, _, sd_g = splits[3.0]
+                    direction = split_direction(model, sigma, oneway, splits[3.0])
                 for name in added:
-                    row[f"{name}:low"], row[f"{name}:high"] = added_interval(
-                        name, model, subtree, y, y[take], sigma, oneway, splits[3.0])
+                    if name == "SHRINK-3":
+                        interval = certify(direction, g, sd_g, ALPHA)
+                    elif name == "FRECHET":
+                        interval = frechet(release, data.cardinalities, scope, cell, ALPHA)
+                    elif name == "COMBINED":
+                        interval = intersect(certify(direction, g, sd_g, ALPHA / 2),
+                                             frechet(release, data.cardinalities, scope, cell, ALPHA / 2))
+                    else:
+                        interval = added_interval(name, model, subtree, y, y[take], sigma, oneway)
+                    row[f"{name}:low"], row[f"{name}:high"] = interval
                 rows.append(row)
                 continue
             clock = time.perf_counter()
@@ -157,12 +188,7 @@ def one_release(task):
             uniform = shortest_optimal_direction(model, model.uniform_tables())
             intervals["DATA-FREE"] = certify(uniform, y, sigma, ALPHA)
             intervals["BOX"] = box_interval(subtree, y[take], sigma, ALPHA)
-            if mechanism == "tree":
-                intervals["FRECHET"] = frechet_interval(edges, cards, scope, cell, y, sigma, ALPHA)
-            else:
-                intervals["FRECHET"] = frechet_interval(
-                    [(v,) for v in range(len(cards))], data.cardinalities, scope, cell,
-                    np.concatenate(release.oneway), release.oneway_stddev, ALPHA)
+            intervals["FRECHET"] = frechet(release, data.cardinalities, scope, cell, ALPHA)
             row["method_seconds"] = time.perf_counter() - clock
             for name, (low, high) in intervals.items():
                 row[f"{name}:low"], row[f"{name}:high"] = low, high
@@ -238,11 +264,11 @@ def main():
     parser.add_argument("--reuse-from", type=Path)
     parser.add_argument("--mechanism", choices=("mst", "tree"), default="mst")
     parser.add_argument("--targets", type=int, default=50)
-    parser.add_argument("--add", nargs="+", choices=ADDED, default=["NAIVE-REUSE"])
+    parser.add_argument("--add", nargs="+", choices=("FRECHET", *ADDED), default=["NAIVE-REUSE"])
     args = parser.parse_args()
     out, dataset, epsilon, runs, workers = args.out, args.dataset, args.epsilon, args.runs, args.workers
-    if args.mechanism == "tree" and args.reuse_from:
-        parser.error("--reuse-from replays MST releases only")
+    if args.mechanism == "tree" and args.reuse_from and {"ONE-WAY", "SHRINK-3"} & set(args.add):
+        parser.error("ONE-WAY and SHRINK-3 need the one-way log of MST")
     original = pd.read_csv(args.reuse_from) if args.reuse_from else None
     if original is not None and (not original["dataset"].eq(dataset).all()
                                  or not original["epsilon"].eq(epsilon).all()
