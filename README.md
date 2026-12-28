@@ -89,6 +89,7 @@ At ε = 0.3 and 3, name the files `*_eps0p3.csv` and `*_eps3.csv`. For `adult`, 
 | Section 7.1, whole-number ranges | `uv run python experiments/integer_range.py results/integer_range/tree_eps1.csv 4 results/tree_release/*_eps1.csv` | ~3 min |
 | Table 7 | `uv run python experiments/analyst_example.py results/analyst_example/nltcs.csv 30 5` | ~5 min |
 | Section 7.5, whole-number ranges | `uv run python experiments/integer_range.py results/integer_range/analyst_example.csv 4 results/analyst_example/nltcs.csv` | < 1 min |
+| Section 8.3, repeated splits | `uv run python experiments/repeated_splits.py results/repeated_splits/nltcs_tree_eps1.csv nltcs tree 50 20 6`; the same with `titanic_mst_eps1.csv titanic mst 60 20 6` | 7 and 11 min |
 | Appendix B, gap and noise | `uv run python experiments/fission_gap.py results/fission_gap/titanic_eps1.csv titanic 1.0 30 10`; NLTCS 20 releases, Adult 6, Fire 3, MSNBC 3 | 2–50 min each |
 | Appendix B, bound of Theorem 3 | `uv run python experiments/fission_gap.py results/fission_gap/nltcs_theorem3.csv nltcs 1.0 20 10 100` | ~6 min |
 | Table B1, zero released cells | `uv run python experiments/boundary.py results/boundary/titanic_eps1.csv results/coverage/titanic_eps1.csv titanic 1.0 15`; likewise the other datasets | 5–16 min each |
