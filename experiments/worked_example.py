@@ -1,9 +1,10 @@
-"""The worked example of the paper (Section 5.6): the planner's question with two released tables.
+"""The worked example of the paper (Section 5.7): the planner's question with two released tables.
 
 NLTCS restricted to bathing, cooking and taking medicine, with the noisy pair tables (bathing,
 cooking) and (cooking, taking medicine) at epsilon = 1. Prints the exact and noisy counts, the two
 halves of the split, the weights of the two certificates, and the intervals FISSION-3, FRECHET and
-COMBINED. The privacy noise has seed 0 and the split seed 1.
+COMBINED. The privacy noise has seed 0 and the split seed 1. The same intervals follow for a second
+question, bathing and taking medicine, which no released pair contains.
 
 Usage: PYTHONPATH=src python experiments/worked_example.py
 """
@@ -50,6 +51,20 @@ def main() -> None:
                  "COMBINED": combined(release, SCOPE, CELL, direction, split, ALPHA)}
     if intervals["COMBINED"] != count_interval(release, SCOPE, CELL, SPLIT_SEED, ALPHA):
         raise RuntimeError("count_interval gives another result")
+    for name, (low, high) in intervals.items():
+        print(f"{name:18s} {low:9.2f} {high:9.2f}")
+
+    scope, cell = (0, 2), (1, 1)
+    table = np.zeros((2, 2))
+    table[cell] = 1.0
+    model = CountLP((2, 2, 2), EDGES, scope, table)
+    ones = records[:, list(scope)].sum(axis=0)
+    intervals = {"one-way counts": (max(0, ones.sum() - len(records)), ones.min()),
+                 "identified": model.identified_interval_at(model.clique_counts(records)),
+                 "FISSION-3 at half": certify(split_direction(release, model, split), g, sd_g, ALPHA / 2),
+                 "FRECHET at half": frechet(release, scope, cell, ALPHA / 2),
+                 "COMBINED": count_interval(release, scope, cell, SPLIT_SEED, ALPHA)}
+    print(f"\n{QUESTION[0]} and {QUESTION[2]}: true count", int(np.all(records[:, list(scope)] == cell, axis=1).sum()))
     for name, (low, high) in intervals.items():
         print(f"{name:18s} {low:9.2f} {high:9.2f}")
 

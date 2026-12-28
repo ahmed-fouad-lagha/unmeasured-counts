@@ -72,7 +72,7 @@ The results of every experiment are in `results/`. These commands compute the ta
 
 | Paper | Command |
 |---|---|
-| Table 2, Section 5.6 | `uv run python experiments/worked_example.py` |
+| Table 2, Section 5.7 | `uv run python experiments/worked_example.py` |
 | Table 3 | `uv run python experiments/table.py results/tree_release/*_eps1.csv` |
 | Tables 4 and 5, run times (Appendix D) | `uv run python experiments/table.py results/coverage/*_eps1.csv` |
 | Table 7 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/nltcs_eps1.csv --two-way` |
