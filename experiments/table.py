@@ -2,8 +2,8 @@
 
 - cov, cov_se: coverage of the identified interval and its Monte Carlo standard error, clustered
   by release (the targets of one release share its noise); cov_truth: coverage of the true count.
-- excess: the excess width of the interval divided by the oracle's expected excess width in the same
-  case, median and 90th percentile over cases. The divisor has no noise, so every case has its own
+- excess: the excess width of the interval divided by the oracle's reference excess in the same
+  case (its expected excess, with the lower end at most the identified lower bound), median and 90th percentile over cases. The divisor has no noise, so every case has its own
   ratio, and that of the ORACLE itself varies around 1.
 - width: the interval's width divided by the identified width, median and 90th percentile over cases
   with a positive identified width. Under coverage.py --mechanism tree the identified interval is the
@@ -61,7 +61,7 @@ def excess(data: pd.DataFrame, method: str) -> pd.Series:
 
 
 def relative_excess(data: pd.DataFrame, method: str) -> pd.Series:
-    """Excess width divided by the oracle's expected excess width in the same case."""
+    """Excess width divided by the oracle's reference excess in the same case."""
     return excess(data, method) / (data["oracle_excess_low"] + data["oracle_excess_high"])
 
 

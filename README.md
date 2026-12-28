@@ -77,7 +77,7 @@ The results of every experiment are in `results/`. These commands compute the ta
 | Figures 1 to 3 (needs LaTeX) | `uv run python experiments/figures.py results/figures` |
 | Section 8.3 | `uv run python experiments/point_coverage.py results/point_coverage/point_coverage.csv results/coverage/{titanic,nltcs,adult,fire,msnbc}_eps1.csv` |
 
-At ε = 1 there are 50 targets per dataset, half pairs and half triples. `table.py` reports, for each method, the coverage, the excess width divided by the oracle's expected excess width in the same case, and the width divided by the width of the identified interval. The last two are given as the median and the 90th percentile.
+At ε = 1 there are 50 targets per dataset, half pairs and half triples. `table.py` reports, for each method, the coverage, the excess width divided by the oracle's reference excess in the same case (Section 6.4), and the width divided by the width of the identified interval. The last two are given as the median and the 90th percentile.
 
 The releases behind Tables 5 and 7 are in `results/same_marginals/` and `results/analyst_example/`.
 
@@ -150,3 +150,16 @@ uv run python experiments/same_marginals.py certify $D 20
 .venv-napsu/bin/python experiments/napsu_mq.py $D/napsu_upper.csv nltcs 1.0 0 20 --workload $D --records $D/records.csv
 .venv-napsu/bin/python experiments/napsu_mq.py $D/napsu_model.csv nltcs 1.0 0 20 --workload $D --records $D/records_model.csv
 ```
+
+**Latent class model (Section 2.1).** The trial samples the model of Nixon et al. (2022) with our own sampler, in the environment of NAPSU-MQ:
+
+```bash
+D=results/latent_class
+PYTHONPATH=src uv run python experiments/latent_class.py tables $D/tables.json 4
+# 4 classes on four releases (~14 min), 7 classes on two (~11 min)
+.venv-napsu/bin/python experiments/latent_class.py fit $D/nltcs_4_classes.csv $D/tables.json 4 0 1 2 3
+.venv-napsu/bin/python experiments/latent_class.py fit $D/nltcs_7_classes.csv $D/tables.json 7 0 1
+uv run python experiments/latent_class.py summary $D/nltcs_*_classes.csv
+```
+
+The chains disagree on the counts that no table measures (median split R-hat 2.83), so the results say nothing about the intervals of the model itself.
