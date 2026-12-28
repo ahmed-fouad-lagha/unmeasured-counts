@@ -1,5 +1,5 @@
 """How much an interval that covers only the true count could save over the certificates
-of Table 3, which cover the whole identified interval.
+of Table 4, which cover the whole identified interval.
 
 Each endpoint of a certificate is certified at alpha / 2 with multiplier z_{alpha/2}. An
 interval that needs to cover only the true count may use, at both endpoints, the root c of
