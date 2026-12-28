@@ -1,22 +1,23 @@
 """One analyst question on NLTCS: what synthetic data says and what the release supports.
 
-A home-care planner asks how many people need help with bathing, cooking and taking
-medicine. The question is also one of the ten random targets of coverage.py on NLTCS. The
-agency publishes noisy two-way counts of a tree and synthetic records drawn from the
-Private-PGM model fitted to its noisy counts. Designs:
+A home-care planner asks how many records report a need for help with bathing, cooking and
+taking medicine. The question is also one of the fifty targets of coverage.py on NLTCS. The
+agency publishes the noisy counts of its tables and synthetic records drawn from the
+Private-PGM model fitted to them. Designs:
 
 - tree 0..9   the ten random trees of coverage.py --mechanism tree;
 - star        cooking paired with every other task, so that the two pairs (bathing, cooking)
               and (cooking, taking medicine) are measured with the same budget and noise;
+- question    the star and the three-way table of the question, so that the question is measured;
 - mst         MST, which spends two thirds of the budget on one-way counts and on choosing the
               tree from the data. Its one-way counts also enter the synthetic data model.
 
 Each release records the count in the synthetic data with the 95% binomial interval of an
 analyst who treats the synthetic records as real, the FISSION-3 certificate (and SHRINK-3 for
 MST, the only design with one-way counts), the identified
-interval of the released tree, the true count, how many pairs of the question the tree
-contains, and the count under the tree's model fitted to the exact marginals (the synthetic
-answer without any noise).
+interval of the released tables, the true count, how many pairs of the question the tables
+contain, and the count under the model fitted to the exact marginals (the synthetic answer
+without any noise).
 
 Usage: PYTHONPATH=src python experiments/analyst_example.py OUT.csv [RELEASES] [WORKERS]
 """
@@ -27,6 +28,7 @@ import sys
 import warnings
 import zlib
 from concurrent.futures import ProcessPoolExecutor
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -53,10 +55,15 @@ def attributes() -> list[str]:
     return list(json.loads((datasets.DATA_DIR / "nltcs-domain.json").read_text()))
 
 
-def design_edges(design: str, names: list[str]) -> tuple[tuple[int, int], ...]:
-    if design == "star":
-        hub = names.index(HUB)
-        return tuple((min(hub, v), max(hub, v)) for v in range(len(names)) if v != hub)
+def question_scope(names: list[str]) -> tuple[int, ...]:
+    return tuple(sorted(names.index(q) for q in QUESTION))
+
+
+def design_edges(design: str, names: list[str]) -> tuple[tuple[int, ...], ...]:
+    if design in ("star", "question"):
+        hub, scope = names.index(HUB), question_scope(names)
+        pairs = tuple((min(hub, v), max(hub, v)) for v in range(len(names)) if v != hub)
+        return pairs if design == "star" else (*pairs, scope)
     return random_tree(len(names), np.random.default_rng(int(design.split()[1])))
 
 
@@ -67,8 +74,8 @@ def synthetic_records(release, seed: int) -> np.ndarray:
     import mbi
 
     names = tuple(f"x{i}" for i in range(len(release.cardinalities)))
-    measurements = [mbi.LinearMeasurement(y, (names[a], names[b]), stddev=release.twoway_stddev)
-                    for (a, b), y in zip(release.edges, release.twoway)]
+    measurements = [mbi.LinearMeasurement(y, tuple(names[v] for v in edge), stddev=release.twoway_stddev)
+                    for edge, y in zip(release.edges, release.twoway)]
     if isinstance(release, MSTRelease):
         measurements += [mbi.LinearMeasurement(y, (name,), stddev=release.oneway_stddev)
                          for name, y in zip(names, release.oneway)]
@@ -80,16 +87,19 @@ def synthetic_records(release, seed: int) -> np.ndarray:
 
 
 def noiseless_model_count(records: np.ndarray, edges, scopes: list[int], scope: tuple[int, ...]) -> float:
-    """Expected count of 1s on scope under the tree model with the exact pair marginals of the
-    released scopes in ``scopes`` (which connect the target), for binary attributes."""
-    n, used = len(records), [edges[i] for i in scopes]
+    """Expected count of 1s on scope under the model with the exact marginals of the released
+    scopes in ``scopes``, for binary attributes. These scopes connect the target. Those inside
+    another one add nothing, and two of the others share at most one attribute, as in a tree."""
+    n = len(records)
+    used = [edges[i] for i in scopes if not any(set(edges[i]) < set(edges[j]) for j in scopes)]
     attrs = sorted({v for e in used for v in e})
     patterns = (np.arange(2 ** len(attrs))[:, None] >> np.arange(len(attrs))) & 1
     column = {v: patterns[:, i] for i, v in enumerate(attrs)}
     probability = np.ones(len(patterns))
-    for a, b in used:
-        pair = np.bincount(2 * records[:, a] + records[:, b], minlength=4) / n
-        probability *= pair[2 * column[a] + column[b]]
+    for edge in used:
+        weights = 2 ** np.arange(len(edge))
+        table = np.bincount(records[:, list(edge)] @ weights, minlength=2 ** len(edge)) / n
+        probability *= table[sum(w * column[v] for w, v in zip(weights, edge))]
     for v in attrs:
         share = np.bincount(records[:, v], minlength=2) / n
         probability /= share[column[v]] ** (sum(v in e for e in used) - 1)
@@ -100,7 +110,7 @@ def one_release(task: tuple[str, int]) -> dict:
     design, run = task
     warnings.filterwarnings("ignore")
     data, names = datasets.load("nltcs"), attributes()
-    scope = tuple(sorted(names.index(q) for q in QUESTION))
+    scope = question_scope(names)
     seed = zlib.crc32(f"analyst-example-{design}-{run}".encode())
     rng = np.random.default_rng(seed)
     if design == "mst":
@@ -128,19 +138,19 @@ def one_release(task: tuple[str, int]) -> dict:
     synthetic = synthetic_records(release, seed)
     count, n = int(np.all(synthetic[:, list(scope)] == 1, axis=1).sum()), len(synthetic)
     half = norm.isf(ALPHA / 2) * np.sqrt(count * (1 - count / n))
-    pairs = sum(set(e) <= set(scope) for e in edges)
+    pairs = sum(any(set(pair) <= set(e) for e in edges) for pair in combinations(scope, 2))
     return {"design": design, "run": run, "truth": data.count(scope, (1,) * len(scope)),
             "synthetic": count, "synthetic:low": count - half, "synthetic:high": count + half,
             "FISSION-3:low": low, "FISSION-3:high": high, **shrink, "id_low": id_low, "id_up": id_up,
             "noiseless": noiseless_model_count(data.records, edges, kept, scope), "question_pairs": pairs,
-            "tree": " ".join(f"{a}-{b}" for a, b in edges)}
+            "tree": " ".join("-".join(map(str, edge)) for edge in edges)}
 
 
 def main() -> None:
     out = Path(sys.argv[1])
     releases = int(sys.argv[2]) if len(sys.argv) > 2 else 30
     workers = int(sys.argv[3]) if len(sys.argv) > 3 else 5
-    designs = [f"tree {i}" for i in range(TREES)] + ["star", "mst"]
+    designs = [f"tree {i}" for i in range(TREES)] + ["star", "mst", "question"]
     with ProcessPoolExecutor(workers) as pool:
         frame = pd.DataFrame(pool.map(one_release, [(d, r) for d in designs for r in range(releases)]))
     out.parent.mkdir(parents=True, exist_ok=True)

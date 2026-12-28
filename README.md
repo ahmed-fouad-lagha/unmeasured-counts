@@ -29,7 +29,7 @@ Python 3.11 or later with [uv](https://docs.astral.sh/uv/):
 ```bash
 uv sync --extra dev
 data/download.sh      # the five benchmark datasets, with their checksums verified
-uv run pytest         # 47 tests
+uv run pytest         # 48 tests
 ```
 
 ### From the saved results

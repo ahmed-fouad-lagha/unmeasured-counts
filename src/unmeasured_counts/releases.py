@@ -1,6 +1,6 @@
 """Marginal-release mechanisms that return their measurement logs.
 
-``run_tree`` measures the pairs of a tree chosen without the data.
+``run_tree`` measures tables chosen without the data: the pairs of a tree, or larger scopes.
 
 ``run_mst`` follows MST as distributed with Private-PGM (``mechanisms/mst.py``,
 McKenna, Miklau & Sheldon 2021): zCDP with rho = cdp_rho(epsilon, delta), split in
@@ -92,13 +92,14 @@ class TreeRelease:
     """Noisy 2-way counts of the edges of a tree on the attributes.
 
     ``twoway`` holds the counts of each pair in ``edges`` on the compressed domain,
-    flattened in C order, with Gaussian noise of stddev ``twoway_stddev``.
+    flattened in C order, with Gaussian noise of stddev ``twoway_stddev``. A design chosen
+    without the data may also have larger scopes among its ``edges``.
     """
 
     cardinalities: tuple[int, ...]
     rho: float
     compression: Compression
-    edges: tuple[tuple[int, int], ...]
+    edges: tuple[tuple[int, ...], ...]
     twoway: tuple[np.ndarray, ...]
     twoway_stddev: float
 
@@ -248,9 +249,10 @@ def random_tree(attributes: int, rng: np.random.Generator) -> tuple[tuple[int, i
     return (*edges, (int(a), int(b)))
 
 
-def run_tree(records: np.ndarray, cardinalities: Sequence[int], edges: Sequence[tuple[int, int]],
+def run_tree(records: np.ndarray, cardinalities: Sequence[int], edges: Sequence[tuple[int, ...]],
              epsilon: float, delta: float, rng: np.random.Generator) -> TreeRelease:
-    """Release the 2-way counts of a tree that was chosen without the data.
+    """Release the 2-way counts of a tree that was chosen without the data. ``edges`` may also
+    contain larger scopes, whose tables are released in the same way.
 
     Nothing is selected or compressed, so the whole budget rho measures the edges: one record
     changes one cell of each, which gives stddev sqrt(#edges / (2 rho))."""
@@ -258,8 +260,8 @@ def run_tree(records: np.ndarray, cardinalities: Sequence[int], edges: Sequence[
     cards = tuple(int(c) for c in cardinalities)
     rho = cdp_rho(epsilon, delta)
     stddev = float(np.sqrt(len(edges) / (2 * rho)))
-    twoway = tuple(_counts(records, e, cards) + rng.normal(0.0, stddev, cards[e[0]] * cards[e[1]])
-                   for e in edges)
+    exact = [_counts(records, e, cards) for e in edges]
+    twoway = tuple(table + rng.normal(0.0, stddev, table.size) for table in exact)
     return TreeRelease(cardinalities=cards, rho=rho, edges=tuple(edges), twoway=twoway,
                        compression=Compression(tuple(np.arange(c) for c in cards)),
                        twoway_stddev=stddev)

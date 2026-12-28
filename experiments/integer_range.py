@@ -5,7 +5,7 @@ released marginals (an LP). Theorem 1 concerns datasets, whose counts are intege
 script computes the integer range for every tree and unmeasured target in the results of
 coverage.py --mechanism tree and compares it with the LP range. Given the results of
 analyst_example.py instead, it does the same for the planner's question on every distinct
-tree of each design, including the trees that MST selected.
+tree of each design that leaves it unmeasured, including the trees that MST selected.
 
 The paths from the target's attributes to the vertex h where they meet (for a pair, one of
 its ends) are the only part of the tree that matters. Along each path, follow the records
@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
-from analyst_example import QUESTION, attributes
+from analyst_example import attributes, question_scope
 from scipy.optimize import Bounds, LinearConstraint, milp
 
 from unmeasured_counts import datasets
@@ -127,7 +127,7 @@ def released_target(case: dict, data) -> tuple:
     """The tree, target scope and target cell of a case."""
     if "design" in case:
         edges = tuple(tuple(map(int, edge.split("-"))) for edge in case["tree"].split())
-        scope = tuple(sorted(attributes().index(name) for name in QUESTION))
+        scope = question_scope(attributes())
         return edges, scope, (1,) * len(scope)
     scope, cell = datasets.targets(data)[case["target"]]
     if scope != literal_eval(case["scope"]):
@@ -148,6 +148,7 @@ def check(case: dict) -> dict:
 def distinct_cases(results: pd.DataFrame) -> pd.DataFrame:
     """One row per tree and unmeasured target; per design and tree for analyst_example.py."""
     if "design" in results:
+        results = results[results["id_up"] - results["id_low"] > 0.5]  # the ends are integers up to solver error
         return results.assign(dataset="nltcs").groupby(["dataset", "design", "tree"], sort=False).agg(
             releases=("run", "size"), id_low=("id_low", "first"), id_up=("id_up", "first")).reset_index()
     solved = results[results["id_low"].notna() & ~results["measured"].astype(bool)]

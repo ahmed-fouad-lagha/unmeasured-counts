@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from unmeasured_counts.releases import cdp_delta, cdp_rho, random_tree, run_mst, run_tree
 
@@ -44,9 +45,12 @@ def test_random_tree_spans_the_attributes():
         assert len(edges) == d - 1 and len(set(component)) == 1
 
 
-def test_run_tree_adds_noise_of_the_full_budget_to_the_given_pairs():
+@pytest.mark.parametrize("cards, edges", [
+    ((60, 80, 60), ((0, 1), (1, 2))),  # 9,600 noise draws
+    ((20, 20, 20, 60), ((0, 1, 2), (2, 3))),  # a larger scope; 9,200
+])
+def test_run_tree_adds_noise_of_the_full_budget_to_the_given_tables(cards, edges):
     rng = np.random.default_rng(0)
-    cards, edges = (60, 80, 60), ((0, 1), (1, 2))  # 9,600 noise draws
     records = np.stack([rng.integers(c, size=500) for c in cards], axis=1)
     release = run_tree(records, cards, edges, 1.0, 1e-9, rng)
     exact = np.concatenate([np.histogramdd(records[:, e], [range(cards[v] + 1) for v in e])[0].ravel()
