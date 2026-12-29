@@ -77,7 +77,7 @@ The results of every experiment are in `results/`. These commands compute the ta
 | Tables 4 and 5, run times (Appendix E) | `uv run python experiments/table.py results/coverage/*_eps1.csv` |
 | Table 7 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/nltcs_eps1.csv --two-way` |
 | Section 7.5, synthetic counts | `uv run python experiments/synthetic_error.py summary results/synthetic_error/nltcs.csv` |
-| Table 9 | `uv run python experiments/suited_pairs.py summary results/suited_pairs/suited_pairs.csv` |
+| Table 9 | `uv run python experiments/suited_pairs.py summary results/suited_pairs/suited_pairs.csv`; add `common` to compare on the targets of the MST row only (Appendix D) |
 | Tables B1 and C1 to C3 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/*_eps1.csv` |
 | Figures 1 to 3 (needs LaTeX) | `uv run python experiments/figures.py results/figures` |
 | Section 8.3, questions chosen after the release | `uv run python experiments/question_family.py summary results/question_family/eps1.csv` |

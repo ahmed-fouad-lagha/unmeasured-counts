@@ -18,10 +18,12 @@ the true count, and the median ratio of its width to the true count, and reports
 the median ratio over the targets. The relative width is the width divided by the width of the
 identified interval, median over the cases in which the latter is positive. "best two pairs" takes for every target the pairs with the
 narrowest identified interval. They are found with the true data, so they show what is possible;
-"any two pairs" averages over the three choices, which needs no data.
+"any two pairs" averages over the three choices, which needs no data. The saved MST releases
+skip some targets every time, because a value is merged or the junction tree is too large; with
+``common``, all rows use only the targets that the MST row contains.
 
 Usage: PYTHONPATH=src python experiments/suited_pairs.py OUT.csv RELEASES [WORKERS]
-       PYTHONPATH=src python experiments/suited_pairs.py summary OUT.csv
+       PYTHONPATH=src python experiments/suited_pairs.py summary OUT.csv [common]
 """
 from __future__ import annotations
 
@@ -81,7 +83,8 @@ def one_design(task: tuple[str, int, str, int]) -> list[dict]:
     return rows
 
 
-def summary(path: Path) -> pd.DataFrame:
+def summary(path: Path, common: bool = False) -> pd.DataFrame:
+    """Table 9; with ``common``, every row uses only the targets of the MST row."""
     suited = pd.read_csv(path)
     rows = []
     for name in DATASETS:
@@ -97,6 +100,8 @@ def summary(path: Path) -> pd.DataFrame:
         cases["best two pairs"] = two[[key in best for key in zip(two["target"], two["design"])]]
         cases |= {design: own[own["design"] == design] for design in ("three pairs", "own table", "every pair")}
         for design, d in cases.items():
+            if common:
+                d = d[d["target"].isin(cases["MST"]["target"])]
             low, high = d["COMBINED:low"], d["COMBINED:high"]
             covered = (low <= d["id_low"] + 1e-6) & (d["id_up"] - 1e-6 <= high)
             identified = d["id_up"] - d["id_low"]
@@ -115,7 +120,7 @@ def summary(path: Path) -> pd.DataFrame:
 
 def main() -> None:
     if sys.argv[1] == "summary":
-        table = summary(Path(sys.argv[2]))
+        table = summary(Path(sys.argv[2]), common="common" in sys.argv[3:])
         for value in table.columns[2:]:
             wide = table.pivot(index="design", columns="dataset", values=value)
             print(f"\n{value}\n{wide.loc[table['design'].unique(), list(DATASETS)].round(3).to_string()}")
