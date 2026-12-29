@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: If you use this code, please cite it with the metadata below.
+type: software
+title: "unmeasured-counts: certified bounds for unmeasured counts in differentially private marginal releases"
+abstract: >-
+  Library, tests, experiment scripts and saved results for the paper "What Private
+  Synthetic Data Cannot Tell You: Certified Bounds for Unmeasured Counts". From the
+  noisy marginal counts of a differentially private release, the code computes
+  finite-sample intervals for counts that were not released.
+authors:
+  - family-names: Lagha
+    given-names: Ahmed Fouad
+    affiliation: Eötvös Loránd University
+  - family-names: Lendák
+    given-names: Imre
+    affiliation: Eötvös Loránd University
+version: 0.2.0
+license: MIT
+repository-code: https://github.com/ahmed-fouad-lagha/unmeasured-counts
+keywords:
+  - differential privacy
+  - synthetic data
+  - marginal tables
+  - partial identification
+  - confidence intervals
