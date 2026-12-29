@@ -2,7 +2,7 @@
 
 > Code and results for the paper *What Private Synthetic Data Cannot Tell You: Certified Bounds for Unmeasured Counts* by Ahmed Fouad Lagha and Imre Lendák.
 
-A differentially private mechanism such as MST releases noisy marginal counts. Released marginals usually do not determine a count that was not released (an *unmeasured* count): they fix only an interval of possible values, the identified interval. This code certifies that interval from the noisy release alone, in finite samples and without a model of the data, and compares the certificates with the oracle direction, a simple baseline that solves no linear program, other valid certificates and model-based intervals. When the released tables are chosen without the data, the identified interval is the range that no valid interval can avoid.
+A differentially private mechanism such as MST releases noisy marginal counts. Released marginals usually do not determine a count that was not released (an *unmeasured* count): they fix only an interval of possible values, the identified interval. This code certifies that interval from the noisy release alone, in finite samples and without a model of the data, and compares the certificates with the oracle direction, simple bounds in closed form, other valid certificates and model-based intervals. When the released tables are chosen without the data, the identified interval is the range that no valid interval can avoid.
 
 ## Method
 
@@ -16,9 +16,9 @@ The direction is the minimum-norm optimal dual at a reference:
 
 Every direction is chosen over all released tables. A target whose junction tree has more than 100,000 cells is skipped and recorded as such.
 
-`FRECHET` is the simple baseline: it bounds the target in closed form by the released counts inside it (its released pairs, and the one-way counts of its other attributes) and solves no linear program. MST also releases a one-way log and chooses its tables from it, so the two logs are not pooled: each gives an interval at `α/2`, and the baseline is their intersection.
+`FRECHET` is the simple bound: it bounds the target in closed form by the released counts inside it (its released pairs, and the one-way counts of its other attributes) and solves no linear program. MST also releases a one-way log and chooses its tables from it, so the two logs are not pooled: each gives an interval at `α/2`, and `FRECHET` is their intersection.
 
-`COMBINED` is the intersection of `FRECHET` and an optimized certificate, each at `α/2`: shrink when MST chooses the tables, fission when they are chosen in advance. If the two intervals do not overlap, at least one of them has missed, and the case counts as a miss.
+`COMBINED`, the interval we recommend, is the intersection of `FRECHET` and an optimized certificate, each at `α/2`: shrink when MST chooses the tables, fission when they are chosen in advance. If the two intervals do not overlap, at least one of them has missed, and the case counts as a miss.
 
 ## Use it on your own release
 
@@ -72,7 +72,7 @@ The results of every experiment are in `results/`. These commands compute the ta
 
 | Paper | Command |
 |---|---|
-| Table 2, Section 5.7 | `uv run python experiments/worked_example.py` |
+| Table 2, Section 5.1 | `uv run python experiments/worked_example.py` |
 | Table 3 | `uv run python experiments/table.py results/tree_release/*_eps1.csv` |
 | Tables 4 and B1, run times (Appendix E) | `uv run python experiments/table.py results/coverage/*_eps1.csv` |
 | Table 6 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/nltcs_eps1.csv --two-way` |
@@ -80,8 +80,8 @@ The results of every experiment are in `results/`. These commands compute the ta
 | Table 8 | `uv run python experiments/suited_pairs.py summary results/suited_pairs/suited_pairs.csv`; add `common` to compare on the targets of the MST row only (Appendix D) |
 | Tables B2 and C1 to C3 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/*_eps1.csv` |
 | Figures 1 to 3 (needs LaTeX) | `uv run python experiments/figures.py results/figures` |
-| Section 8.3, questions chosen after the release | `uv run python experiments/question_family.py summary results/question_family/eps1.csv` |
-| Section 8.3, covering only the true count | `uv run python experiments/point_coverage.py results/point_coverage/point_coverage.csv results/coverage/{titanic,nltcs,adult,fire,msnbc}_eps1.csv` |
+| Section 8.2, questions chosen after the release | `uv run python experiments/question_family.py summary results/question_family/eps1.csv` |
+| Section 8.2, covering only the true count | `uv run python experiments/point_coverage.py results/point_coverage/point_coverage.csv results/coverage/{titanic,nltcs,adult,fire,msnbc}_eps1.csv` |
 
 At ε = 1 there are 50 targets per dataset, half pairs and half triples. `table.py` reports, for each method, the coverage, the excess width divided by the oracle's reference excess in the same case (Appendix B), and the width divided by the width of the identified interval. The last two are given as the median and the 90th percentile.
 
@@ -130,7 +130,7 @@ At ε = 0.3 and 3, name the files `*_eps0p3.csv` and `*_eps3.csv`. For `adult`, 
 | Table 7 | `uv run python experiments/analyst_example.py results/analyst_example/nltcs.csv 30 5` | ~5 min |
 | Section 7.5, synthetic counts of all targets | `uv run python experiments/synthetic_error.py results/synthetic_error/nltcs.csv 30 10` | ~5 min |
 | Table 8 | `uv run python experiments/suited_pairs.py results/suited_pairs/suited_pairs.csv 5 10` | ~1 h |
-| Section 8.3, questions chosen after the release | `uv run python experiments/question_family.py results/question_family/eps1.csv 5 11` | ~1.5 h on a laptop |
+| Section 8.2, questions chosen after the release | `uv run python experiments/question_family.py results/question_family/eps1.csv 5 11` | ~1.5 h on a laptop |
 | Appendix D, whole-number ranges | `uv run python experiments/integer_range.py results/integer_range/analyst_example.csv 4 results/analyst_example/nltcs.csv` | < 1 min |
 | Appendix D, repeated splits | `uv run python experiments/repeated_splits.py results/repeated_splits/nltcs_tree_eps1.csv nltcs tree 50 20 6`; the same with `titanic_mst_eps1.csv titanic mst 60 20 6` | 7 and 11 min |
 | Appendix B, gap and noise | `uv run python experiments/fission_gap.py results/fission_gap/titanic_eps1.csv titanic 1.0 30 10`; NLTCS 20 releases, Adult 6, Fire 3, MSNBC 3 | 2–50 min each |

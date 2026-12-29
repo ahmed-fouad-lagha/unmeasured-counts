@@ -1,4 +1,4 @@
-"""The worked example of the paper (Section 5.7): the planner's question with two released tables.
+"""The example of Section 5.1 of the paper: the planner's question with two released tables.
 
 NLTCS restricted to bathing, cooking and taking medicine, with the noisy pair tables (bathing,
 cooking) and (cooking, taking medicine) at epsilon = 1. Prints the exact and noisy counts, the two

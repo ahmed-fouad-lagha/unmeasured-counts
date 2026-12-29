@@ -1,5 +1,5 @@
 """The recommended interval for one count, COMBINED: the intersection of the closed-form interval
-FRECHET and an optimized certificate, each at half the level (manuscript, Section 5.6).
+FRECHET and an optimized certificate, each at half the level (manuscript, Section 5.7).
 
 The optimized certificate is SHRINK-3 when the release has a one-way log, as under MST, and
 FISSION-3 otherwise. Both choose their direction on one part of a random split of the noisy
