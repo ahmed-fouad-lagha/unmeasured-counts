@@ -1,11 +1,11 @@
 """Which cases of Table 4 lie on the boundary of the marginal cone, and the excess ratios
-of Table 5 on each side.
+of Table B1 on each side.
 
 Theorems 2 and 3 assume that the true released marginals b lie in the interior of the
 cone of achievable marginals. A released cell with count zero puts b on its boundary.
 For every unmeasured target of every release of experiments/coverage.py (same seeds, so
 the same tree and compression), this records how many of the released cells that
-constrain the target are zero in the data, then reports the excess ratios of Table 5
+constrain the target are zero in the data, then reports the excess ratios of Table B1
 separately for interior cases (no zero cell) and boundary cases.
 
 Usage: PYTHONPATH=src python experiments/boundary.py OUT.csv COVERAGE.csv DATASET EPSILON [WORKERS]

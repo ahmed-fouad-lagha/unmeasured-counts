@@ -68,26 +68,26 @@ uv run pytest         # 79 tests
 
 ### From the saved results
 
-The results of every experiment are in `results/`. These commands compute the tables and figures from them in seconds, except Table 7 (about 2 minutes).
+The results of every experiment are in `results/`. These commands compute the tables and figures from them in seconds, except Table 6 (about 2 minutes).
 
 | Paper | Command |
 |---|---|
 | Table 2, Section 5.7 | `uv run python experiments/worked_example.py` |
 | Table 3 | `uv run python experiments/table.py results/tree_release/*_eps1.csv` |
-| Tables 4 and 5, run times (Appendix E) | `uv run python experiments/table.py results/coverage/*_eps1.csv` |
-| Table 7 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/nltcs_eps1.csv --two-way` |
+| Tables 4 and B1, run times (Appendix E) | `uv run python experiments/table.py results/coverage/*_eps1.csv` |
+| Table 6 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/nltcs_eps1.csv --two-way` |
 | Section 7.5, synthetic counts | `uv run python experiments/synthetic_error.py summary results/synthetic_error/nltcs.csv` |
-| Table 9 | `uv run python experiments/suited_pairs.py summary results/suited_pairs/suited_pairs.csv`; add `common` to compare on the targets of the MST row only (Appendix D) |
-| Tables B1 and C1 to C3 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/*_eps1.csv` |
+| Table 8 | `uv run python experiments/suited_pairs.py summary results/suited_pairs/suited_pairs.csv`; add `common` to compare on the targets of the MST row only (Appendix D) |
+| Tables B2 and C1 to C3 | `uv run python experiments/target_diagnostics.py results/target_diagnostics results/coverage/*_eps1.csv` |
 | Figures 1 to 3 (needs LaTeX) | `uv run python experiments/figures.py results/figures` |
 | Section 8.3, questions chosen after the release | `uv run python experiments/question_family.py summary results/question_family/eps1.csv` |
 | Section 8.3, covering only the true count | `uv run python experiments/point_coverage.py results/point_coverage/point_coverage.csv results/coverage/{titanic,nltcs,adult,fire,msnbc}_eps1.csv` |
 
-At ε = 1 there are 50 targets per dataset, half pairs and half triples. `table.py` reports, for each method, the coverage, the excess width divided by the oracle's reference excess in the same case (Section 6.4), and the width divided by the width of the identified interval. The last two are given as the median and the 90th percentile.
+At ε = 1 there are 50 targets per dataset, half pairs and half triples. `table.py` reports, for each method, the coverage, the excess width divided by the oracle's reference excess in the same case (Appendix B), and the width divided by the width of the identified interval. The last two are given as the median and the 90th percentile.
 
 `COMBINED` in `results/coverage/` and `results/tree_release/` uses the split for every target. The library answers a measured target directly instead, but no table reports those rows.
 
-The releases behind Tables 6 and 8 are in `results/same_marginals/` and `results/analyst_example/`.
+The releases behind Tables 5 and 7 are in `results/same_marginals/` and `results/analyst_example/`.
 
 ### From scratch
 
@@ -95,7 +95,7 @@ The commands write to `results/`, so `git diff` shows what changed and `git rest
 
 All releases are seeded, so running them again repeats them. NAPSU-MQ's sampler varies slightly even with the same seed. In 20 releases, the ends of its intervals moved by at most 88 counts, and no interval changed whether it contains the true count.
 
-**Coverage and width (Tables 3 to 5, Figures 2 and 3).** The arguments are the dataset, ε, the number of releases and the number of worker processes. For Titanic:
+**Coverage and width (Tables 3, 4 and B1, Figures 2 and 3).** The arguments are the dataset, ε, the number of releases and the number of worker processes. For Titanic:
 
 ```bash
 rm results/coverage/titanic_eps1.csv results/tree_release/titanic_eps1.csv
@@ -127,17 +127,17 @@ At ε = 0.3 and 3, name the files `*_eps0p3.csv` and `*_eps3.csv`. For `adult`, 
 | Paper | Command | Time |
 |---|---|---|
 | Section 7.1, whole-number ranges | `uv run python experiments/integer_range.py results/integer_range/tree_eps1.csv 4 results/tree_release/*_eps1.csv` | ~3 min |
-| Table 8 | `uv run python experiments/analyst_example.py results/analyst_example/nltcs.csv 30 5` | ~5 min |
+| Table 7 | `uv run python experiments/analyst_example.py results/analyst_example/nltcs.csv 30 5` | ~5 min |
 | Section 7.5, synthetic counts of all targets | `uv run python experiments/synthetic_error.py results/synthetic_error/nltcs.csv 30 10` | ~5 min |
-| Table 9 | `uv run python experiments/suited_pairs.py results/suited_pairs/suited_pairs.csv 5 10` | ~1 h |
+| Table 8 | `uv run python experiments/suited_pairs.py results/suited_pairs/suited_pairs.csv 5 10` | ~1 h |
 | Section 8.3, questions chosen after the release | `uv run python experiments/question_family.py results/question_family/eps1.csv 5 11` | ~1.5 h on a laptop |
 | Appendix D, whole-number ranges | `uv run python experiments/integer_range.py results/integer_range/analyst_example.csv 4 results/analyst_example/nltcs.csv` | < 1 min |
 | Appendix D, repeated splits | `uv run python experiments/repeated_splits.py results/repeated_splits/nltcs_tree_eps1.csv nltcs tree 50 20 6`; the same with `titanic_mst_eps1.csv titanic mst 60 20 6` | 7 and 11 min |
 | Appendix B, gap and noise | `uv run python experiments/fission_gap.py results/fission_gap/titanic_eps1.csv titanic 1.0 30 10`; NLTCS 20 releases, Adult 6, Fire 3, MSNBC 3 | 2–50 min each |
 | Appendix B, bound of Theorem 3 | `uv run python experiments/fission_gap.py results/fission_gap/nltcs_theorem3.csv nltcs 1.0 20 10 100` | ~6 min |
-| Table B1, zero released cells | `uv run python experiments/boundary.py results/boundary/titanic_eps1.csv results/coverage/titanic_eps1.csv titanic 1.0 15`; likewise the other datasets | 5–16 min each |
+| Table B2, zero released cells | `uv run python experiments/boundary.py results/boundary/titanic_eps1.csv results/coverage/titanic_eps1.csv titanic 1.0 15`; likewise the other datasets | 5–16 min each |
 
-**NAPSU-MQ (Section 7.3, Table 6, Figure 1).** It needs older packages, so it has its own environment:
+**NAPSU-MQ (Section 7.3, Table 5, Figure 1).** It needs older packages, so it has its own environment:
 
 ```bash
 uv venv --python 3.11 .venv-napsu
@@ -150,13 +150,13 @@ rm results/napsu_mq/nltcs_eps1.csv results/same_marginals/napsu_{nltcs,upper,mod
 # 100 releases of NLTCS (~5 h)
 .venv-napsu/bin/python experiments/napsu_mq.py results/napsu_mq/nltcs_eps1.csv nltcs 1.0 0 100
 
-# Table 6: build D′ and D″, then certify 20 releases of each dataset (~1 min)
+# Table 5: build D′ and D″, then certify 20 releases of each dataset (~1 min)
 D=results/same_marginals
 uv run python experiments/same_marginals.py $D
 uv run python experiments/same_marginals.py model $D
 uv run python experiments/same_marginals.py certify $D 20
 
-# Table 6: NAPSU-MQ on NLTCS, D′ and D″ (~2 h each)
+# Table 5: NAPSU-MQ on NLTCS, D′ and D″ (~2 h each)
 .venv-napsu/bin/python experiments/napsu_mq.py $D/napsu_nltcs.csv nltcs 1.0 0 20 --workload $D
 .venv-napsu/bin/python experiments/napsu_mq.py $D/napsu_upper.csv nltcs 1.0 0 20 --workload $D --records $D/records.csv
 .venv-napsu/bin/python experiments/napsu_mq.py $D/napsu_model.csv nltcs 1.0 0 20 --workload $D --records $D/records_model.csv
