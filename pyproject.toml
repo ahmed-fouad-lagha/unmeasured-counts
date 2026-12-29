@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "unmeasured-counts"
-version = "0.2.0"
+version = "1.0.0"
 description = "Finite-sample certification of count targets from differentially private marginal releases."
 readme = "README.md"
 requires-python = ">=3.11"
