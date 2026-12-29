@@ -84,7 +84,7 @@ def one_design(task: tuple[str, int, str, int]) -> list[dict]:
 
 
 def summary(path: Path, common: bool = False) -> pd.DataFrame:
-    """Table 8; with ``common``, every row uses only the targets of the MST row."""
+    """Table 7; with ``common``, every row uses only the targets of the MST row."""
     suited = pd.read_csv(path)
     rows = []
     for name in DATASETS:

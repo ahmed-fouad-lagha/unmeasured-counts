@@ -3,18 +3,23 @@
 For each figure, the values it plots are written to OUT_DIR/NAME.csv and the figure to
 OUT_DIR/NAME.pdf, typeset with LaTeX at the size it is printed.
 
-- intervals  Figure 1. One MST release of NLTCS (epsilon = 1): for each of the ten
+- two_groups  Figure 1. The example of the introduction: two groups of ten people with the
+              same two tables, in which five people or nobody need help with all three tasks.
+- intervals  Figure 2. One MST release of NLTCS (epsilon = 1): for each of the ten
              targets, the identified interval of the released tree, NAPSU-MQ's 95%
              interval from that release (results/napsu_mq/nltcs_eps1.csv, seed 0), and
              COMBINED from a Gaussian release of the same tree at MST's
              two-way noise scale. Values are divided by the true count.
-- width_count  Figure 2. COMBINED width divided by the true count at epsilon 1: the
+- width_count  Figure 3. COMBINED width divided by the true count at epsilon 1: the
                median of each target over the releases that leave it unmeasured, by dataset
                and target order.
-- epsilon    Figure 3. Median excess width of FISSION-3 and SHRINK-3 relative to the
+- epsilon    Figure 4. Median excess width of FISSION-3 and SHRINK-3 relative to the
              oracle's reference excess, as in the MST table, at epsilon 0.3, 1 and 3 (results/coverage), on the
              targets that are unmeasured in at least 90% of releases at every epsilon. Error
              bars: 95% bootstrap intervals, resampling releases and targets.
+- designs    Figure 5. The planner's question under each design (results/analyst_example): medians
+             over the releases of the identified interval, COMBINED, and the 95% binomial interval
+             around the synthetic count, as in the table of the planner's question.
 
 Usage: PYTHONPATH=src python experiments/figures.py OUT_DIR [NAME ...]
 """
@@ -49,6 +54,7 @@ import matplotlib.pyplot as plt
 TEXT_WIDTH = 5.15  # inches, the text width of the Springer class
 EPSILON, DELTA, ALPHA, TAU = 1.0, 1e-9, 0.05, 3.0
 NAPSU_RESULTS, NAPSU_SEED = Path("results/napsu_mq/nltcs_eps1.csv"), 0
+PLANNER_RESULTS = Path("results/analyst_example/nltcs.csv")
 EPSILONS = {0.3: "0p3", 1.0: "1", 3.0: "3"}
 EPSILON_METHODS = ("FISSION-3", "SHRINK-3")
 PLANNER_TARGET = 7  # bathing, cooking and taking medicine: the question of analyst_example.py
@@ -69,6 +75,46 @@ def set_style() -> None:
 
 
 # -- Figure 1 ---------------------------------------------------------------------------
+def two_groups_data() -> pd.DataFrame:
+    people = np.arange(1, 11)  # all of them need help with cooking
+    groups = [pd.DataFrame({"group": group, "person": people, "cooking": True, "bathing": people <= 5,
+                            "medicine": medicine})
+              for group, medicine in (("A", people <= 5), ("B", people > 5))]
+    frame = pd.concat(groups, ignore_index=True)
+    tables = frame.groupby("group")[["cooking", "bathing", "medicine"]].sum()
+    if not (tables.loc["A"] == tables.loc["B"]).all():
+        raise ValueError("The two groups must have the same tables.")
+    return frame
+
+
+def plot_two_groups(frame: pd.DataFrame, out: Path) -> None:
+    tasks = ["cooking", "bathing", "medicine"]
+    fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 1.25), layout="constrained")
+    for ax, (group, people) in zip(axes, frame.groupby("group")):
+        every_task = people[tasks].all(axis=1)
+        for row, task in enumerate(tasks):
+            for person, needs, triple in zip(people["person"], people[task], every_task):
+                color = (ACCENT if triple else "0.55") if needs else "white"
+                ax.add_patch(plt.Rectangle((person - 0.42, -row - 0.40), 0.84, 0.80, facecolor=color,
+                                           edgecolor="0.55", lw=0.5))
+            ax.text(11.1, -row, str(people[task].sum()), ha="center", va="center")
+        count = every_task.sum()
+        ax.set_title(f"Group {group}", fontsize=8)
+        ax.text(5.5, -2.95, f"all three: {f'{count} people' if count else 'nobody'}", ha="center", va="center")
+        ax.text(11.1, 0.95, "total", ha="center", va="center", fontsize=7)
+        ax.set_xlim(0.4, 11.8)
+        ax.set_ylim(-3.3, 1.2)
+        ax.set_yticks([0, -1, -2], tasks)
+        ax.set_xticks([])
+        ax.tick_params(axis="y", length=0)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_visible(False)
+    axes[1].set_yticklabels([])
+    fig.savefig(out)
+    plt.close(fig)
+
+
+# -- Figure 2 ---------------------------------------------------------------------------
 def intervals_data() -> pd.DataFrame:
     data = datasets.load("nltcs")
     napsu = pd.read_csv(NAPSU_RESULTS)
@@ -128,7 +174,7 @@ def plot_intervals(frame: pd.DataFrame, out: Path) -> None:
     plt.close(fig)
 
 
-# -- Figure 2 ---------------------------------------------------------------------------
+# -- Figure 3 ---------------------------------------------------------------------------
 def width_count_data() -> pd.DataFrame:
     """Per target, the median over releases of the COMBINED width divided by the true count, and
     the number of releases in which the certificate is narrower than the count. A certificate whose
@@ -165,7 +211,7 @@ def plot_width_count(frame: pd.DataFrame, out: Path) -> None:
     plt.close(fig)
 
 
-# -- Figure 3 ---------------------------------------------------------------------------
+# -- Figure 4 ---------------------------------------------------------------------------
 def ratios_with_intervals(data: pd.DataFrame, rng: np.random.Generator) -> dict[str, tuple[float, float, float]]:
     """Per method, the median ratio of the main table with its 95% interval."""
     ratios = pd.DataFrame({m: relative_excess(data, m) for m in EPSILON_METHODS})
@@ -217,8 +263,46 @@ def plot_epsilon(frame: pd.DataFrame, out: Path) -> None:
     plt.close(fig)
 
 
-FIGURES = {"intervals": (intervals_data, plot_intervals), "width_count": (width_count_data, plot_width_count),
-           "epsilon": (epsilon_data, plot_epsilon)}
+# -- Figure 5 ---------------------------------------------------------------------------
+def designs_data() -> pd.DataFrame:
+    data = pd.read_csv(PLANNER_RESULTS)
+    random = data["design"].str.startswith("tree ")
+    group = data["design"].map({"mst": "MST", "star": "tree for the question", "question": "tree and three-way table"})
+    group = group.mask(random & (data["question_pairs"] == 2), "tenth random tree")
+    group = group.mask(random & (data["question_pairs"] < 2), "nine random trees")
+    columns = ["truth", "id_low", "id_up", "COMBINED:low", "COMBINED:high", "synthetic", "synthetic:low", "synthetic:high"]
+    frame = data.groupby(group)[columns].median()
+    frame.insert(0, "releases", group.value_counts())
+    order = ["nine random trees", "tenth random tree", "MST", "tree for the question", "tree and three-way table"]
+    return frame.loc[order].rename_axis("design").reset_index()
+
+
+def plot_designs(frame: pd.DataFrame, out: Path) -> None:
+    rows = -np.arange(len(frame))
+    fig, ax = plt.subplots(figsize=(TEXT_WIDTH, 1.6), layout="constrained")
+    ax.hlines(rows, frame["id_low"], frame["id_up"], color=GREY, lw=7, label="identified interval")
+    ax.hlines(rows + 0.2, frame["COMBINED:low"], frame["COMBINED:high"], color="black", lw=1.2,
+              label=r"certificate (\textsc{combined})")
+    ax.hlines(rows - 0.2, frame["synthetic:low"], frame["synthetic:high"], color=ACCENT, lw=2.4,
+              label=r"synthetic data, 95\% interval")
+    truth = frame["truth"].iloc[0]
+    ax.vlines(truth, rows[-1] - 0.5, 0.55, color="black", lw=0.6, linestyles=(0, (3, 2)))
+    ax.text(truth, 0.65, "true count", ha="center", va="bottom", fontsize=7)
+    ax.set_yticks(rows, frame["design"])
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    ax.set_xlim(0, 4700)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.StrMethodFormatter("{x:,.0f}"))
+    ax.set_ylim(rows[-1] - 0.5, 0.9)
+    ax.set_xlabel("records that match the question")
+    fig.legend(loc="outside right center", handlelength=1.5, labelspacing=0.9)
+    fig.savefig(out)
+    plt.close(fig)
+
+
+FIGURES = {"two_groups": (two_groups_data, plot_two_groups), "intervals": (intervals_data, plot_intervals),
+           "width_count": (width_count_data, plot_width_count), "epsilon": (epsilon_data, plot_epsilon),
+           "designs": (designs_data, plot_designs)}
 
 
 def main() -> None:
